@@ -16,9 +16,9 @@ export const MODELS = {
 /** Hosts of the second judge that answer in well under a second; its own maker takes two. Each has its own five a minute. */
 export const FAST = ['deepinfra', 'modal', 'callstack'];
 /** Each day may use this share of whatever was left that morning: generous early, and it can never run dry. */
-const DAY_SHARE = 0.3;
+const DAY_SHARE = 0.55;
 /** speech is most of the bill, so it stops first and the game falls back to murmurs */
-const SPEECH_SHARE = 0.24;
+const SPEECH_SHARE = 0.45;
 const KEEP_IN_BANK = 0.08;
 const KEEP_FOR_WORDS = 0.35;
 
