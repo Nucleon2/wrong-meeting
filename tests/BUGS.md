@@ -25,7 +25,7 @@ AI lines and marks: `tests/AI-REVIEW.md`. Screenshots: `shots/play/`.
 
 5. **Executives' lines follow one formula** (14 of 23 are "I will ... it"). (brain prompt) See AI-REVIEW.md.
 
-6. **Seated view crops the slide on the left in some poses.** (engine; still so on live, 2:45: "...ant: Phase Two")
+6. **Seated view crops the slide on the left.** (engine; still so on live at 3:15: the floor 12 and Right Meeting slides read "...ant: Phase Two" / "...viva on how mo...". Only the wide shot in the first second after sitting shows it whole.) Commit bf14f06 ("whole slide in view while you answer") may fix it; my 3:20 captures of the live site still showed it, so check once it is deployed.
 
 7. **You cannot be caught on floor 12 by bad answers alone.** (balance) Three nonsense answers end at about 70-80
    suspicion and you get promoted. Being caught also needs silences (the caught take and test use this or a hook).

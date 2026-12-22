@@ -1,14 +1,15 @@
 /** Checks the written content and runs the local judge hard. node tests/brain/check.ts */
-import type { AnswerInput, Claim, ExecId, Verdict } from '../../src/contracts.ts';
+import type { AnswerInput, Claim, Clue, ExecId, Verdict } from '../../src/contracts.ts';
 import { ASKED, ENDING, FLAVOUR, FLOORS, JOB_TITLES, LAST_MEETING, MEETINGS } from '../../src/content/index.ts';
 import * as L from '../../src/content/lines.ts';
-import { writtenDeck } from '../../src/brain/decks.ts';
+import { addressed, cardReason, isComplaint } from '../../api/_words.ts';
+import { callbackQuestion, writtenDeck } from '../../src/brain/decks.ts';
 import { registerHooks } from 'node:module';
 import { followUp } from '../../src/brain/followup.ts';
 import { createBrain, settle } from '../../src/brain/index.ts';
 import { buildReport } from '../../src/brain/report.ts';
 import { judgeLocally } from '../../src/brain/judge.ts';
-import { matchAny, normalise, quotable } from '../../src/brain/text.ts';
+import { matchAny, normalise, quotable, rng } from '../../src/brain/text.ts';
 
 let bad = 0;
 const fail = (m: string) => { bad++; console.log('  x', m); };
@@ -183,15 +184,16 @@ const { firstUsable, verdictFrom } = await import('../../api/meeting.ts'), { fre
   eq(without.grade, 'smooth', 'wrong fact, clue never found');
   if (without.suspicion >= 0 || /wrong/.test(without.why)) fail(`wrong fact, clue never found: ${without.suspicion}, "${without.why}"`);
   eq(holding.grade, 'shaky', 'wrong fact, clue in the notebook');
-  eq(verdictFrom({ ...o, reason: 'answered', grade: 'smooth', why: 'Good, but you should have said more.' }, r)!.why, 'You said why, and they believed you. Keep the "because".', 'a complaint is not praise');
-  eq(verdictFrom({ ...o, reason: 'answered', grade: 'smooth', why: 'You counted them yourself. Keep that kind of detail.' }, r)!.why, 'You counted them yourself. Keep that kind of detail.', 'praise stays');
-  eq(verdictFrom({ ...o, reason: 'hedged', why: 'You gave a number and stuck to it.' }, r)!.why, 'You hedged. Pick one thing and say it flat.', 'praise on a shaky answer');
-  eq(verdictFrom({ ...o, reason: 'hedged', why: 'You named a priority. Add what it costs.' }, r)!.why, 'You named a priority. Add what it costs.', 'advice on a shaky answer stays');
+  eq(verdictFrom({ ...o, reason: 'answered', grade: 'smooth', why: 'Good, but you should have said more.' }, r)!.why, 'Good, but you should have said more.', 'a complaint is believed');
+  eq(verdictFrom({ ...o, reason: 'answered', grade: 'smooth', why: 'You counted them yourself. Keep that kind of detail.' }, r)!.why, 'You counted them yourself.', 'the stock phrase goes, the rest stays');
+  eq(verdictFrom({ ...o, reason: 'answered', grade: 'smooth', why: 'Good, but you should have said more.' }, r)!.grade, 'shaky', 'a complaint is not smooth');
+  if (!/way out|settled on neither/.test(verdictFrom({ ...o, reason: 'hedged', why: 'You gave a number and stuck to it.' }, r)!.why)) fail('praise on a shaky answer');
+  eq(verdictFrom({ ...o, reason: 'hedged', why: 'You named a priority. Add what it costs.' }, { ...r, mode: 'right' })!.why, 'You named a priority. Add what it costs.', 'advice on a shaky answer stays');
   eq(verdictFrom({ ...o, grade: 'smooth', reason: 'off-topic' }, r)!.grade, 'shaky', 'smooth for another question');
   eq(verdictFrom({ ...o, line: 'Anika, does Colin own a drawer that size?' }, r)!.reactions[0].line, 'Does Colin own a drawer that size?', 'talking to themselves');
   eq(verdictFrom({ ...o, line: 'Sixty. The minutes from March say nine.' }, r)!.reactions[0].line, 'The minutes from March say nine.', 'echo first');
   eq(verdictFrom({ ...o, line: 'Sixty of anything is a lot. The drawer holds nine.' }, r)!.reactions[0].line, 'Sixty of anything is a lot. The drawer holds nine.', 'not an echo');
-  eq(verdictFrom({ ...o, grade: 'smooth', reason: 'answered', why: 'One word, dead certain. That is how you open a date.' }, { ...r, text: 'A cape.' })!.why, 'One word, dead certain. Keep it that concrete.', 'praise says what to keep');
+  eq(verdictFrom({ ...o, grade: 'smooth', reason: 'answered', why: 'One word, dead certain. That is how you open a date.' }, { ...r, text: 'A cape.' })!.why, 'One word, dead certain.', 'no stock praise');
   { const b = verdictFrom({ ...o, reason: 'contradiction', why: '' }, { ...r, text: 'The budget is nine hundred thousand.', claims: [{ id: 'z', text: 'I am from the Zurich office', topic: 'office', value: 'zurich', kind: 'identity', floor: 12 }, { id: 'b', text: 'We have a budget of forty thousand', topic: 'budget', value: '40000', kind: 'number', floor: 12 }] } as typeof r)!; eq(`${b.grade} ${b.contradiction?.claimId}`, 'busted b', 'contradiction without an id'); }
   eq(verdictFrom({ ...o, line: 'Sixty it is. The drawer only ever held nine.' }, r)!.reactions[0].line, 'The drawer only ever held nine.', 'banned shape');
 }
@@ -225,7 +227,7 @@ for (const topic of ['My thesis on bees and orchards in Kent', 'Job interview fo
   const ask = (text: string, answer: string) => ({ mode: 'right', floor: 12, question: { id: text, exec: 'anika', text, slide: 0, looksFor: '', heat: 1 }, text: answer, secondsToStart: 2, secondsTotal: 9, ownUsed: false, claims: [], clues: [], nerves: 0, suspicion: 0, history: [] }) as unknown as Parameters<typeof buildReport>[0][number];
   const best = 'Station 14 had three hundred trips on a normal Tuesday, because it is next to the campus gate.';
   const r = buildReport([ask('What is it about?', 'Um, maybe bikes I think.'), ask('Who uses it?', best), ask('What does it cost?', '')], () => undefined);
-  eq(r.strongest, best, 'the best moment is an answer'); eq(r.weakest, 'What is it about?', 'what to work on');
+  eq(r.strongest, best, 'the best moment is an answer'); eq(r.weakest, 'What does it cost?', 'the one with no answer is the one to work on');
   if (r.wordsPerMinute !== null || r.longestPause !== null) fail('typed answers have no pace');
 }
 
@@ -279,6 +281,102 @@ for (const [want, [text, topic, value, kind], answer, now, fresh] of LIVE) {
   eq(`${await judge()} ${asked}`, 'script 0', 'resting after three failures');
   skip = 8100; eq(await judge(), 'ai', 'back after eight seconds');
   globalThis.fetch = realFetch; Date.now = realNow;
+}
+
+// ---- is this a complaint about the answer?
+for (const why of ['You did not give a price.', 'You named flats but no price.', 'You never said what it cost.', 'The question was about money, and you still have not said any.', 'Not enough detail to act on.', 'Good start, but it needs a number.', 'Add one real price.', 'Name the flats you compared.', 'You only repeated the question.', 'That is too vague for an examiner.', 'You should have named a source.', 'You admitted a gap without a figure, but never said how you would close it.']) if (!isComplaint(why)) fail(`should count as a complaint: ${why}`);
+for (const why of ['You did not hesitate.', 'You never flinched.', 'Nobody has ever defended a ladder so calmly.', 'The bell settled it.', 'Forty lawyers, and not one of them was asked twice.', 'You named Station 14 and three hundred trips.', 'You gave the reason before anybody asked.', 'Nobody at the table wanted to be the one to ask about the cape.', 'It was strange, but not one person objected.', 'Colin has already moved his car.', 'You put the number first, so the rest was easy to follow.', 'You did not even blink.']) if (isComplaint(why)) fail(`is not a complaint: ${why}`);
+
+// ---- practising: "I don't know"
+{
+  const q = { id: 'q', exec: 'colin', text: 'What do similar flats nearby cost?', looksFor: 'a price or a range', heat: 2 };
+  const live = (text: string, grade: string, why = '', reason = 'answered') => verdictFrom({ grade, force: 2, line: 'The flats across the road have a doorman.', claims: [], used: [], contradicts: null, reason, why } as unknown as Parameters<typeof verdictFrom>[0], { mode: 'right', floor: 12, ownUsed: false, deck: { title: 'x', youAre: 'x', premise: 'x' }, slide: '', question: q, text, secondsToStart: 1, secondsTotal: 5, claims: [], clues: [], history: [] } as unknown as Parameters<typeof verdictFrom>[1])!;
+  const offline = (text: string) => { const deck = writtenDeck({ mode: 'right', floor: 12, seed: 1, claims: [], usedDeckIds: [], topic: 'Selling my flat in Leeds' }); return judgeLocally({ mode: 'right', floor: 12, deck, question: deck.questions[3], text, secondsToStart: 1, secondsTotal: 5, ownUsed: false, claims: [], clues: [], nerves: 0, suspicion: 0, history: [] }); };
+  for (const text of ['I do not know what other flats cost.', 'I don\'t know.', 'Honestly, I have no idea what the other flats in the building or the street went for last year.', 'I\'m not sure, prices are strange around there.']) {
+    for (const v of [live(text, 'smooth'), live(text, 'smooth', 'You were honest about it.'), offline(text)]) if (v.grade !== 'shaky' || /picture|concrete/i.test(v.why)) fail(`practice, "${text}": ${v.source} ${v.grade} "${v.why}"`);
+  }
+  for (const text of ['I don\'t know, I\'ll check and tell you by Friday.', 'I do not know yet, but I will ask the agent and send it to you tomorrow.']) for (const v of [live(text, 'smooth'), live(text, 'shaky', 'You did not have the number.', 'hedged'), offline(text)]) if (v.grade !== 'smooth') fail(`practice, "${text}": ${v.source} ${v.grade} "${v.why}"`);
+  eq(live('I will find out the margin of error and tell you by Friday, I don\'t know it.', 'shaky', 'That was about something else.', 'off-topic').grade, 'shaky', 'an offer about something else');
+  eq(live('Two hundred thousand.', 'smooth', 'You gave a figure but never said for which flats.').why, 'You gave a figure but never said for which flats.', 'the complaint is the reason');
+  eq(live('Two hundred thousand.', 'smooth', 'You gave a figure but never said for which flats.').grade, 'shaky', 'a complaint under smooth');
+}
+
+// ---- the cards: no coaching in the climb, no stock phrases anywhere, not the same card twice
+{
+  const ANSWERS = ['Forty lawyers, and I tested it on a Sunday.', 'We give everyone a hat, so that nobody feels tall.', 'I would sell the lift and buy a ladder.', 'Nine pounds, because the parking is extra.', 'Greg took it home in his boat and never came back for the lid.', 'A small cape and a bell.', 'We should bury it next to the car park at dawn and never speak of it.'];
+  let smooth = 0, you = 0;
+  for (const mode of ['climb', 'right'] as const) for (const m of MEETINGS) {
+    const cards: string[] = [], history: AnswerInput['history'] = [];
+    for (const [i, text] of ANSWERS.entries()) {
+      const question = m.questions[i % m.questions.length], v = judgeLocally({ mode, floor: m.floor, deck: m, question, text, secondsToStart: 1, secondsTotal: 5, ownUsed: false, claims: [], clues: [], nerves: 0, suspicion: 0, history: [...history] });
+      history.push({ question: question.text, answer: text, grade: v.grade } as AnswerInput['history'][number]);
+      if (v.grade !== 'smooth') continue;
+      smooth++; if (/^You\b/.test(v.why)) you++;
+      if (/\bkeep\b/i.test(v.why)) fail(`stock card: ${v.why}`);
+      if (mode === 'climb' && (v.why.match(/[.!?](?=\s|$)/g) ?? []).length !== 1) fail(`more than one sentence: ${v.why}`);
+      if (isComplaint(v.why)) fail(`praise that complains: ${v.why}`);
+      if (cards.at(-1) === v.why) fail(`the same card twice in a row in ${m.id}: ${v.why}`);
+      cards.push(v.why);
+      if (mode === 'climb' && m === MEETINGS[1]) console.log(`  card: ${text} -> ${v.why}`);
+      if (mode === 'right' && /\bHarlow\b/.test(v.reactions.map((r) => r.line).join(' '))) fail(`Harlow in a practice: ${v.reactions[0].line}`);
+    }
+  }
+  console.log(`offline smooth cards: ${smooth}, starting with "You": ${you}`);
+  if (you > smooth / 3) fail('too many cards start with "You"');
+  const card = (raw: string, right = false, grade: 'smooth' | 'shaky' = 'smooth', text = 'We tested it on 40 lawyers.', used: string[] = []) => cardReason({ grade, raw, reason: 'answered', text, exec: 'anika', right, turn: 0, used });
+  eq(card('Forty lawyers have now been asked something for free. Keep that kind of detail.'), 'Forty lawyers have now been asked something for free.', 'only the dry sentence');
+  eq(card('You gave a specific number. Keep it concrete.'), '"40 lawyers" is in the minutes now.', 'nothing but stock');
+  eq(card('', false, 'smooth', 'We tested it on 40 lawyers.', ['"40 lawyers" is in the minutes now.']), 'Nobody asked where "40 lawyers" came from.', 'a card they already had');
+  eq(card('You named the sample size before they could ask. Say who the lawyers were and it is stronger.', true), 'You named the sample size before they could ask. Say who the lawyers were and it is stronger.', 'real coaching stays');
+}
+
+// ---- the quote-back prefers what they made up
+{
+  const wall: Clue[] = [{ id: 'k1', spot: 'printer', title: 'Printer tray', lines: ['CEASE AND DESIST', 'Holt Umbrellas Ltd', 'owns "Pavement" grey', 'since 1987'], note: 'Holt Umbrellas already owns Pavement grey. We can\'t use it.', keywords: ['holt', 'umbrella'] }, { id: 'k2', spot: 'whiteboard', title: 'Whiteboard', lines: ['412 staplers', '9 working'], note: 'There are 412 staplers. Nine of them work.', keywords: ['412'] }];
+  const slide = [{ kind: 'bar' as const, title: 'People who feel nothing', labels: ['Logo'], values: [58], callout: '58 percent feel nothing when they see our logo' }];
+  const CASES: [want: RegExp, answers: [string, string][]][] = [
+    [/40 lawyers/, [['Why can\'t we use Pavement?', 'Holt Umbrellas already owns Pavement grey, since 1987.'], ['How do we know people like it?', 'We tested it on 40 lawyers.']]],
+    [/40 lawyers/, [['How do we know people like it?', 'We tested it on 40 lawyers.'], ['Why can\'t we use Pavement?', 'Because Holt Umbrellas has owned Pavement grey since 1987.']]],
+    [/goat/, [['How many staplers are there, and how many work?', 'There are 412 staplers and nine of them work.'], ['Who looks after them?', 'A goat called Belinda, mostly.']]],
+    [/cousin/, [['Is 58 percent good?', '58 percent feel nothing when they see our logo.'], ['Who drew it?', 'My cousin drew it on a ferry.']]],
+    [/412/, [['How many staplers are there?', 'There are 412 staplers and nine of them work.']]],
+  ];
+  for (const [want, list] of CASES) for (let seed = 0; seed < 8; seed++) {
+    const q = followUp({ mode: 'climb', floor: 12, seed, claims: [], answers: list.map(([question, answer], i) => ({ exec: (['colin', 'dale'] as const)[i], question, answer, grade: 'smooth' as const, why: '' })), taken: ['dale'], slide: 0, clues: wall, slides: slide });
+    if (!q || !want.test(q.text)) fail(`quote-back wanted ${want}: ${q?.text}`); else if (!seed) console.log(`  ${q.exec}: ${q.text}`);
+  }
+}
+
+// ---- callbacks on later floors: a capital letter, and a question that fits what was said
+for (const [text, kind, ok] of [
+  ['we already lost 3 floors to them', 'number', /happened next|Tell me more|Is that true/], ['we tested it on 40 lawyers', 'number', /happened next|Tell me more|Is that true/], ['we have 412 staplers', 'number', /still hold|measure it/],
+  ['I have been in the Zurich office for nine years', 'identity', /best day|Tell me more|Is that true/], ['we should sell the lift and buy a ladder', 'opinion', /How is it going|spend it on first/], ['I\'ll send the plan by Friday', 'promise', /Well\?|still open|find out/],
+] as [string, Claim['kind'], RegExp][]) for (let k = 0; k < 12; k++) {
+  const q = callbackQuestion([{ id: 'c12.x.1', text, topic: kind === 'promise' ? 'promise:x' : 'thing', value: 'x', kind, floor: 12, status: 'standing' }], 21, rng(k * 7919 + 1))!;
+  const quote = /"([^"]+)"/.exec(q.text)![1];
+  if (!/^[A-Z0-9]/.test(quote)) fail(`small letter: ${q.text}`);
+  if (!ok.test(q.text)) fail(`question does not fit: ${q.text}`);
+}
+
+// ---- what they call the player
+for (const [line, right, want] of [
+  ['Harlow, that is a lot of flats.', true, 'That is a lot of flats.'], ['That is a lot of flats, Harlow.', true, 'That is a lot of flats.'], ['Lovely. Harlow, who pays?', true, 'Lovely. Who pays?'], ['I told Harlow that on Monday.', true, 'I told you that on Monday.'],
+  ['The umbrellas are in the lift, Holt.', false, 'The umbrellas are in the lift, Harlow.'], ['Holt, the umbrellas are in the lift.', false, 'Harlow, the umbrellas are in the lift.'], ['Holt Umbrellas owns that grey.', false, 'Holt Umbrellas owns that grey.'], ['We asked Greg, Ravi, and the lift man.', false, 'We asked Greg, Ravi, and the lift man.'], ['Colin, do we own a ladder?', false, 'Colin, do we own a ladder?'], ['Tuesday, then. The cake is ordered.', false, 'Tuesday, then. The cake is ordered.'],
+] as [string, boolean, string][]) eq(addressed(line, right, 'Holt Umbrellas already owns Pavement grey. Greg has the staplers. Ravi painted the lifts. Tuesday.'), want, 'name');
+
+// ---- the report agrees with itself
+{
+  const ask = (text: string, answer: string) => ({ mode: 'right', floor: 12, question: { id: text, exec: 'anika', text, slide: 0, looksFor: '', heat: 1 }, text: answer, secondsToStart: 2, secondsTotal: 9, ownUsed: false, claims: [], clues: [], nerves: 0, suspicion: 0, history: [] }) as unknown as AnswerInput;
+  const long = 'Three buyers in 2024, because the station opened next door.', weak = 'I do not know what other flats 100 metres away cost, or the 200 behind them, or 300, or 400 more.';
+  const run = (list: [string, string, 'smooth' | 'shaky' | 'busted'][]) => buildReport(list.map(([q, a]) => ask(q, a)), () => undefined, (a) => list.find(([q]) => q === a.question.text)![2]);
+  const all = run([['A?', long, 'smooth'], ['B?', long, 'smooth']]);
+  if (!/^Clear, direct/.test(all.notes[0]) || all.weakest || !all.strongest) fail(`clean session: ${JSON.stringify(all)}`);
+  const mixed = run([['A?', weak, 'shaky'], ['B?', long, 'smooth']]);
+  if (mixed.notes.some((n) => /^Clear/.test(n)) || mixed.strongest !== long || mixed.weakest !== 'A?') fail(`mixed session: ${JSON.stringify(mixed)}`);
+  const brief = run([['A?', 'Nine, because Tuesday.', 'smooth'], ['B?', long, 'smooth']]);
+  if (brief.notes.some((n) => /^Clear/.test(n))) fail(`short answer: ${JSON.stringify(brief)}`);
+  const lost = run([['A?', weak, 'busted']]);
+  if (lost.strongest || lost.weakest !== 'A?' || lost.notes.some((n) => /^Clear/.test(n))) fail(`nothing went well: ${JSON.stringify(lost)}`);
 }
 
 // four kinds of player, every floor

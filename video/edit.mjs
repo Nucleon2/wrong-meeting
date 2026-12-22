@@ -5,7 +5,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { launch, root } from './lib/browser.mjs';
+import { chromium } from 'playwright';
+import { exe, root } from './lib/browser.mjs';
+
+// flat slips only: software rendering, so the cut never competes for the graphics card
+const launch = () => chromium.launch({ executablePath: exe });
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const draft = process.argv.includes('--draft');
@@ -208,7 +212,7 @@ ff(...inputs, '-filter_complex', graph.join(';'), '-map', '[mix]', '-ar', '48000
 // two pass loudness to -14 LUFS
 const measure = execFileSync('bash', ['-c', 'ffmpeg -i "$1" -af loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json -f null - 2>&1', '-', mix]).toString();
 const m = JSON.parse(measure.slice(measure.lastIndexOf('{'), measure.lastIndexOf('}') + 1));
-const loud = `loudnorm=I=-14:TP=-1.5:LRA=11:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`;
+const loud = `loudnorm=I=-14:TP=-2.5:LRA=11:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`;
 
 // ------------------------------------------------ final
 const out = path.resolve(root, arg('--out', 'video/out/wrong-meeting.mp4'));
