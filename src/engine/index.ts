@@ -1,3 +1,4 @@
+import {Preload} from './preload'
 import {Detail,visibleRooms} from './visibility'
 import {profiler,type Profile} from './profile'
 import {Lens} from './lens'
@@ -14,7 +15,7 @@ export function createEngine():Engine {
   const detail=new Detail()
   const reflection=new Reflection(room), lens=new Lens()
   const params=new URLSearchParams(location.search)
-  let gpu:Profile
+  let gpu:Profile,preload:Preload
   let renderer:T.WebGLRenderer, started=false, fixed=params.has('fixed')||params.has('shot'),last=0
   const callbacks=new Set<(dt:number,t:number)=>void>()
   let quality=2,city:City,stage:Stage,shadowPose=-1
@@ -92,7 +93,11 @@ export function createEngine():Engine {
       room.scene.traverseVisible(o=>{if(o instanceof T.Mesh)detail.add(o)})
       city=new City(room);stage=new Stage(room,detail);resize()
       renderer.shadowMap.needsUpdate=true
-      d.teleport('player.seat');room.update();city.render(renderer);stage.capture(renderer)
+      d.teleport('player.seat');room.update()
+      progress(.82,'Warming the projector')
+      preload=new Preload(renderer,room)
+      await preload.rooms()
+      city.render(renderer);stage.capture(renderer)
       if(params.has('gpu'))gpu=profiler(renderer)
       d.input(canvas);d.teleport(params.get('shot')||'title')
       Object.assign(window,{__step:step})
@@ -102,6 +107,7 @@ export function createEngine():Engine {
     onFrame(fn){callbacks.add(fn);return ()=>{callbacks.delete(fn)}},
     start(){
       if(started)return
+      preload.finish()
       started=true;frame(0);if(!fixed)requestAnimationFrame(tick)
     },
     setFloor:(floor,theme,seconds=1)=>room.floor(floor,theme,seconds),
@@ -115,7 +121,7 @@ export function createEngine():Engine {
     setPaper:(id,c)=>room.paper(id,c),
     setHotspots:ids=>{d.active=ids},
     anchor:name=>d.anchors.get(name)??null,
-    addPuppet:(o,seat)=>{shadowPose=-1;stage.add(o,seat)},
+    addPuppet:(o,seat)=>{shadowPose=-1;stage.add(o,seat);if(!started)preload.actor(o)},
     setNerves:v=>{d.nerves=T.MathUtils.clamp(v,0,1)},
     setSuspicion:v=>{d.suspicion=T.MathUtils.clamp(v,0,1)},
     powerCut:on=>room.power(on),lightning:()=>room.flash(),

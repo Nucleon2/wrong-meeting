@@ -15,9 +15,10 @@ export const MODELS = {
 };
 /** Hosts of the second judge that answer in well under a second; its own maker takes two. Each has its own five a minute. */
 export const FAST = ['deepinfra', 'modal', 'callstack'];
-const DAY_CAP = 0.65;
+/** Each day may use this share of whatever was left that morning: generous early, and it can never run dry. */
+const DAY_SHARE = 0.3;
 /** speech is most of the bill, so it stops first and the game falls back to murmurs */
-const SPEECH_CAP = 0.5;
+const SPEECH_SHARE = 0.24;
 const KEEP_IN_BANK = 0.08;
 const KEEP_FOR_WORDS = 0.35;
 
@@ -63,9 +64,10 @@ export async function budget(): Promise<{ words: boolean; speech: boolean }> {
     else await Promise.race([checking, new Promise((r) => setTimeout(r, 400))]);
   }
   if (!money) return { words: true, speech: true };
+  const morning = money.balance + money.spent;
   return {
-    words: money.balance > KEEP_IN_BANK && money.spent < DAY_CAP,
-    speech: money.balance > KEEP_FOR_WORDS && money.spent < SPEECH_CAP,
+    words: money.balance > KEEP_IN_BANK && money.spent < morning * DAY_SHARE,
+    speech: money.balance > KEEP_FOR_WORDS && money.spent < morning * SPEECH_SHARE,
   };
 }
 
@@ -101,7 +103,7 @@ export async function gate(req: Request, service: Service): Promise<Response | n
   if (req.headers.get('sec-fetch-site') === 'cross-site') return json({ error: 'not from here' }, 403);
   const [ok, money] = await Promise.all([allowed(req, service), budget()]);
   if (!ok) return json({ error: 'too many requests' }, 429, { 'retry-after': '120' });
-  if (service === 'speak' || service === 'listen' ? !money.speech : !money.words) return json({ error: 'resting until tomorrow' }, 503);
+  if (service === 'speak' ? !money.speech : !money.words) return json({ error: 'resting until tomorrow' }, 503);
   return null;
 }
 

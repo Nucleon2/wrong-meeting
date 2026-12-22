@@ -1,0 +1,12 @@
+node_modules
+art
+shots
+video
+tests
+dev
+docs
+tools/__pycache__
+.env*
+*.log
+dist
+.git

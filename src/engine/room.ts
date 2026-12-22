@@ -17,6 +17,7 @@ function colors(theme:Theme){
 }
 export class Room {
   scene=new T.Scene()
+  baked=new Set<T.Texture>()
   uniforms={
     warmLight:uniform(new C()),coolLight:uniform(new C()), skyTop:uniform(new C()), horizon:uniform(new C()), haze:uniform(new C()),
     daylight:uniform(0),flash:uniform(0),power:uniform(1),time:uniform(0),rain:uniform(1),snow:uniform(0),
@@ -88,6 +89,7 @@ export class Room {
         for(const m of [warm,cool]){m.flipY=false;m.channel=1;m.colorSpace=T.NoColorSpace}
         const screen=entry.screen?await lightmap(entry.screen).catch(()=>undefined):undefined
         if(screen){screen.flipY=false;screen.channel=1;screen.colorSpace=T.NoColorSpace}
+        this.baked.add(warm).add(cool);if(screen)this.baked.add(screen)
         bakes.set(id,{warm,cool,screen,range:entry.range??8,gamma:entry.gamma??2.2})
       }catch{console.warn('Using procedural lighting for',id)}
     }

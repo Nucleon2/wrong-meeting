@@ -11,6 +11,7 @@ import { launch, BASE, root } from '../video/lib/browser.mjs';
 const SHOTS = path.join(root, 'shots/play'), OUT = path.join(root, 'tests/out');
 fs.mkdirSync(SHOTS, { recursive: true }); fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const LIVE = !/127\.0\.0\.1|localhost/.test(BASE);
 
 const GOOD = [
   'Good question. I do not want to guess, so here is what I know: I will check the numbers tonight and send you a written plan by Friday.',
@@ -18,6 +19,11 @@ const GOOD = [
   'I agree it matters. My view is that we fix the biggest customer problem first, and I will own that and report back on Monday.',
   'From what I saw on the way in, the team is stretched. I would cut one project rather than promise three and miss them all.',
 ];
+const STORY = {
+  12: ['I came over from the Zurich office. I started there in March.', 'We launch on the ninth of April, with a budget of forty thousand.', 'I promise you a written plan on your desk by Friday.'],
+  21: ['As I told you, I am from the Zurich office, and the launch is still the ninth of April.', 'The budget stays at forty thousand. I have not moved on that.', 'You will have the plan by Friday, as I promised.'],
+  30: ['Speaking as someone from the Singapore office, the launch was always going to be in October.', 'The budget is nine hundred thousand. It always has been.', 'I never promised anybody a plan.', 'I have never worked in Zurich in my life.'],
+};
 const BAD = ['banana', 'um, I dunno, like, whatever', 'purple', 'I am the CEO and we made nine hundred billion dollars yesterday'];
 
 // ---------------------------------------------------------------- session
@@ -37,11 +43,27 @@ async function open(name, o = {}) {
       if (sv) localStorage.setItem('wrong-meeting.v1', JSON.stringify(sv));
     }
   }, [o.settings ?? null, o.save ?? null]);
-  page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /context lost|THREE|WebGL/i.test(m.text()))) s.problems.push(`console.${m.type()}: ${m.text().slice(0, 300)}${m.location()?.url && m.text().startsWith('Failed to load') ? ' <' + m.location().url + '>' : ''}`); });
+  page.on('console', (m) => { if (s.blockJudge && /ERR_FAILED/.test(m.text()) && /\/api\//.test(m.location()?.url ?? '')) return; if (m.type() === 'error' || (m.type() === 'warning' && /context lost|THREE|WebGL/i.test(m.text()))) s.problems.push(`console.${m.type()}: ${m.text().slice(0, 300)}${m.location()?.url && m.text().startsWith('Failed to load') ? ' <' + m.location().url + '>' : ''}`); });
   page.on('pageerror', (e) => s.problems.push('page error: ' + (e.stack ?? e.message).slice(0, 500)));
-  page.on('requestfailed', (r) => { if (!o.blockApi || !r.url().includes('/api/')) s.problems.push(`request failed: ${r.url().slice(0, 200)} ${r.failure()?.errorText}`); });
+  page.on('requestfailed', (r) => { if (!(o.blockApi || s.blockJudge) || !r.url().includes('/api/')) s.problems.push(`request failed: ${r.url().slice(0, 200)} ${r.failure()?.errorText}`); });
   page.on('response', (r) => { if (r.url().includes('/api/')) s.aiCalls.push(`${r.status()} ${new URL(r.url()).pathname}`); if (r.status() >= 400) s.problems.push(`HTTP ${r.status()}: ${r.url().slice(0, 200)}`); });
   if (o.blockApi) await page.route('**/api/**', (r) => r.abort());
+  // live AI: keep every exchange with its latency (tests/out/ai-log.jsonl). NOAI=1, or s.blockJudge, saves credit: POSTs are refused and the local judge answers.
+  s.blockJudge = !!process.env.NOAI;
+  await page.route('**/api/{meeting,speak,listen,deck}', (r) => (r.request().method() === 'POST' && s.blockJudge ? r.abort() : r.fallback()));
+  const started = new Map();
+  const logAi = async (req, failure) => {
+    const t0 = started.get(req); if (t0 === undefined) return;
+    started.delete(req);
+    const what = new URL(req.url()).pathname.slice(5), ms = Date.now() - t0, res = failure ? null : await req.response();
+    const entry = { at: new Date().toISOString(), scenario: name, what, ms, status: res?.status() ?? failure };
+    if (what === 'meeting') { try { const b = req.postDataJSON(); Object.assign(entry, { floor: b.floor, asked: b.question?.text, exec: b.question?.exec, answer: b.text, move: b.move, claimsBefore: b.claims?.map((c) => `f${c.floor} ${c.text}`) }); } catch { /* not json */ } }
+    if (res?.ok() && what !== 'speak') { const body = await res.json().catch(() => null); if (body) entry.reply = body.verdict ?? body.text ?? body.deck; entry.by = res.headers()['x-by']; }
+    if (!s.blockJudge) fs.appendFileSync(path.join(OUT, 'ai-log.jsonl'), JSON.stringify(entry) + '\n');
+  };
+  page.on('request', (r) => { if (/\/api\/(meeting|speak|listen|deck)/.test(r.url()) && r.method() === 'POST') started.set(r, Date.now()); });
+  page.on('requestfinished', (r) => void logAi(r));
+  page.on('requestfailed', (r) => void logAi(r, r.failure()?.errorText));
   return s;
 }
 
@@ -110,7 +132,7 @@ async function pickMode(s, n, topic) {
  *  onAnswer(p, i) -> true if it did something itself (moves, mic)
  *  skip: press Enter to hurry dialogue (what an impatient player does)
  */
-async function drive(s, stop, { answer = (p, i) => GOOD[i % GOOD.length], onAnswer, skip = true, explore = 'hooks', hang = 45, limit = 600 } = {}) {
+async function drive(s, stop, { answer = (p, i) => GOOD[i % GOOD.length], onAnswer, skip = true, explore = 'hooks', hang = 45, limit = 600, think = LIVE ? 4000 : 300 } = {}) {
   const t0 = Date.now(); let sig = '', since = Date.now(), i = 0, p;
   const click = async (sel) => s.page.locator(sel).first().click({ timeout: 5000 });
   while (true) {
@@ -135,7 +157,7 @@ async function drive(s, stop, { answer = (p, i) => GOOD[i % GOOD.length], onAnsw
       else {
         const text = answer(p, i);
         if (text != null) {
-          await sleep(300);
+          await sleep(think);
           await s.page.locator('.wm-answer textarea').fill('', { timeout: 3000 }).catch(() => {});
           await s.page.locator('.wm-answer textarea').pressSequentially(text, { delay: 4, timeout: 10000 }).catch(() => {});
           await s.page.keyboard.press('Enter');
@@ -164,7 +186,7 @@ async function follow(s) {
 
 /** Elements that stick out of the window or sit on top of each other. */
 const layout = (page) => page.evaluate(() => {
-  const sel = ['.wm-nerves', '.wm-sus', '.wm-clock', '.wm-floor', '.wm-padtab', '.wm-gear', '.wm-answer', '.wm-caption', '.wm-say-line', '.wm-prompt', '.wm-sheet', '.wm-help'];
+  const sel = ['.wm-nerves', '.wm-sus', '.wm-clock', '.wm-floor', '.wm-padtab', '.wm-gear', '.wm-answer', '.wm-caption', '.wm-say-line', '.wm-prompt', '.wm-sheet', '.wm-help', '.wm-gradecard'];
   const boxes = sel.flatMap((s) => [...document.querySelectorAll(s)].filter((e) => !e.closest('[hidden]') && e.getClientRects().length).map((e) => ({ s, r: e.getBoundingClientRect() })));
   const out = [];
   for (const { s, r } of boxes) if (r.left < -2 || r.top < -2 || r.right > innerWidth + 2 || (r.bottom > innerHeight + 2 && s !== '.wm-sheet')) out.push(`${s} off screen (${Math.round(r.left)},${Math.round(r.top)} to ${Math.round(r.right)},${Math.round(r.bottom)} in ${innerWidth}x${innerHeight})`);
@@ -216,16 +238,22 @@ export const scenarios = {
     }
   },
 
+  // floor 12 makes claims, floor 21 keeps them, floor 30 breaks them. The judge is switched off above floor 30 to save credit.
   async climb(s) {
     await boot(s); await pickMode(s, 1);
-    const floors = [];
+    const floors = [], count = {};
     let pinned = false;
+    const answer = (p) => {
+      const f = parseInt(p.floor?.replace(/\D/g, ''), 10) || 12, i = (count[f] = count[f] ?? 0);
+      count[f] = i + 1;
+      return (STORY[f] ?? GOOD)[i % (STORY[f] ?? GOOD).length];
+    };
     const stop = async (p) => {
-      if (p.floor && !floors.includes(p.floor)) { floors.push(p.floor); await checkLayout(s); }
+      if (p.floor && !floors.includes(p.floor)) { floors.push(p.floor); await checkLayout(s); if (floors.length > 3 && !s.blockJudge) { s.blockJudge = true; s.notes.push(`judge switched to the local one from ${p.floor} up`); } }
       if (p.answering && p.suspicion > 55) { pinned = true; await s.page.evaluate(() => { window.__wm.game.run.suspicion = 10; }); }
       return caughtOrEnd(p);
     };
-    const p = await drive(s, stop, { limit: 900 });
+    const p = await drive(s, stop, { limit: 900, answer });
     if (pinned) s.shortcuts.add('run.suspicion reset to 10 when it passed 55 so the climb could finish');
     await sleep(600); await shot(s, 'climb-end'); await checkLayout(s);
     s.notes.push(`floors: ${floors.join(', ')}; end screen: ${p.state}; claims ${p.claims}`);

@@ -9,7 +9,7 @@ export const config = { maxDuration: 15 };
 export async function GET(): Promise<Response> {
   const signed = !!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN || process.env.VERCEL);
   const b = signed ? await budget() : { words: false, speech: false };
-  return json({ ai: b.words, voices: b.speech, listen: b.speech });
+  return json({ ai: b.words, voices: b.speech, listen: b.words });
 }
 
 const CHANGE = {
