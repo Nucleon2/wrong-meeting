@@ -233,7 +233,7 @@ export class Room {
             coolLight*pow(texture2D(coolMap,vLightMapUv).rgb,vec3(decodeGamma)));
           // Keep enough indirect light in dark corners to read clues.
           float office=smoothstep(-.2,.5,p.z);
-          lighting+=warmLight*mix(.066,.06,office)+coolLight*mix(.045,.045,office);
+          lighting+=warmLight*mix(.066,.105,office)+coolLight*mix(.045,.085,office);
           lighting+=metalnessFactor*warmLight*.16;
         `:`
           vec3 source=p.z<0.?vec3(0.,2.68,clamp(floor((p.z+4.75)/2.05+.5),-1.,1.)*2.05-4.75):

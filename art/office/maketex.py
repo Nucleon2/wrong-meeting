@@ -40,5 +40,5 @@ for n, s in (('whiteboard', 800), ('calendar', 448), ('stickynote', 128), ('prin
 # contact shadows: left half round, right half square, black with soft alpha. glow.png is the same for the heater
 n = 128; gy, gx = np.mgrid[0:n, 0:n] / (n - 1) * 2 - 1; ss = lambda e0, e1, x: (lambda k: k * k * (3 - 2 * k))(np.clip((x - e0) / (e1 - e0), 0, 1))
 rnd = ss(1, .3, np.hypot(gx, gy)); q = np.maximum(np.abs(gx) - .55, 0), np.maximum(np.abs(gy) - .55, 0); sq = ss(.43, 0, np.hypot(*q))
-for f, s in (('blob', .74), ('glow', .55)):
-    im = np.zeros((n, n * 2, 4), 'u1'); im[..., 3] = np.concatenate([rnd ** (1 if f == 'blob' else 1.6), sq], 1) * s * 255; Image.fromarray(im, 'RGBA').save(os.path.join(T, f + '.png'))
+for f, s in (('blob', .74), ('glow', .62)):
+    im = np.zeros((n, n * 2, 4), 'u1'); im[..., 3] = np.concatenate([rnd if f == 'blob' else np.clip(1 - np.hypot(gx, gy), 0, 1) ** 1.9, sq], 1) * s * 255; Image.fromarray(im, 'RGBA').save(os.path.join(T, f + '.png'))

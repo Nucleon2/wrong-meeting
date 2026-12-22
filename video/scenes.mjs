@@ -23,70 +23,95 @@ async function answer(d, text, { cps = 22 } = {}) {
 }
 const scene = (name, url, run) => ({ ...base, name, url, run });
 
+const state = (x) => `window.__wm.game.state === '${x}'`;
+const sayLine = (re) => `${re}.test(document.querySelector('.wm-say-line:not([hidden])')?.textContent ?? '')`;
+/** play the breathing ring properly: hold space on "in", let go on "out" */
+async function breatheThrough(d) {
+  let down = false;
+  for (let i = 0; i < 260; i++) {
+    const w = await d.eval(() => document.querySelector('.wm-breathe b')?.textContent ?? null);
+    if (w === null) break;
+    if (w.includes('in') !== down) { down = w.includes('in'); await d.page.keyboard[down ? 'down' : 'up']('Space'); }
+    await d.wait(0.1);
+  }
+  if (down) await d.page.keyboard.up('Space');
+}
+
 const all = [
-  scene('title', '', async (d) => { await title(d); await d.skipUntil('true', 2); await d.wait(2); await d.rec(); d.mark('badge'); await d.wait(14); }),
+  scene('title', '', async (d) => { await title(d); await d.skipUntil('true', 2); await d.wait(2); await d.rec(); d.mark('badge'); await d.wait(8); }),
 
   scene('arrive', '', async (d) => {
     await title(d); await key(d, '1');
-    await d.skipUntil(Q('.wm-premise'), 120); await d.wait(0.5); await d.rec(); await d.wait(0.5); await key(d, 'Enter'); await d.wait(4.4); d.mark('lift'); await d.wait(6);
+    await d.skipUntil(Q('.wm-premise'), 120); await d.wait(0.6); await d.rec(); d.mark('memo'); await d.wait(3.5); await key(d, 'Enter'); await d.wait(4.4); d.mark('lift'); await d.wait(5);
   }),
 
   scene('explore', '?mode=climb&seed=7', async (d) => {
     await d.skipUntil(Q('.wm-premise'), 120); await d.tapSounds(); await d.skipUntil('true', 1); await key(d, 'Enter');
-    await d.skipUntil(`window.__wm.game.state === 'explore'`, 60);
+    await d.skipUntil(state('explore'), 60);
     await d.rec(); d.mark('walk'); await d.hold('KeyW', 5);
     await d.cut();
     // stand in front of the first prop that gives a prompt
     let found = null;
     for (const id of ['printer', 'whiteboard', 'stickynote', 'calendar', 'fridge', 'bin', 'phone', 'directory', 'deskphoto', 'trophy']) {
       await d.eval((id) => window.__wm.engine.teleport(id), id);
-      await d.skipUntil('true', 1); for (let i = 0; i < 6; i++) await d.skipUntil('true', 1);
+      for (let i = 0; i < 7; i++) await d.skipUntil('true', 1);
       if (await d.eval(() => !!document.querySelector('.wm-prompt:not([hidden])'))) {
-        await d.rec(); await d.wait(0.6); await key(d, 'KeyE'); await d.wait(1);
+        await d.rec(); d.mark('prop'); await d.wait(1.6); await key(d, 'KeyE'); await d.wait(1);
         if (await d.eval(() => !!document.querySelector('.wm-inspect'))) { found = id; break; }
         await d.cut();
       }
-      if (found) break;
     }
     if (!found) throw new Error('no prop opened a paper');
-    d.mark('paper'); await d.wait(4); await key(d, 'KeyE'); await d.wait(0.6); await key(d, 'Tab'); d.mark('notebook'); await d.wait(4);
+    d.mark('paper'); await d.wait(3); await key(d, 'KeyE'); await d.wait(0.6); await key(d, 'Tab'); d.mark('notebook'); await d.wait(3.5);
   }),
 
+  // the first question: four of them looking at you, then you type and they react
   scene('meeting', '?mode=climb&noexplore&seed=7', async (d) => {
     await toMeeting(d, { rec: true }); d.mark('question');
-    await d.until(ANSWER, 60); await d.wait(4); d.mark('silence'); await d.wait(8);
-    d.mark('typing'); await answer(d, 'Honestly, I have only just got here, but the thing I would fix first is how long customers wait for a reply.', { cps: 24 });
-    await d.until(`!!document.querySelector('.wm-caption:not([hidden])') && !document.querySelector('.wm-answer')`, 60); d.mark('reaction'); await d.wait(9);
+    await d.until(ANSWER, 60); await d.wait(2); d.mark('silence'); await d.wait(5);
+    d.mark('typing'); await answer(d, 'Honestly, the first thing I would fix is how long our customers wait for a reply.', { cps: 24 });
+    d.mark('sent'); await d.until(Q('.wm-gradecard'), 60); d.mark('verdict'); await d.wait(7);
+  }),
+
+  // the scripted blackout of a first-ever floor 12, on question two
+  { ...scene('blank', '?mode=climb&noexplore&seed=7', async (d) => {
+    await toMeeting(d);
+    await d.skipUntil(ANSWER, 60); await answer(d, 'The first thing I would fix is how long customers wait for a reply.', { cps: 60 });
+    await d.skipUntil(sayLine('/completely blank/'), 90);
+    await d.rec(); d.mark('blank'); await d.until(Q('.wm-breathe'), 20); d.mark('ring'); await breatheThrough(d); await d.wait(1);
+  }), save: { ...SAVE, seenIntro: false } },
+
+  // they quote you back: the last question is built from what you said
+  scene('quoted', '?mode=climb&noexplore&seed=7', async (d) => {
+    await toMeeting(d);
+    await d.skipUntil(ANSWER, 60); await answer(d, 'I run the night desk, and we answer four hundred customers every week.', { cps: 60 });
+    await d.skipUntil(`!document.querySelector('.wm-answer') || !!document.querySelector('.wm-answer.busy')`, 30);
+    await d.skipUntil(ANSWER, 90); await answer(d, 'I would move the Tuesday report to Friday, so the phones get answered first.', { cps: 60 });
+    await d.skipUntil(`!document.querySelector('.wm-answer') || !!document.querySelector('.wm-answer.busy')`, 30);
+    await d.skipUntil(`/["\u201c]/.test(document.querySelector('.wm-answer:not(.busy) .wm-q span')?.textContent ?? '')`, 90);
+    await d.rec(); d.mark('quote'); await d.wait(7);
   }),
 
   scene('contradict', '?mode=climb&noexplore&seed=7', async (d) => {
     await toMeeting(d);
     await d.skipUntil(ANSWER, 60); await d.rec();
-    await answer(d, 'I am from the Zurich office, and we launch in March.'); d.mark('claim');
-    await d.wait(5); await d.cut(); await d.skipUntil(ANSWER, 90); await d.rec();
-    await answer(d, 'As I said, I am from the Singapore office, and the launch is in October.');
-    await d.until(Q('.wm-written.bad.show, .wm-pad .contradicted'), 45); d.mark('noticed'); await d.wait(7);
+    await answer(d, 'I am from the Zurich office, and we launch in March.', { cps: 60 }); d.mark('claim');
+    await d.until(Q('.wm-peek.show'), 45); d.mark('written'); await d.wait(3); await d.cut(); await d.skipUntil(ANSWER, 90); await d.rec();
+    await answer(d, 'As I said, I am from the Singapore office, and the launch is in October.', { cps: 60 });
+    await d.until(Q('.wm-peek.bad.show'), 45); d.mark('noticed'); await d.wait(5);
   }),
 
   scene('nerves', '?mode=climb&noexplore&seed=7', async (d) => {
-    await toMeeting(d); await d.skipUntil(`window.__wm.game.run.nerves > 70`, 90);
-    await d.rec(); d.mark('closing'); await d.wait(8);
+    await toMeeting(d); await d.skipUntil(`window.__wm.game.run.nerves > 68`, 90);
+    await d.rec(); d.mark('closing'); await d.wait(6);
   }),
 
   scene('moves', '?mode=climb&noexplore&seed=7', async (d) => {
     await toMeeting(d); await d.skipUntil(ANSWER, 60); await d.skipUntil(`window.__wm.game.run.nerves > 55`, 40);
-    await d.rec(); await d.wait(0.5); await key(d, '1'); d.mark('breathe');
-    let down = false;
-    for (let i = 0; i < 220; i++) {
-      const w = await d.eval(() => document.querySelector('.wm-breathe b')?.textContent ?? null);
-      if (w === null) break;
-      if (w.includes('in') !== down) { down = w.includes('in'); await d.page.keyboard[down ? 'down' : 'up']('Space'); }
-      await d.wait(0.1);
-    }
-    if (down) await d.page.keyboard.up('Space');
-    await d.wait(0.6); d.mark('sip'); await key(d, '2'); await d.wait(3);
-    d.mark('askback'); await key(d, '3'); await d.wait(5);
-    await d.until(ANSWER, 60); await d.wait(0.3); d.mark('own'); await key(d, '4'); await d.wait(7);
+    await d.rec(); await d.wait(0.5); await key(d, 'F1'); await d.until(Q('.wm-breathe'), 10); d.mark('breathe'); await breatheThrough(d);
+    await d.wait(0.6); d.mark('sip'); await key(d, 'F2'); await d.wait(3);
+    d.mark('askback'); await key(d, 'F3'); await d.wait(5);
+    await d.until(ANSWER, 60); await d.wait(0.3); d.mark('own'); await d.type('I don\u2019t know. I\u2019ll find out.', 26); await d.wait(0.8); await key(d, 'F4'); d.mark('owned'); await d.wait(6);
   }),
 
   // Three bad answers alone only reach about 80 of 100, so the take plays it as a person who freezes: two silences
@@ -116,7 +141,8 @@ const all = [
       await answer(d, 'I do not want to guess. Here is what I know, and I will send you the rest in writing by Friday.', { cps: 60 });
     }
     if (!await d.eval(() => !!document.querySelector('.wm-promoted'))) throw new Error('did not get promoted');
-    await d.rec(); d.mark('letter'); await d.wait(6);
+    await d.rec(); d.mark('letter'); await d.wait(3); await d.cut(); await key(d, 'Enter');
+    await d.skipUntil(Q('.wm-premise'), 120); await key(d, 'Enter'); await d.skipUntil('true', 1); await d.rec(); d.mark('up'); await d.wait(7);
   }),
 
   scene('modes', '', async (d) => {
@@ -134,7 +160,7 @@ const all = [
       if (await d.eval(() => window.__wm.game.state === 'ending')) break;
       await answer(d, 'I do not know yet. I would rather say so than make it up, and I will find out.', { cps: 60 });
     }
-    await d.rec(); d.mark('admit'); await d.wait(14);
+    await d.rec(); d.mark('admit'); await d.wait(22);
   }),
 ];
 const only = process.env.ONLY?.split(',');

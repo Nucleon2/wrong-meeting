@@ -12,6 +12,8 @@ export function modal<T>(host: HTMLElement, cls: string, build: (done: (v: T) =>
   let finish!: (v: T) => void;
   const promise = new Promise<T>((r) => { finish = r; });
   const born = performance.now();
+  // Result screens arrive while people are still typing an answer: give them longer before a key counts.
+  const hold = /wm-(title|premise|inspect|settingsmodal)/.test(cls) ? 250 : 800;
   let over = false;
   /** take the sheet away without answering it */
   const close = () => {
@@ -32,7 +34,7 @@ export function modal<T>(host: HTMLElement, cls: string, build: (done: (v: T) =>
     const all = host.querySelectorAll('.wm-modal');
     if (all[all.length - 1] !== root) return;
     // a key still held from the game (E, Enter) must not dismiss the sheet by itself
-    if (e.repeat || performance.now() - born < 250) { if (e.key === 'Enter' || e.key === ' ') e.preventDefault(); e.stopPropagation(); return; }
+    if (e.repeat || performance.now() - born < hold) { if (e.key === 'Enter' || e.key === ' ') e.preventDefault(); e.stopPropagation(); return; }
     const t = e.target as HTMLElement;
     if (e.key.startsWith('Arrow') && !typing(t) && !(t instanceof HTMLInputElement) && !(t instanceof HTMLSelectElement)) {
       const items = [...root.querySelectorAll<HTMLElement>('button:not(:disabled)')];

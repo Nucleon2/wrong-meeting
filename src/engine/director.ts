@@ -370,8 +370,8 @@ export class Director {
     }else if(answering){
       // The desk UI starts at 74%. Keep the group near 38%, including
       // the near chair at frame right.
-      field=clamp(2*Math.atan(.56/this.camera.aspect)*180/Math.PI,42,108)
-      yaw=-.111;pitch=-.092;dist=3.78
+      field=clamp(2*Math.atan((this.camera.aspect<1?.56:.7)/this.camera.aspect)*180/Math.PI,42,108)
+      yaw=this.camera.aspect<1?-.111:.022;pitch=-.092;dist=3.78
       offset.set(-.03,.024,.113)
     }
     if(seated&&this.enabled){yaw+=this.steer.x*.055;pitch+=this.steer.y*.033}

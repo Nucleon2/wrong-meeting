@@ -1,7 +1,7 @@
 // Cut the captured takes to the narration.   node video/edit.mjs [--vo <dir|file>] [--draft] [--out video/out/wrong-meeting.mp4]
 //   narration: video/script/vo/01.wav .. 12.wav (one per line of narration.txt), or one file passed with --vo
 //              (split at its pauses). --draft uses a robot placeholder voice and missing-clip cards.
-//   picture:   video/out/<clip>.mp4 + .wav + .json from capture.mjs; each line lists its segments below.
+//   picture:   video/out/<clip>.mp4 + .wav + .json from capture.mjs; each line lists its shots below.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -14,17 +14,27 @@ fs.mkdirSync(WORK, { recursive: true });
 const ff = (...a) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a], { maxBuffer: 1 << 28 });
 const length = (f) => +execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString();
 
-// line -> segments "clip:mark" (+ optional seconds offset). Time in a line is shared equally unless weighted with *n.
+// One row per narration line: [clip:mark, weight, options]. The line's time is shared by weight.
+//   at: seconds after the mark   z: punch-in, a number or [from, to]   c: [x, y] centre of the punch-in (0..1)
+//   cap: where the narration caption sits ('bottom' is free of UI unless the answer box is up)
+const top = { cap: 'top' };
 const CUT = [
-  ['meeting:question'], ['meeting:silence'], ['title:badge', 'arrive:lift*1.5'],
-  ['explore:walk', 'explore:paper', 'explore:notebook'], ['meeting:typing*1.3', 'meeting:reaction'],
-  ['contradict:claim', 'contradict:noticed*1.3'], ['nerves:closing'],
-  ['moves:breathe*2', 'moves:sip', 'moves:askback', 'moves:own*1.4'],
-  ['caught:drag*0.7', 'caught:report*0.7', 'promoted:letter*2'], ['modes:daily', 'modes:topic', 'modes:question'],
-  ['ending:admit'], ['title:badge'],
+  [['meeting:question', 2.4, { at: 0.4, z: [1.0, 1.12], c: [0.5, 0.45], ...top }], ['meeting:silence', 2, { z: [2.2, 2.35], c: [0.4, 0.45], ...top }], ['blank:blank', 3.2, top]],
+  [['meeting:silence', 1.2, { at: 2, z: [2.1, 2.25], c: [0.62, 0.45], ...top }], ['title:badge', 1.4]],
+  [['arrive:memo', 1, { z: [1.25, 1.35] }], ['arrive:lift', 1], ['meeting:question', 1, { at: 3, z: [1.15, 1.2], c: [0.5, 0.45], ...top }]],
+  [['explore:walk', 1.6], ['explore:paper', 1.1, { z: [1.1, 1.18] }], ['explore:notebook', 1, { z: 1.45, c: [0.75, 0.45] }]],
+  [['meeting:question', 1.1, { at: 5.5, z: [1.9, 2.0], c: [0.5, 0.25], ...top }], ['meeting:typing', 1.5, { at: 0.8, z: [1.5, 1.6], c: [0.5, 0.85], ...top }], ['meeting:verdict', 1.4, { z: [1.15, 1.2], c: [0.25, 0.35], ...top }]],
+  [['quoted:quote', 1.35, { at: 0.5, z: [1.6, 1.68], c: [0.5, 0.85], ...top }], ['contradict:noticed', 1, { at: 0.9, z: [1.5, 1.6], c: [0.85, 0.75], ...top }]],
+  [['nerves:closing', 1, { z: [1.8, 1.95], c: [0.15, 0.75], ...top }], ['blank:ring', 1, { at: 0.3, ...top }]],
+  [['moves:breathe', 1, { at: 1, z: [1.25, 1.35], ...top }], ['moves:sip', 1, { z: 1.3, c: [0.5, 0.7], ...top }], ['moves:askback', 1, { at: 0.5, z: [1.2, 1.3], c: [0.5, 0.6], ...top }], ['moves:own', 1.35, { at: 0.2, z: [1.4, 1.5], c: [0.5, 0.85], ...top }]],
+  [['caught:drag', 1, top], ['caught:report', 1, { z: [1.15, 1.22] }], ['promoted:letter', 1, { at: 0.5, z: [1.15, 1.22] }], ['promoted:up', 1, { at: 0.5, ...top }]],
+  [['modes:daily', 1, { z: [1.2, 1.28] }], ['modes:topic', 1.2, { z: [1.3, 1.4] }], ['modes:question', 1, { at: 1, ...top }]],
+  [['ending:admit', 1, { at: 1, ...top }], ['ending:admit', 1, { at: 6, z: [1.8, 1.9], c: [0.5, 0.45], ...top }]],
+  [['card', 1, { cap: null }]],
 ];
+const HOLD = { 6: 0.9, 8: 0.3 }; // extra seconds after a line, for text that has to be read
 const MUSIC = [['meeting0', 1, 2], ['title', 3, 3], ['explore', 4, 4], ['meeting1', 5, 8], ['caught', 9, 9], ['title', 10, 10], ['ending', 11, 12]];
-const LEAD = 0.6, GAP = 0.35, TAIL = 2.0;
+const LEAD = 0.25, GAP = 0.35, TAIL = 3.2;
 
 const lines = fs.readFileSync(path.join(root, 'video/script/narration.txt'), 'utf8').split('\n').map((s) => s.trim()).filter(Boolean);
 if (lines.length !== CUT.length) throw new Error(`narration has ${lines.length} lines, the cut list ${CUT.length}: update CUT in edit.mjs`);
@@ -57,8 +67,8 @@ function narration() {
   return lines.map((l, i) => { const f = path.join(WORK, `vo${i}.wav`), t = path.join(WORK, `l${i}.txt`); fs.writeFileSync(t, l); ff('-f', 'lavfi', '-i', `flite=textfile=${t}:voice=slt`, '-ar', '48000', f); return f; });
 }
 const vo = narration();
-let clock = LEAD;
-const timing = vo.map((f) => { const d = length(f), t = { file: f, start: clock, dur: d, slot: d + GAP }; clock += t.slot; return t; });
+let clock = LEAD, line = 0;
+const timing = vo.map((f) => { const d = length(f), t = { file: f, start: clock, dur: d, slot: d + GAP + (HOLD[++line] ?? 0) }; clock += t.slot; return t; });
 timing[0].slot += LEAD; timing.at(-1).slot += TAIL;
 const total = timing.reduce((a, t) => a + t.slot, 0);
 console.log(`narration ${timing.reduce((a, t) => a + t.dur, 0).toFixed(1)}s, film ${total.toFixed(1)}s`);
@@ -68,33 +78,61 @@ if (total < 60 || total > 90) console.warn(`WARNING: ${total.toFixed(1)}s is out
 const meta = {};
 const clip = (n) => (meta[n] ??= fs.existsSync(path.join(OUT, n + '.json')) ? JSON.parse(fs.readFileSync(path.join(OUT, n + '.json'))) : null);
 const used = {}, segs = [], missing = [], shown = [];
-const dry = [...new Set(CUT.flat().map((c) => c.split(':')[0]))].filter((n) => clip(n)?.noai);
+const dry = [...new Set(CUT.flat().map((c) => c[0].split(':')[0]))].filter((n) => clip(n)?.noai);
 if (dry.length && !draft) throw new Error('these takes were recorded with NOAI=1, record them again for the final film: ' + dry.join(', '));
+
+/** the closing card: the title screen dimmed, the name and the address large enough for a phone */
+async function endCard(file) {
+  const still = path.join(WORK, 'card-bg.jpg');
+  ff('-ss', String((clip('title')?.marks[0]?.t ?? 0) + 2), '-i', path.join(OUT, 'title.mp4'), '-frames:v', '1', '-vf', 'scale=1920:1080', '-q:v', '2', still);
+  const browser = await launch();
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  const font = (d, f) => `data:font/woff2;base64,${fs.readFileSync(path.join(root, 'node_modules/@fontsource', d, 'files', f)).toString('base64')}`;
+  await page.setContent(`<style>@font-face{font-family:CP;src:url(${font('courier-prime', 'courier-prime-latin-700-normal.woff2')})}
+    body{margin:0;width:1920px;height:1080px;display:flex;align-items:center;justify-content:center;background:#0c0f11 url(data:image/jpeg;base64,${fs.readFileSync(still).toString('base64')}) center/cover}
+    div{background:#EFE6D2;color:#14181C;border-top:14px solid #B08D4C;border-radius:6px;padding:54px 90px 50px;text-align:center;box-shadow:0 0 0 100vmax rgba(8,10,12,.62),0 30px 80px rgba(0,0,0,.65)}
+    h1{margin:0;font:400 150px/1 Georgia,serif;color:#17352B} p{margin:38px 0 0;font:700 66px CP,monospace;border-block:4px solid #17352B;padding:16px 0} small{display:block;margin-top:30px;font:700 36px CP,monospace;color:#6b5626}</style>
+    <div><h1>Wrong Meeting</h1><p>wrong-meeting.vercel.app</p><small>Built in one night, with Codex and Claude</small></div>`);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: file });
+  await browser.close();
+}
+const card = path.join(WORK, 'card.png');
+await endCard(card);
+
 let frameAt = 0, timeAt = 0, n = 0;
 for (let i = 0; i < CUT.length; i++) {
-  const parts = CUT[i].map((s) => { const m = /^([\w-]+):([\w-]+)(?:\*([\d.]+))?$/.exec(s); return { clip: m[1], mark: m[2], w: +(m[3] ?? 1) }; });
-  const sum = parts.reduce((a, p) => a + p.w, 0);
-  for (const p of parts) {
-    const want = (timing[i].slot * p.w) / sum;
-    timeAt += want;
+  const sum = CUT[i].reduce((a, p) => a + p[1], 0);
+  for (const [name, w, o = {}] of CUT[i]) {
+    const [clipName, label] = name.split(':');
+    timeAt += (timing[i].slot * w) / sum;
     const frames = Math.round(timeAt * 60) - frameAt; frameAt += frames; // no drift against the voice
-    shown.push({ key: p.clip + ':' + p.mark, end: frameAt / 60 });
+    shown.push({ start: (frameAt - frames) / 60, end: frameAt / 60, cap: o.cap === undefined ? 'bottom' : o.cap });
     const dur = frames / 60, v = path.join(WORK, `s${n}.mp4`), a = path.join(WORK, `s${n}.wav`);
-    const info = clip(p.clip), mark = info?.marks.find((x) => x.label === p.mark);
-    if (mark) {
-      const key = p.clip + ':' + p.mark;
-      const from = used[key] ?? mark.t; used[key] = from + dur; // a mark used twice carries on where it left off
-      const src = path.join(OUT, p.clip + '.mp4'), have = info.seconds - from;
-      if (have < dur - 0.02) { missing.push(`line ${i + 1}: ${key} is ${(dur - have).toFixed(1)}s short`); if (!draft) continue; }
-      ff('-ss', from.toFixed(3), '-i', src, '-vf', 'scale=1920:1080,fps=60,tpad=stop_mode=clone:stop_duration=30,format=yuv420p', '-frames:v', String(frames), '-an', '-c:v', 'libx264', '-preset', 'fast', '-crf', '16', v);
-      const wav = path.join(OUT, p.clip + '.wav');
+    const info = clipName === 'card' ? null : clip(clipName), mark = info?.marks.find((x) => x.label === label);
+    const [z0, z1] = Array.isArray(o.z) ? o.z : [o.z ?? 1, o.z ?? 1], [cx, cy] = o.c ?? [0.5, 0.5];
+    // zoompan steps in whole source pixels, so give it a large source to keep a slow push smooth
+    const zoom = (from, to, x = 0.5, y = 0.5) => `scale=3840:2160:flags=lanczos,zoompan=z='${from}+(${to - from})*on/${frames}':x='clip(${x}*iw-iw/zoom/2,0,iw-iw/zoom)':y='clip(${y}*ih-ih/zoom/2,0,ih-ih/zoom)':d=1:s=1920x1080:fps=60`;
+    const punch = z0 === 1 && z1 === 1 ? 'scale=1920:1080:flags=lanczos' : zoom(z0, z1, cx, cy);
+    const enc = ['-frames:v', String(frames), '-an', '-c:v', 'libx264', '-preset', 'fast', '-crf', '16', '-r', '60', v];
+    const silence = () => ff('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', String(dur), a);
+    if (clipName === 'card') {
+      ff('-loop', '1', '-framerate', '60', '-i', card, '-vf', `${zoom(1, 1.04)},format=yuv420p`, ...enc);
+      silence();
+    } else if (mark) {
+      const key = name + '@' + (o.at ?? 0);
+      const from = used[key] ?? mark.t + (o.at ?? 0); used[key] = from + dur;
+      const src = path.join(OUT, clipName + '.mp4'), have = info.seconds - from;
+      if (have < dur - 0.02) { missing.push(`line ${i + 1}: ${name} is ${(dur - have).toFixed(1)}s short`); if (!draft) continue; }
+      ff('-ss', from.toFixed(3), '-i', src, '-vf', `fps=60,tpad=stop_mode=clone:stop_duration=30,${punch},format=yuv420p`, ...enc);
+      const wav = path.join(OUT, clipName + '.wav');
       if (fs.existsSync(wav)) ff('-ss', from.toFixed(3), '-i', wav, '-af', `apad,atrim=0:${dur},afade=t=in:d=0.06,afade=t=out:st=${Math.max(0, dur - 0.08)}:d=0.08`, '-ar', '48000', '-ac', '2', a);
-      else ff('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', String(dur), a);
+      else silence();
     } else {
-      missing.push(`line ${i + 1}: no take for ${p.clip}:${p.mark}`);
+      missing.push(`line ${i + 1}: no take for ${name}`);
       if (!draft) continue;
-      ff('-f', 'lavfi', '-i', `color=c=0x17352B:s=1920x1080:r=60,drawtext=text='missing ${p.clip} ${p.mark}':fontcolor=0xEFE6D2:fontsize=48:x=(w-tw)/2:y=(h-th)/2`, '-frames:v', String(frames), '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', v);
-      ff('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', String(dur), a);
+      ff('-f', 'lavfi', '-i', `color=c=0x17352B:s=1920x1080:r=60,drawtext=text='missing ${clipName} ${label}':fontcolor=0xEFE6D2:fontsize=48:x=(w-tw)/2:y=(h-th)/2`, ...enc);
+      silence();
     }
     segs.push({ v, a }); n++;
   }
@@ -105,40 +143,45 @@ const picture = path.join(WORK, 'picture.mp4'), game = path.join(WORK, 'game.wav
 ff('-f', 'concat', '-safe', '0', '-i', list('v'), '-c', 'copy', picture);
 ff('-f', 'concat', '-safe', '0', '-i', list('a'), '-c', 'copy', game);
 
-// ------------------------------------------------ captions: a typed cream slip with a brass rule, like the game's paper
+// ------------------------------------------------ captions: one typed line on a cream slip, placed shot by shot
 async function captions() {
   const browser = await launch();
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   const font = (f) => `data:font/woff2;base64,${fs.readFileSync(path.join(root, 'node_modules/@fontsource/courier-prime/files', f)).toString('base64')}`;
-  const out = [];
+  const MAX = 62, out = [], made = {};
+  const png = async (text, place) => {
+    const k = place + text;
+    if (made[k]) return made[k];
+    const f = path.join(WORK, `c${Object.keys(made).length}.png`);
+    await page.setContent(`<style>@font-face{font-family:CP;src:url(${font('courier-prime-latin-700-normal.woff2')})}
+      body{margin:0;width:1920px;height:1080px;display:flex;align-items:flex-end;justify-content:center;background:transparent}
+      div{font:700 40px/1.3 CP,monospace;white-space:nowrap;color:#14181C;background:#EFE6D2;margin-bottom:26px;padding:10px 30px 9px;border-top:5px solid #B08D4C;box-shadow:0 8px 22px rgba(0,0,0,.5);border-radius:3px}
+      body.top{align-items:flex-start} body.top div{margin:24px 0 0}</style><body class="${place}"><div></div>`);
+    await page.evaluate((s) => { document.querySelector('div').textContent = s; return document.fonts.ready; }, text);
+    await page.screenshot({ path: f, omitBackground: true });
+    return (made[k] = f);
+  };
   for (let i = 0; i < lines.length; i++) {
     const t = timing[i];
-    // at most about two short rows on screen: split long lines at sentence ends, then commas
-    const bits = lines[i].replace(/A\.I\./g, 'A\u2024I\u2024').match(/[^.!?:]+[.!?:]+|[^.!?:]+$/g).flatMap((s) => (s.length > 84 ? s.match(/[^,]+,?/g) : [s])).map((s) => s.trim());
+    // break at sentence ends and commas, then pack into single lines
+    const bits = lines[i].replace(/A\.I\./g, 'A\u2024I\u2024').match(/[^.!?:,]+[.!?:,]*/g).map((s) => s.trim())
+      .flatMap((s) => (s.length <= MAX ? [s] : s.match(new RegExp(`.{1,${MAX}}(\\s|$)`, 'g')).map((x) => x.trim())));
     const chunks = [];
-    for (const b of bits) { if (chunks.length && (chunks.at(-1) + ' ' + b).length <= 84) chunks[chunks.length - 1] += ' ' + b; else chunks.push(b); }
-    chunks.forEach((c, j) => (chunks[j] = c.replace(/\u2024/g, '.')));
+    for (const b of bits) { if (chunks.length && (chunks.at(-1) + ' ' + b).length <= MAX && !/[.!?]$/.test(chunks.at(-1))) chunks[chunks.length - 1] += ' ' + b; else chunks.push(b); }
     const chars = chunks.reduce((a, c) => a + c.length, 0);
     let at = t.start;
-    for (const text of chunks) {
-      const d = (t.dur * text.length) / chars, f = path.join(WORK, `c${out.length}.png`);
-      // over the title and the lift the bottom is free; a paper close-up leaves only a thin strip at the very top
-      const on = shown.find((s) => at + d / 2 < s.end)?.key ?? '';
-      const place = /^(title|arrive):|^modes:(daily|topic)/.test(on) ? 'bottom' : on === 'explore:paper' ? 'edge' : 'top';
-      await page.setContent(`<style>@font-face{font-family:CP;src:url(${font('courier-prime-latin-700-normal.woff2')})}
-        body{margin:0;width:1920px;height:1080px;display:flex;align-items:flex-start;justify-content:center;background:transparent}
-        div{font:700 36px/1.34 CP,monospace;color:#14181C;background:#EFE6D2;max-width:1240px;margin-top:92px;padding:16px 34px 14px;text-align:center;
-        border-top:6px solid #B08D4C;box-shadow:0 10px 26px rgba(0,0,0,.45);border-radius:3px;transform:rotate(-.25deg)}
-        body.bottom{align-items:flex-end} body.bottom div{margin:0 0 34px} body.edge div{margin-top:4px}</style><body class="${place}"><div></div>`);
-      await page.evaluate((s) => { document.querySelector('div').textContent = s; return document.fonts.ready; }, text);
-      await page.screenshot({ path: f, omitBackground: true });
-      out.push({ f, from: at, to: at + d - 0.02 }); at += d;
+    for (const raw of chunks) {
+      const text = raw.replace(/\u2024/g, '.'), d = (t.dur * raw.length) / chars;
+      for (const s of shown) {
+        const from = Math.max(at, s.start), to = Math.min(at + d, s.end);
+        if (to - from > 0.04 && s.cap) out.push({ f: await png(text, s.cap), from, to: to - 0.01 });
+      }
+      at += d;
     }
   }
   await browser.close();
   return out;
 }
-// The game's own captions and answer slip live at the bottom, its HUD in the corners: narration goes top centre.
 const caps = await captions();
 
 // ------------------------------------------------ mix
@@ -159,7 +202,7 @@ graph.push(`${music.map((_, j) => `[m${j}]`).join('')}amix=inputs=${music.length
 graph.push(`[${gi}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=0.9[sfx]`);
 graph.push(`[sfx][mus]amix=inputs=2:normalize=0:duration=longest,apad,atrim=0:${total}[bed]`);
 graph.push(`[bed][key]sidechaincompress=threshold=0.025:ratio=6:attack=15:release=350[ducked]`);
-graph.push(`[ducked][vox]amix=inputs=2:normalize=0:duration=longest,atrim=0:${total},afade=t=out:st=${total - 1.2}:d=1.2[mix]`);
+graph.push(`[ducked][vox]amix=inputs=2:normalize=0:duration=longest,atrim=0:${total},afade=t=out:st=${total - 2.2}:d=2.2[mix]`);
 const mix = path.join(WORK, 'mix.wav');
 ff(...inputs, '-filter_complex', graph.join(';'), '-map', '[mix]', '-ar', '48000', mix);
 // two pass loudness to -14 LUFS
@@ -173,7 +216,7 @@ const vin = ['-i', picture, '-i', mix];
 caps.forEach((c) => vin.push('-i', c.f));
 let last = '0:v';
 const vg = caps.map((c, j) => { const s = `[${last}][${j + 2}:v]overlay=enable='between(t,${c.from.toFixed(3)},${c.to.toFixed(3)})'[o${j}]`; last = `o${j}`; return s; });
-vg.push(`[${last}]fade=t=in:d=0.4,fade=t=out:st=${total - 1}:d=1,format=yuv420p[vout]`);
+vg.push(`[${last}]fade=t=out:st=${total - 0.8}:d=0.8,format=yuv420p[vout]`);
 ff(...vin, '-filter_complex', vg.join(';'), '-map', '[vout]', '-map', '1:a', '-af', loud, '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '60', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', '-t', String(total), out);
 const check = execFileSync('bash', ['-c', 'ffmpeg -i "$1" -af ebur128=peak=true -f null - 2>&1 | tail -14', '-', out]).toString();
 console.log(out, length(out).toFixed(1) + 's', (fs.statSync(out).size / 1e6).toFixed(1) + ' MB', /I:\s+(-?[\d.]+) LUFS/.exec(check)?.[1] + ' LUFS', 'peak', /Peak:\s+(-?[\d.]+)/.exec(check)?.[1], 'dBFS');

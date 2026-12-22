@@ -31,7 +31,28 @@ for n, (a, b) in enumerate(spans):
     print(f'{n+1:2d} {a:6.2f} {b:6.2f} {b-a:5.2f}s', 'unsure: ' + ' '.join(low) if low else '', '|', lines[n][:50])
 print('speech', round(total, 1))
 if out:
+    import numpy as np
+    sr = 48000
+    pcm = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', take, '-f', 'f32le', '-ac', '1', '-ar', str(sr), '-'], capture_output=True).stdout, np.float32)
+    hop = sr // 100
+    db = 20 * np.log10(np.sqrt(np.add.reduceat(pcm ** 2, np.arange(0, len(pcm), hop)) / hop) + 1e-6)
+    quiet = db < -44
+    # The cut between two lines is the longest quiet stretch near where the transcriber put the join.
+    cuts = [(0, 0)]
+    for n in range(len(spans) - 1):
+        lo, hi = int((spans[n][1] - .9) * 100), int((spans[n + 1][0] + .9) * 100)
+        best, i = (0, 0), lo
+        while i < hi:
+            j = i
+            while j < hi and quiet[j]: j += 1
+            if j - i > best[1] - best[0]: best = (i, j)
+            i = max(j, i + 1)
+        cuts.append((best[0] / 100, best[1] / 100)); print(f'join {n+1}-{n+2}: quiet {best[0]/100:.2f} to {best[1]/100:.2f}')
+    end = len(db)
+    while end > 1 and quiet[end - 1]: end -= 1
+    cuts.append((end / 100, end / 100 + .3))
     subprocess.run(['mkdir', '-p', out])
-    for n, (a, b) in enumerate(spans):
-        lo = max(a - .12, (spans[n-1][1] + a) / 2 if n else 0); hi = min(b + .28, (b + spans[n+1][0]) / 2 if n + 1 < len(spans) else b + .5)
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(lo), '-to', str(hi), '-i', take, '-af', f'afade=t=in:d=0.02,afade=t=out:st={hi-lo-.06}:d=0.06', '-ar', '48000', '-ac', '1', f'{out}/{n+1:02d}.wav'])
+    for n in range(len(spans)):
+        lo, hi = max(0, cuts[n][1] - .06), cuts[n + 1][0] + min(.16, max(.05, (cuts[n + 1][1] - cuts[n + 1][0]) / 2))
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{lo:.3f}', '-to', f'{hi:.3f}', '-i', take, '-af', f'afade=t=in:d=0.02,afade=t=out:st={hi-lo-.05:.3f}:d=0.05', '-ar', '48000', '-ac', '1', f'{out}/{n+1:02d}.wav'])
+        print(f'{n+1:02d}.wav {hi-lo:.2f}s')

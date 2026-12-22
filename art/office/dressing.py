@@ -66,7 +66,7 @@ def bunting(n, words, cs, A, B_, sag, gap=.6, fall=None, seed=2, tilt=6):
 
 def balloon(p, r, m, knot):
     with at(*p, Q.uniform(0, 90), 0, Q.uniform(-7, 7)):
-        lathe(m, (0, 0, 0), [(0, -r * 1.22), (r * .1, -r * 1.2), (r * .07, -r * 1.1), (r * .42, -r * .86), (r * .8, -r * .42), (r, .06 * r), (r * .93, r * .48), (r * .62, r * .86), (r * .26, r * 1.02), (0, r * 1.05)], 14, cap=False)
+        lathe(m, (0, 0, 0), [(0, -r * 1.22), (r * .1, -r * 1.2), (r * .07, -r * 1.1)] + [(r * math.cos(b_) * (1 if b_ > 0 else 1 - .1 * math.sin(-b_)), r * math.sin(b_) * (1.05 if b_ > 0 else 1.1)) for b_ in [math.radians(v) for v in (-78, -62, -45, -28, -10, 8, 26, 44, 61, 77)]] + [(0, r * 1.05)], 20, cap=False, sharp=180)
     a = Vector(p) - Vector((0, r * 1.2, 0)); b = Vector(knot); tube('felt_cream', [a.lerp(b, t) + Vector((.03 * math.sin(3 * t), -.06 * math.sin(math.pi * t), 0)) for t in (0, .3, .6, 1)], .0022, 3)
 
 
@@ -191,10 +191,10 @@ def dust_sheet(x0, x1, z0, z1, step=.088):
 with node(36, 'sheets'): dust_sheet(2.66, 6.08, 1.72, 5.05)
 def carton(x, y, z, w, h_, d, ry, label=None, open_=False):
     with at(x, y, z, ry):
-        if not open_: box('cork', (0, h_ / 2, 0), (w, h_, d), r=.006); box('felt_cream', (0, h_ / 2, 0), (.055, h_ + .003, d + .003), r=.001) if not label else box('felt_cream', (0, h_ + .0005, 0), (.055, .002, d), r=0)
+        if not open_: box('carton', (0, h_ / 2, 0), (w, h_, d), r=.006); box('felt_cream', (0, h_ / 2, 0), (.055, h_ + .003, d + .003), r=.001) if not label else box('felt_cream', (0, h_ + .0005, 0), (.055, .002, d), r=0)
         else:
-            for s in (-1, 1): box('cork', (s * (w / 2 - .004), h_ / 2, 0), (.008, h_, d), r=.001); box('cork', (0, h_ / 2, s * (d / 2 - .004)), (w, h_, .008), r=.001); box('cork', (s * (w / 2 + .07), h_ + .03, 0), (.17, .006, d), r=.001, rot=(0, 0, s * 24)); box('cork', (0, h_ + .05, s * (d / 2 + .05)), (w, .006, .15), r=.001, rot=(s * -40, 0, 0))
-            box('cork', (0, .02, 0), (w, .01, d), r=0)
+            for s in (-1, 1): box('carton', (s * (w / 2 - .004), h_ / 2, 0), (.008, h_, d), r=.001); box('carton', (0, h_ / 2, s * (d / 2 - .004)), (w, h_, .008), r=.001); box('carton', (s * (w / 2 + .07), h_ + .03, 0), (.17, .006, d), r=.001, rot=(0, 0, s * 24)); box('carton', (0, h_ + .05, s * (d / 2 + .05)), (w, .006, .15), r=.001, rot=(s * -40, 0, 0))
+            box('carton', (0, .02, 0), (w, .01, d), r=0)
         if label: text('plastic_dark', label, (0, h_ * .5, d / 2 + .0035), min(.15, w * .27), .001, fnt=FRANK, res=2)
 with node(36, 'boxes'):
     with at(SL[0], 0, SL[1]):
@@ -231,7 +231,7 @@ bunting(40, ['WELCOME', 'BACK', 'KEVIN'], ['yellow', 'ceramic_green', 'ceramic_r
 with node(40, 'plants'):
     rubber_plant((SL[0], 0, SL[1]), 1.75, 24, 21, pot='ceramic', r=.21, ph=.36); rubber_plant((-1.72, 0, 9.72), .95, 15, 22, pot='terracotta', r=.15, ph=.25); rubber_plant((2.0, 0, 6.2), 1.5, 21, 23, pot='ceramic', r=.19, ph=.33)
 with node(40, 'flowers', 'lobby'):
-    with at(-2.36, 1.075, 13.0):
+    with at(-1.74, 1.075, 12.92):
         lathe('ceramic', (0, 0, 0), [(0, 0), (.055, 0), (.075, .05), (.08, .12), (.05, .2), (.058, .24), (.05, .24), (.04, .2), (0, .18)], 22, cap=False)
         for i in range(17):
             a = i * 2.4; r_ = .045 * math.sqrt(i); p = Vector((math.cos(a) * r_ * 1.15, .43 + .13 * (1 - r_ / .19) + .03 * (i % 3), math.sin(a) * r_ * 1.15)); tube('stem', [(math.cos(a) * .015, .2, math.sin(a) * .015), p * .6 + Vector((0, .14, 0)), p], .0035, 4)

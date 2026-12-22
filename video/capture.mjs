@@ -15,7 +15,7 @@ export async function record(scene, { fps = 60, width = 1920, height = 1080, qua
   fs.mkdirSync(OUT, { recursive: true });
   const name = scene.name;
   const browser = await launch(['--autoplay-policy=no-user-gesture-required']);
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scene.scale ?? +(process.env.SCALE ?? 1.5) });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('PAGE ERROR: ' + e.message));
