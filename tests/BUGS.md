@@ -25,22 +25,15 @@ AI lines and marks: `tests/AI-REVIEW.md`. Screenshots: `shots/play/`.
 
 5. **Executives' lines follow one formula** (14 of 23 are "I will ... it"). (brain prompt) See AI-REVIEW.md.
 
-6. **Breathing may be silent.** (interface) At 2:00 `src/ui/index.ts` `breathe()` ignored the `onPhase` callback.
-   Not re-checked by ear or in code since.
+6. **Seated view crops the slide on the left in some poses.** (engine; still so on live, 2:45: "...ant: Phase Two")
 
-7. **Seated view crops the slide on the left in some poses.** (engine; still so on live, 2:45: "...ant: Phase Two")
-
-8. **Narration line 4 does not match the game.** (director) "You get less than a minute to look around", but floor 12
-   gives 80 s and the clock on screen reads 1:20 in that very shot.
-
-9. **You cannot be caught on floor 12 by bad answers alone.** (balance) Three nonsense answers end at about 70-80
+7. **You cannot be caught on floor 12 by bad answers alone.** (balance) Three nonsense answers end at about 70-80
    suspicion and you get promoted. Being caught also needs silences (the caught take and test use this or a hook).
-
-10. **The answer box takes focus back while the breathing ring is up.** (interface) Press 1: `Answer.move()` calls
-    `this.focus()`, so keys typed during the ring land in the box; after that the number keys stop being moves.
 
 ## Fixed or gone
 - Mic button stuck ON after refusal (passes 2:30). Spoken answers: the fake mic is transcribed by the server and sent.
-- Settings button over the clock on phones. "REMOVED" stamp over the title (not re-measured, per director).
+- Settings button over the clock on phones. "REMOVED" stamp over the title (per director, not re-measured).
 - Live speech off at 2:18 (`voices:false`); back on by 2:28.
+- Typing landing in the answer box behind the breathing ring (seen live 2:41; `answer.ts` now guards it, not re-tested).
 - `tools/shot.mjs` losing the WebGL context. favicon 404. Answer slip covering faces.
+- Breathing was silent: `breathe()` now passes `onPhase` through (read in source, not heard).

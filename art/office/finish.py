@@ -61,18 +61,27 @@ def bake_all(layers, res, samples, quality):
         if kind == 'NORMAL': bpy.ops.object.bake(type='NORMAL', normal_space='OBJECT', use_clear=False, margin=0, uv_layer=K.UV1)
         else: bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, use_clear=False, margin=0, uv_layer=K.UV1)
         a = np.empty(res * res * 4, 'f'); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(res, res, 4)[..., :3].copy()
+    lump = {}       # every object baked costs a full scene sync, so each floor's things are baked as one joined copy
+    for n_, l_ in DRESS.items():
+        cp = []
+        for o in l_: c_ = o.copy(); c_.data = o.data.copy(); s.collection.objects.link(c_); c_.parent = None; c_.matrix_world = o.matrix_world.copy(); cp.append(c_)
+        bpy.context.view_layer.update(); lump[n_] = join(cp, f'lump.{n_}')
+    def show(k):
+        only(0)
+        for n_, o in lump.items(): o.hide_render = n_ != k
     try:
-        doors_open(True); [setattr(o, 'hide_render', False) for o in dressed]; nrm = one(ALL, 'NORMAL', 1); only(0); p = os.path.join(OUT, 'nrm.npy'); np.save(p, nrm); env = {k: v for k, v in os.environ.items() if not k.startswith('PYTHON')}
+        doors_open(True); show(None); [setattr(o, 'hide_render', False) for o in dressed]; nrm = one(ALL, 'NORMAL', 1); show(None); p = os.path.join(OUT, 'nrm.npy'); np.save(p, nrm); env = {k: v for k, v in os.environ.items() if not k.startswith('PYTHON')}
         print('[office]', subprocess.check_output(['python3', os.path.join(HERE, 'aux.py'), p, os.path.join(OUT, 'aux.npz')], env=env, text=True).strip()); X = np.load(os.path.join(OUT, 'aux.npz')); idx = X['idx'].ravel(); hit = X['hit']; col = X['col'].astype('f'); near = lambda a: a.reshape(-1, 3)[idx].reshape(res, res, 3)
         nrm = near(nrm) * 2 - 1
         for layer in layers:
             t = time.time(); K.set_layer(layer); doors_open(True); a = one(base)
-            for n_, l_ in DRESS.items(): only(n_); b = one(l_); m = b.min(-1) > -5; a[m] = b[m]     # each floor's things are lit with only that floor's things around
-            only(0); doors_open(False); b = one(doors); m = b.min(-1) > -5; a[m] = b[m]; bad = hit & (a.min(-1) < 0); a[bad] = 0; a = near(a)
+            for n_, o_ in lump.items(): show(n_); b = one([o_]); m = b.min(-1) > -5; a[m] = b[m]     # each floor's things are lit with only that floor's things around
+            show(None); doors_open(False); b = one(doors); m = b.min(-1) > -5; a[m] = b[m]; bad = hit & (a.min(-1) < 0); a[bad] = 0; a = near(a)
             print(f'[office] bake {layer} {time.time() - t:.1f}s mean {a[hit].mean():.3f} p50 {np.percentile(a[hit], 50):.3f} p99 {np.percentile(a[hit], 99):.2f} bad {int(bad.sum())}')
             d = near(denoise(a, col, nrm)); p = os.path.join(OUT, layer + '.npy'); np.save(p, d.astype('float16')); out[layer] = f'office_{layer}.webp'
             K.encode_webp(p, os.path.join(STAGE, out[layer]), quality); print('[office]', out[layer], round(os.path.getsize(os.path.join(STAGE, out[layer])) / 1e6, 2), 'MB', f'{time.time() - t:.0f}s')
     finally:
+        for o in lump.values(): bpy.data.objects.remove(o)
         K._bake_mats(False); K.set_layer({'warm', 'cool'})
         for m in bpy.data.materials:
             if m.use_nodes and m.node_tree.nodes.get('BAKE'): m.node_tree.nodes.remove(m.node_tree.nodes['BAKE'])
