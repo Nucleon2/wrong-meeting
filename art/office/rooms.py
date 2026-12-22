@@ -180,7 +180,7 @@ with zone('office'):
         for i in range(7): tube('brass', arc((-.2 + i * .066, .285, .008), .011, 0, 330, 8, 'zy'), .0018, 5)
         box('paper', (0, -.01, .001), (.47, .6, .012), r=.002)
         paper('paper.calendar', (0, -.01, .0085), .46, .58)
-        empty('hotspot.calendar', (0, 0, .06), title='Calendar'); pic('calendar', .4, .34, .24, 7.5)
+        empty('hotspot.calendar', (0, 0, .06), title='Calendar'); pic('calendar', .4, .34, .3, 2.4)
     with at(7.05, 2.12, .075):
         box('walnut', (0, 0, 0), (.86, .66, .03), r=.01, grain='x'); dec('incident', (0, 0, .0165), w=.8)
         for sx in (-1, 1): cyl('brass', (sx * .4, .3, .017), .01, .006, rot=(90, 0, 0), seg=10)
@@ -262,26 +262,6 @@ with zone('office'):
     dead_plant((2.62, 0, 6.85), 3)
     col('plantA', (-7.35, .5, 1.0), (.5, 1, .5)); col('plantB', (-2.85, .5, 10.35), (.5, 1, .5))
 
-    # birthday banner: one half still pinned, the other half has given up
-    def banner():
-        msg = 'HAPPYBIRTHDAY'; cs = ['wool_red', 'wool_mustard', 'felt_green', 'felt_cream', 'wool_blue']
-        A = Vector((-2.44, 2.62, 7.2)); B_ = Vector((1.72, 2.8, 7.2)); pts = []
-        for i in range(31):
-            t = i / 30; p = A.lerp(B_, t); p.y -= .34 * math.sin(math.pi * t) * (1 - .1 * t); pts.append(p)
-        tail = [Vector((1.74, 2.8 - .1 * i, 7.2 + .02 * math.sin(i * .8))) for i in range(1, 19)]
-        tube('felt_cream', pts, .004, 5); tube('felt_cream', [pts[-1]] + tail, .004, 5)
-        q = random.Random(2)
-        def pennant(p, ang, ch, i):
-            with at(p.x, p.y, p.z, q.uniform(-14, 14), q.uniform(-6, 6), ang):
-                w, h_ = .25, .31
-                poly(cs[i % 5], [(-w / 2, 0), (0, -h_), (w / 2, 0)], .006, c=(0, 0, -.003), bev=.0015)
-                text('paper' if cs[i % 5] != 'felt_cream' else 'paint_green', ch, (0, -.105, .006), .15, .004, fnt=FRANK, res=2)
-        for i in range(13):
-            t = (i + .7) / 13.4 * 30; k = int(t); p = pts[min(29, k)].lerp(pts[min(30, k + 1)], t % 1); d = pts[min(30, k + 1)] - pts[max(0, k - 1)]
-            pennant(p, math.degrees(math.atan2(d.y, d.x)), msg[i], i)
-        for i, ch in enumerate('KEVIN'): pennant(tail[2 + i * 3], -90 + q.uniform(-12, 12), ch, i + 2)
-        box('brass', (1.72, 2.805, 7.2), (.02, .02, .02), r=.004)
-    banner()
     with at(-4.45, .753, 5.75, 20): lathe('wool_mustard', (0, 0, 0), [(.062, 0), (.003, .17)], 20, cap=False); ball('wool_red', (0, .172, 0), .016, seg=10)
 
 # ================================================================ kitchen nook
@@ -557,7 +537,20 @@ with zone('lift'):
         paper('lift.indicator', (0, 0, .0268), .38, .14, material='lift.digits')
     with at(.885, 1.3, 17.243):         # forty little buttons
         box('brass', (0, 0, .006), (.27, .78, .014), r=.006)
-        for i in range(40): cyl('emit.led' if i == 11 else 'ceramic', (-.081 + (i % 4) * .054, -.29 + (i // 4) * .054, .016), .0165, .012, rot=(90, 0, 0), seg=14, bev=.003)
+        def button(i):      # the number is printed on the cap, the sides use a blank bit of the same picture
+            u0, v0, u1, v1, _ = UVR['btn']; du, dv = (u1 - u0) / 4, (v1 - v0) / 10; cu, cv = u0 + (i % 4 + .5) * du, v0 + (i // 4 + .5) * dv; bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap'); n = 16; R_ = [[bm.verts.new((math.cos(a) * r_, math.sin(a) * r_, z_)) for a in [2 * math.pi * k / n for k in range(n)]] for r_, z_ in ((.0165, 0), (.0165, .009), (.0138, .012))]
+            cap = bm.faces.new(R_[2]); fs = [bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k])) for a, b in zip(R_, R_[1:]) for k in range(n)]
+            for f in fs:
+                for l in f.loops: l[uvl].uv = (cu, cv + dv * .44)
+            for l in cap.loops: l[uvl].uv = (cu + l.vert.co.x / .0138 * du * .42, cv + l.vert.co.y / .0138 * dv * .42)
+            bm.normal_update(); finish(bm, 'button', 'decals', keep_uv=True, sharp=50)
+        for i in range(40):
+            p_ = (-.081 + (i % 4) * .054, -.29 + (i // 4) * .054, .01)
+            if i + 1 in (12, 21, 30, 36, 40):       # these stops are separate, so the engine can light the right one
+                with moving(f'lift.button.{i + 1}', *p_): button(i)
+                K.weight(moving.ALL[-1], 2.0)
+            else:
+                with at(*p_): button(i)
         text('walnut_dark', 'V&P', (0, .32, .0135), .055, .002, fnt=CASLON)
         for sx in (-1, 1):
             for sy in (-1, 1): cyl('brass', (sx * .12, sy * .375, .0145), .006, .004, rot=(90, 0, 0), seg=8, bev=.001)

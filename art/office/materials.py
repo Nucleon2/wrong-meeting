@@ -38,6 +38,7 @@ def make():
         ('leaf', '#2f5b34', .55, 0, 1), ('leaf_dead', '#7a5a2c', .9, 0, 1), ('stem', '#4a5a2c', .7, 0, 1), ('stem_dead', '#6a4c28', .9, 0, 1),
         ('screen_off', '#0c0f11', .12, 0, 1), ('bust_stone', '#D8CDB4', .5, 0, 1), ('felt_black', '#101a16', .95, 0, 1), ('rubber', '#22211f', .9, 0, 1),
         ('glass.window', '#9db7c4', .05, 0, 1), ('glass.clear', '#dfeaea', .05, 0, 1), ('glass.ribbed', '#cfe0dc', .2, 0, 1), ('glass.green', '#0f5a3e', .15, 0, 1), ('water', '#8fc3d6', .08, 0, 1),
+        ('cloth', '#d3ccbc', .95, 0, 1), ('tarp', '#3b5f78', .5, 0, 1), ('fir', '#2c4d35', .85, 0, 1),
         ('mirror', '#c8ccd0', .02, 1, 1), ('white', '#ffffff', .8, 0, 1),
     ]
     kit = {'walnut': 'walnut', 'walnut_dark': 'walnut.dark', 'walnut_wall': 'walnut', 'leather_green': 'leather.green', 'leather_tan': 'leather.tan', 'plaster': 'plaster.cream',
@@ -50,7 +51,7 @@ def make():
         if n not in MATS: mat(n, h(c), r, m, t)
     for n, a in (('glass.ribbed', .5), ('water', .55)):
         MATS[n].node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = a; MATS[n].surface_render_method = 'BLENDED'
-    E = [('emit.shade', '#1f8a5c', 1.6), ('emit.bulb', '#ffd9a0', 14), ('emit.warm', '#ffc987', 6), ('emit.strip', '#ffcf94', 8), ('emit.led', '#ffb648', 5), ('emit.opal', '#ffe0b0', 4)]
+    E = [('emit.shade', '#1f8a5c', 1.6), ('emit.bulb', '#ffd9a0', 14), ('emit.warm', '#ffc987', 6), ('emit.strip', '#ffcf94', 8), ('emit.led', '#ffb648', 5), ('emit.opal', '#ffe0b0', 4), ('emit.heater', '#ff6a1e', 5)]
     for n, c, p in E: mat(n, h(c), .4, 0, 1, emit=h(c), power=p)
     img('decals', os.path.join(HERE, 'data', 'decals.png')); img('emit.screens', os.path.join(HERE, 'data', 'screens.png'), .85)
     k = MATS['brass'] = K.mat('brass.brushed', like='brass'); TILE['brass'] = .5; nt = k.node_tree; t = nt.nodes.new('ShaderNodeTexImage'); t.image = K.image(os.path.join(HERE, 'tex', 'brass_c.jpg'), False); nt.links.new(t.outputs[0], nt.nodes['Principled BSDF'].inputs['Base Color'])
@@ -61,4 +62,7 @@ def make():
             t = nt.nodes.new('ShaderNodeTexImage'); t.image = K.image(os.path.join(HERE, 'tex', f), bool(d))
             if d: n = nt.nodes.new('ShaderNodeNormalMap'); n.uv_map = 'UVMap'; nt.links.new(t.outputs[0], n.inputs['Color']); nt.links.new(n.outputs[0], b.inputs['Normal'])
             else: nt.links.new(t.outputs[0], b.inputs['Base Color'])
+    for n, e in (('shadow', None), ('emit.heatglow', h('#ff7a2c'))):     # soft black or orange pictures laid on the floor
+        k = mat(n, (0, 0, 0), 1, 0, 1, emit=e, power=1.2 if e else 0); nt = k.node_tree; b = nt.nodes['Principled BSDF']; t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(HERE, 'tex', 'glow.png' if e else 'blob.png'), check_existing=True)
+        nt.links.new(t.outputs['Color'], b.inputs['Base Color']); nt.links.new(t.outputs['Alpha'], b.inputs['Alpha']); k.surface_render_method = 'BLENDED'
     mat('lift.digits', (0.02, .015, .01), .4, emit=h('#ffb648'), power=.6)

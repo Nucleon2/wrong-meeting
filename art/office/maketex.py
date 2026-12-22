@@ -37,3 +37,8 @@ Image.fromarray((np.clip(1.055 * np.clip(c, 0, 1) ** (1 / 2.4) - .055, 0, 1) * 2
 # live paper pictures, stored square: uvs run 0..1 anyway, and Blender's uv packer stretches islands to match a picture that is not square
 for n, s in (('whiteboard', 800), ('calendar', 448), ('stickynote', 128), ('printer', 320), ('fridge', 256), ('directory', 640)):
     Image.open(os.path.join(T, '..', 'data', f'paper_{n}.png')).convert('RGB').resize((s, s), Image.LANCZOS).save(os.path.join(T, f'paper_{n}.png'))
+# contact shadows: left half round, right half square, black with soft alpha. glow.png is the same for the heater
+n = 128; gy, gx = np.mgrid[0:n, 0:n] / (n - 1) * 2 - 1; ss = lambda e0, e1, x: (lambda k: k * k * (3 - 2 * k))(np.clip((x - e0) / (e1 - e0), 0, 1))
+rnd = ss(1, .3, np.hypot(gx, gy)); q = np.maximum(np.abs(gx) - .55, 0), np.maximum(np.abs(gy) - .55, 0); sq = ss(.43, 0, np.hypot(*q))
+for f, s in (('blob', .74), ('glow', .55)):
+    im = np.zeros((n, n * 2, 4), 'u1'); im[..., 3] = np.concatenate([rnd ** (1 if f == 'blob' else 1.6), sq], 1) * s * 255; Image.fromarray(im, 'RGBA').save(os.path.join(T, f + '.png'))

@@ -298,4 +298,5 @@ def dead_plant(c, seed=3):
 
 
 exec(open(os.path.join(HERE, 'rooms.py')).read())
+exec(open(os.path.join(HERE, 'dressing.py')).read())
 exec(open(os.path.join(HERE, 'finish.py')).read())

@@ -78,7 +78,7 @@ export class Game {
             const next = await ui.caught(sum);
             if (next !== 'floor') return next;
             run.dispose(); await ui.fade(1, 0.4);
-            return await this.play(mode, topic, { from: i, carry });
+            return await this.play(mode, topic, { from: i, carry: { ...carry, usedDecks: run.snapshot().usedDecks } });
           }
           if (plan.floor === 40) { this.state = 'ending'; await run.endingScene(); ui.hud({}); return await ui.ending(sum); }
           audio.music('promoted'); audio.play('sting.promoted');
@@ -108,6 +108,7 @@ export class Game {
     this.state = 'lift';
     await ui.fade(1, 0.4);
     const deckReady = run.deckFor(plan);
+    engine.powerCut(false);
     engine.setMode('cinematic'); engine.setInputEnabled(false);
     engine.teleport('spawn.lift'); engine.setFloor(plan.floor, plan.theme, 0);
     audio.setWeather(plan.theme.weather); audio.setZone('lift'); audio.music('none');

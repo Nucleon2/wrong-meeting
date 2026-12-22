@@ -17,6 +17,10 @@ for z_, obs in OBJS.items():
     print('[office] tris', z_, sum(len(p.vertices) - 2 for p in o.data.polygons), 'verts', len(o.data.vertices), 'mats', len(o.data.materials))
 bpy.context.view_layer.update()
 MOV = {z_: [o for o in moving.ALL if o.get('zone') == z_] for z_ in STATIC}
+def only(n):        # which floor's dressing is there for the renderer
+    for k, l in DRESS.items():
+        for o in l: o.hide_render = k != n
+only(int(opt.get('floor') or 12))
 if 'nocull' not in opt: cull(list(STATIC.values()), [m for l in MOV.values() for m in l if m.name.startswith('printer')])
 if 'nocull' not in opt and ('bake' in opt or 'export' in opt): drop_unseen(list(STATIC.values()), views + [(x, y, z) for x in (-2.2, 0, 2.2) for y in (1.2, 1.7) for z in (-1, -3, -6)])
 exec(open(os.path.join(HERE, 'light.py')).read())
@@ -43,7 +47,7 @@ def bake_all(layers, res, samples, quality):
     """Everything with the lift doors open, then the doors and the cab again with the doors shut, composited, denoised per island, encoded."""
     import numpy as np, time, subprocess
     s = bpy.context.scene; c = s.cycles; c.use_adaptive_sampling = False; c.use_denoising = False; c.max_bounces = c.diffuse_bounces = 6; c.sample_clamp_indirect = 5; c.caustics_reflective = c.caustics_refractive = False
-    K._bake_mats(True); out = {}; doors = [o for o in ALL if o.name.startswith('lift.door')] + [STATIC['lift']]
+    K._bake_mats(True); out = {}; dressed = [o for l in DRESS.values() for o in l]; base = [o for o in ALL if o not in dressed]; doors = [o for o in ALL if o.name.startswith(('lift.door', 'lift.button'))] + [STATIC['lift']]
     def one(obs, kind='DIFFUSE', n=samples):
         c.samples = n; im = bpy.data.images.new('b_', res, res, float_buffer=True, alpha=False); im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(np.full(res * res * 4, -9, 'f')); im.update()
         for m in {m for o in obs for m in o.data.materials if m}:
@@ -56,11 +60,13 @@ def bake_all(layers, res, samples, quality):
         else: bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, use_clear=False, margin=0, uv_layer=K.UV1)
         a = np.empty(res * res * 4, 'f'); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(res, res, 4)[..., :3].copy()
     try:
-        doors_open(True); nrm = one(ALL, 'NORMAL', 1); p = os.path.join(OUT, 'nrm.npy'); np.save(p, nrm); env = {k: v for k, v in os.environ.items() if not k.startswith('PYTHON')}
+        doors_open(True); [setattr(o, 'hide_render', False) for o in dressed]; nrm = one(ALL, 'NORMAL', 1); only(0); p = os.path.join(OUT, 'nrm.npy'); np.save(p, nrm); env = {k: v for k, v in os.environ.items() if not k.startswith('PYTHON')}
         print('[office]', subprocess.check_output(['python3', os.path.join(HERE, 'aux.py'), p, os.path.join(OUT, 'aux.npz')], env=env, text=True).strip()); X = np.load(os.path.join(OUT, 'aux.npz')); idx = X['idx'].ravel(); hit = X['hit']; col = X['col'].astype('f'); near = lambda a: a.reshape(-1, 3)[idx].reshape(res, res, 3)
         nrm = near(nrm) * 2 - 1
         for layer in layers:
-            t = time.time(); K.set_layer(layer); doors_open(True); a = one(ALL); doors_open(False); b = one(doors); m = b.min(-1) > -5; a[m] = b[m]; bad = hit & (a.min(-1) < 0); a[bad] = 0; a = near(a)
+            t = time.time(); K.set_layer(layer); doors_open(True); a = one(base)
+            for n_, l_ in DRESS.items(): only(n_); b = one(l_); m = b.min(-1) > -5; a[m] = b[m]     # each floor's things are lit with only that floor's things around
+            only(0); doors_open(False); b = one(doors); m = b.min(-1) > -5; a[m] = b[m]; bad = hit & (a.min(-1) < 0); a[bad] = 0; a = near(a)
             print(f'[office] bake {layer} {time.time() - t:.1f}s mean {a[hit].mean():.3f} p50 {np.percentile(a[hit], 50):.3f} p99 {np.percentile(a[hit], 99):.2f} bad {int(bad.sum())}')
             d = near(denoise(a, col, nrm)); p = os.path.join(OUT, layer + '.npy'); np.save(p, d.astype('float16')); out[layer] = f'office_{layer}.webp'
             K.encode_webp(p, os.path.join(STAGE, out[layer]), quality); print('[office]', out[layer], round(os.path.getsize(os.path.join(STAGE, out[layer])) / 1e6, 2), 'MB', f'{time.time() - t:.0f}s')
@@ -84,5 +90,5 @@ if 'export' in opt:
         ps = K.by_material(o, z_); names[z_] = [p.name for p in ps] + [m.name for m in MOV[z_]]; parts += ps
     movs = [m for z_ in MOV for m in MOV[z_]]; cm_ = bpy.data.materials.get('collider') or bpy.data.materials.new('collider')
     for c_ in COLS: c_.data.materials.clear(); c_.data.materials.append(cm_); c_['collider'] = 1
-    K.export_glb(os.path.join(STAGE, 'office.glb'), parts + movs + GLASS + MIRRORS + COLS + empties)
+    K.export_glb(os.path.join(STAGE, 'office.glb'), parts + movs + GLASS + MIRRORS + FX + COLS + empties)
     for z_ in STATIC: K.update_manifest(z_, {'glb': 'office.glb', 'meshes': names[z_]})
