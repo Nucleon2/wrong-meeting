@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sound desk</title>
+<style>
+body{font:13px/1.4 system-ui,sans-serif;background:#14181C;color:#EFE6D2;margin:20px;max-width:1500px}
+h2{font-size:13px;color:#B08D4C;margin:14px 0 6px}
+button{background:#17352B;color:#EFE6D2;border:1px solid #B08D4C;border-radius:3px;padding:5px 10px;margin:2px;cursor:pointer}
+label{display:inline-block;margin-right:18px}input[type=range]{width:220px;vertical-align:middle}
+#meter{font:13px ui-monospace,monospace;white-space:pre;background:#000;padding:8px;min-height:40px}
+canvas{background:#000;display:block}
+</style></head><body>
+<button id="unlock">Unlock (first click)</button>
+<div id="meter">locked</div><canvas id="scope" width="1100" height="90"></canvas>
+<div id="desk"></div>
+<script type="module" src="./audio.ts"></script>
+</body></html>

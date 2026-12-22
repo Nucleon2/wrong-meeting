@@ -107,7 +107,7 @@ export class Game {
     ui.setFloor(plan.floor, run.jobTitle); ui.hud({});
     void ui.fade(0, 0.8);
     audio.play('lift.ride');
-    const riding = engine.lift.ride(from, plan.floor, 4);
+    const riding = engine.lift.ride(from, plan.floor, 6);
     const deck = await deckReady;
     void this.talk.prepare(deck.questions[0].exec, deck.questions[0].text, deck.questions[0].audio);
     await Promise.all([riding, ui.premise(deck, plan.floor)]);
