@@ -72,6 +72,8 @@ Made in one night, on December 22, 2026, from an empty repository. The commit hi
 
 The briefs each one worked from are in [`docs/prompts`](docs/prompts), and the design they shared is in [`docs/DESIGN.md`](docs/DESIGN.md).
 
+**Speed:** 60 frames a second on high quality with no graphics card (Intel UHD 770, 1440 by 810). Tested in Chrome and Firefox.
+
 **Stack:** three.js, TypeScript, Vite, Vercel Functions, AI SDK through Vercel AI Gateway, Blender Cycles for the light.
 
 **Outside assets:** a few CC0 textures from [Poly Haven](https://polyhaven.com) and open-licence fonts. Everything is listed in [`docs/credits`](docs/credits).

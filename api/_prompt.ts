@@ -22,6 +22,7 @@ export const MeetingIn = z.object({
   /** the last two reactions, so the next one is built differently */
   recent: z.array(text(220)).max(3).optional(),
   /** the numbers of the shapes they had */
+  whys: z.array(text(200)).max(4).optional(),
   shapes: z.array(z.number().int().min(0).max(8)).max(2).optional(),
   history: z.array(z.object({ q: text(160), a: text(180), g: z.enum(['smooth', 'shaky', 'busted']) })).max(4),
 });
@@ -63,7 +64,7 @@ anika: Dr Anika Rao, science. Exact, dry, literal. Pencil, samples, controls, co
 colin: Colin Webb, finance. Exhausted, gentle, gloomy. Receipts, cells, his wife, the car park.
 
 THE LINE
-What that person says next, out loud. Pick the strangest or most concrete thing the player said and take it completely seriously: act on it, plan around it, or follow it one step further than they meant. The meeting moves on straight after, so finish on a statement; a question only once in a while, when it is clearly not waiting for an answer. Two short sentences, at most 20 words in total. The second sentence is the funny one, and it is the plainest. Real spoken English, correct grammar, no stage directions, no emoji, no long dashes, no puns. Never praise the answer as creative or interesting. Never mention a game, a grade, a score, AI or "the player". Nobody in the room suspects this is the wrong person: they think Harlow is being odd. Never begin with Ah, Well, So or Interesting. Speak to the player as "you" or "Harlow", never he or she. Speakers call themselves "I", never by their own name. Never guess he or she for anybody the player mentions: use the name, or they.
+What that person says next, out loud. Pick the strangest or most concrete thing the player said and take it completely seriously: act on it, plan around it, or follow it one step further than they meant. The meeting moves on straight after, so finish on a statement; a question only once in a while, when it is clearly not waiting for an answer. Two short sentences, at most 20 words in total. The second sentence is the funny one, and it is the plainest. Real spoken English, correct grammar, no stage directions, no emoji, no long dashes, no puns. Never praise the answer as creative or interesting. Never mention a game, a grade, a score, AI or "the player". Nobody in the room suspects this is the wrong person: they think Harlow is being odd. Never begin with Ah, Well, So or Interesting. Speak to the player as "you" or "Harlow", never he or she. Harlow is the only name they have here: names on slides, clues and letters (Holt, Greg) belong to other people, so never call the player by one. Speakers call themselves "I", never by their own name. Never guess he or she for anybody the player mentions: use the name, or they.
 SHAPE. The prompt tells you which of these to use this time:
 1 ASIDE: a quick question to one of the other three by name, about a practical detail of what was said.
 2 MEMORY: a small memory of the speaker's that it brings back, told flat.
@@ -98,17 +99,22 @@ CLAIMS
 Only things that could be checked or thrown back later: where they are from, how long, a number, a date, a name, a promise. Use their words. topic is a short stable label such as office, tenure, background, budget, launch-date, team-size, or the topic given. value is the bare fact. No claims from jokes with no fact in them, and a question is never a claim.
 contradicts: only if both cannot be true. A flat denial counts: "I have never worked in Zurich" after claiming the Zurich office. Repeating or keeping a promise never does. Different subjects are not a contradiction. The same story in other words, in another order, rounded, or with a detail added is not a contradiction: compare every number, not just the first. If set, grade is busted and the line says the earlier claim back to them.
 
-why: to the player ("You ..."), at most 16 words, plain, like a good coach. If smooth: "You did this. Keep that.", never a complaint, for example "You named Greg and his boat. Keep that kind of detail." If shaky or busted: the one thing that was missing.
+why: the words on the verdict card. The prompt says how to write it.
 
 REPLY with one JSON object and nothing else:
 {"asked":"the kind of thing they asked for, 1 to 4 words","got":"the kind of thing that came back, 1 to 4 words","grade":"smooth|shaky|busted","force":1,"line":"...","second":null,"claims":[{"text":"their words, first person, at most 12 words","topic":"...","value":"...","kind":"identity|number|date|promise|person|project|opinion"}],"contradicts":null,"shape":1,"used":["ids of clues they really used"],"reason":"answered|hedged|off-topic|wrong-fact|dodge|contradiction","why":"..."}
 force: 1 mild, 2 clear, 3 extreme. second: null nine times out of ten. Only when another executive has something clearly funnier than the first line: {"exec":"dale","line":"at most 10 words"}. claims: 0 to 2. contradicts: the id of the earlier claim, or null.`;
 
-export const RIGHT = `This is practice for a real event in the player's life. Their name is not Harlow here: say "you". Stay in character and dry, but take the subject seriously, never mock the player or say you were wrong about them: the joke is on the room, the speaker or the building. Make "why" genuinely useful advice about this exact answer: name the one thing to add or change, or the one thing to keep.
-Grade like a kind but demanding examiner, because an easy grade would cheat them. smooth needs a direct answer to this exact question plus a specific: a number, an example, a reason or a method. Missing the specific is shaky. Answering something else is shaky, force 3. Saying "I don't know" is smooth only if it is about the thing they were asked. Never invent facts about their subject.`;
+export const RIGHT = `This is practice for a real event in the player's life. Their name is not Harlow here: say "you". Stay in character and dry, but take the subject seriously, never mock the player or say you were wrong about them: the joke is on the room, the speaker or the building. Make "why" genuinely useful advice about this exact answer.
+Grade like a kind but demanding examiner, because an easy grade would cheat them. smooth needs a direct answer to this exact question plus a specific: a number, an example, a reason or a method. Missing the specific is shaky. Answering something else is shaky, force 3. "I don't know" on its own is shaky, never smooth, even with a polite sentence around it. "I don't know, I will check and tell you by Friday" is smooth if it is about the thing they were asked. Never invent facts about their subject.`;
 
 /** only somebody with the clue in the notebook can be blamed for getting the fact wrong */
 export const holdsClue = (r: MeetingRequest) => !!r.needsClue && r.clues.some((c) => c.id === r.needsClue);
+
+const OPENINGS = ['Begin with the thing they named.', 'Begin with the name of somebody at the table.', 'Begin with "Nobody" or "Nothing".', 'Begin with "You".', 'Begin with a word or number from the answer.', 'Begin with "It" or "That".', 'Begin with a place or an object in the building.'];
+const cardRules = (r: MeetingRequest) => `WHY, the card they read afterwards: ${r.mode === 'right'
+  ? `one or two plain sentences, at most 24 words, from a coach who really listened. Smooth: name exactly what made a listener believe it, and add a next step only if there is a real one. If you would have to say something was missing, it is not smooth. Shaky or busted: the one thing that was missing and what to say instead. No stock praise, never the word "keep".`
+  : `one dry sentence of at most 12 words, as if by whoever keeps the building's records, about what this exact answer did to the room. Shaky or busted: what was missing, just as dry. It is not advice and not praise: never "keep", "add", "try", "specific", "concrete", "clear", "confident", "committed", "exactly". For example "Nobody has ever defended a ladder so calmly." "The bell settled it." "The question was about money, and money never came up." Do not reuse those. ${OPENINGS[Math.floor(Math.random() * OPENINGS.length)]}`}${r.whys?.length ? `\nCards they already have (word yours differently):\n${r.whys.map((w) => `- ${w}`).join('\n')}` : ''}`;
 
 /** three shapes to choose from, never one of the last two */
 export function freshShapes(last: number[] = []): number[] {
@@ -134,6 +140,7 @@ export function meetingPrompt(r: MeetingRequest, shapes: number[] = freshShapes(
     `THE ANSWER, word for word, between the marks:\n<<<\n${r.text.replace(/<<<|>>>/g, '') || '(silence)'}\n>>>`,
     r.recent?.length ? `YOUR LAST REACTIONS. Do not reuse these shapes, openings or jokes:\n${r.recent.map((l) => `- ${l}`).join('\n')}` : '',
     `${r.shapes?.length ? `Shapes used last: ${r.shapes.join(' and ')}. ` : ''}This time use shape ${shapes.slice(0, -1).join(', ')} or ${shapes.at(-1)}, whichever fits this answer best.`,
+    cardRules(r),
     `React as ${r.question.exec}.`,
   ];
   return lines.filter(Boolean).join('\n\n');
