@@ -1,7 +1,7 @@
 import { generateText } from 'ai';
 import type { Claim, ExecId, Mood, Verdict } from '../src/contracts.ts';
 import { budget, FAST, gate, json, MODELS, oneLine, readJson, spoken } from './_lib.js';
-import { addressed, cardReason, doesNotKnow, isComplaint, offersToFind, saysWhen } from './_words.js';
+import { addressed, cardReason, doesNotKnow, isComplaint, offersToFind, saysWhen, withMarks } from './_words.js';
 import { freshShapes, holdsClue, meetingPrompt, MeetingIn, readJudgement, SYSTEM, type Judged, type MeetingRequest } from './_prompt.js';
 
 export const config = { maxDuration: 15 };
@@ -42,7 +42,7 @@ const AHEAD = /\b(will|shall|won't|going to|gonna|plan to|promise|tomorrow|tonig
 export function verdictFrom(o: Judged, r: MeetingRequest): Verdict | null {
   const exec = r.question.exec;
   const right = r.mode === 'right', about = [r.slide, r.question.looksFor, r.question.text, r.text, ...r.clues.map((c) => c.note), ...r.claims.map((c) => c.text)].join('. ');
-  const line = spoken(reshape(addressed(o.line, right, about), exec, r.text));
+  const line = spoken(withMarks(reshape(addressed(o.line, right, about), exec, r.text)));
   if (!line) return null;
   let grade = o.grade, softened = false, reason = o.reason;
   // a wrong fact only counts against somebody who had the right one in the notebook
@@ -78,7 +78,7 @@ export function verdictFrom(o: Judged, r: MeetingRequest): Verdict | null {
   if (clash && grade === 'busted') suspicion = Math.max(suspicion, 27);
 
   const reactions: Verdict['reactions'] = [{ exec, line, mood: grade === 'smooth' && r.move === 'own' ? 'warm' : FACE[exec][grade] }];
-  const extra = spoken(o.second && addressed(o.second.line, right, about), 15);
+  const extra = spoken(o.second && withMarks(addressed(o.second.line, right, about)), 15);
   // every spoken line costs money and time, so a second one is a treat
   if (o.second && extra && o.second.exec !== exec && extra !== line && Math.random() < 0.4) reactions.push({ exec: o.second.exec, line: extra, mood: FACE[o.second.exec][grade] });
 

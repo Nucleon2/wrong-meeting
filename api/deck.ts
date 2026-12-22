@@ -1,6 +1,7 @@
 import { generateText, Output } from 'ai';
 import type { Clue, Deck, Question, Slide } from '../src/contracts.ts';
 import { gate, json, MODELS, oneLine, readJson, spoken } from './_lib.js';
+import { markLast } from './_words.js';
 import { DECK_CLIMB, DECK_RIGHT, DeckIn, MadeDeck, type Made } from './_prompt.js';
 
 export const config = { maxDuration: 30 };
@@ -27,7 +28,7 @@ function slide(s: Made['slides'][number]): Slide | null {
 const ASKS = 'who|what|why|how|when|where|which|can|could|do|does|did|is|are|was|were|would|will|should|have|has|if';
 /** One thing at a time, and nobody's he or she is guessed. */
 export function oneQuestion(raw: string, about: string): string {
-  let s = raw.replace(/\s+/g, ' ').trim();
+  let s = markLast(raw.replace(/\s+/g, ' ').trim());
   // two questions: the first is enough
   const end = s.indexOf('?');
   if (end > 0) s = s.slice(0, end + 1);

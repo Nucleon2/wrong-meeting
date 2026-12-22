@@ -107,3 +107,17 @@ export function addressed(line: string, right: boolean, about: string): string {
     return s.replace(new RegExp(`^${here[0]}, `), 'Harlow, ').replace(new RegExp(`, ${here[0]}(?=[,.!?])`), ', Harlow');
   }).join(' ');
 }
+
+const LEAD = '(?:(?:sorry|okay|ok|so|and|but|right|now|then|wait|marjorie|dale|anika|colin|harlow),? )*', VERB = "(?:is|are|was|were|do|does|did|can|could|will|would|should|has|have)(?:n't)?", WHOM = '(?:the|a|an|this|that|these|those|there|it|i|you|we|they|your|our|my|their|its|any|anybody|anyone|somebody|someone|everybody|everyone)';
+const QUESTION = new RegExp(`^${LEAD}(?:if [^,.?!]{3,60}?,? )?(?:(?:what|why|where|when|who|how|which)(?: (?:exactly|else|many|much|long|often|far|soon|kind of \\w+|one|single|\\w+)){0,2}?(?: \\w+)? ${VERB} ${WHOM}|(?:who|what|which)(?:'s| is| are| pays| owns| decides| happens)|(?!(?:have|do) (?:it|a|an|the|some|this|that|these|those|there|its|my)\\b)${VERB} ${WHOM})\\b`, 'i');
+const OPENS = new RegExp(`^\\s*${LEAD}(?:if [^.?!]{3,60}? )?(?:what|why|where|when|who|how|which|${VERB})\\b[^.?!]*\\.$`, 'i');
+/** The last sentence of something that is certainly a question. */
+export const markLast = (raw: string) => withMarks(raw).replace(/[^.?!]+\.$/, (s) => (OPENS.test(s) ? `${s.slice(0, -1)}?` : s));
+/** "What is the budget." was a question. The models forget the mark now and then. */
+export const withMarks = (raw: string) => raw.replace(/[^.?!]+\./g, (part) => {
+  const lead = /^\s*/.exec(part)![0], s = part.slice(lead.length);
+  if (!QUESTION.test(s)) return part;
+  // "What you want is a plan", "what matters is the goose" and "which is the problem" are statements
+  if (/^(?:what|which|who|when|where|how|why) (?:is|are|was|were) (?:more|worse|better|also|why|how|what)\b|^which (?:is|was|are|were|has|have|would|does|did)\b|^(?:what|when|where|how|why|who) (?!(?:is|are|was|were|do|does|did|can|could|will|would|should|has|have|exactly|else|many|much|long|often|far|soon|kind)\b)(?!\w+ (?:do|does|did|are|will|would|can|could|should|have) (?:you|we|they|i)\b)/i.test(s)) return part;
+  return `${lead}${s.slice(0, -1)}?`;
+});

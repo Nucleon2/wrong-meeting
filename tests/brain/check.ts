@@ -180,7 +180,11 @@ for (const m of MEETINGS) for (const q of m.questions) if (q.clueId && q.wrong &
 
 // the server's own guards, with no model involved
 registerHooks({ resolve(name, context, next) { return next(/^\.\/_\w+\.js$/.test(name) ? name.replace(/\.js$/, '.ts') : name, context); } });
-const { firstUsable, verdictFrom } = await import('../../api/meeting.ts'), { freshShapes } = await import('../../api/_prompt.ts'), { oneQuestion } = await import('../../api/deck.ts');
+const { firstUsable, verdictFrom } = await import('../../api/meeting.ts'), { freshShapes } = await import('../../api/_prompt.ts'), { oneQuestion } = await import('../../api/deck.ts'), { withMarks } = await import('../../api/_words.ts');
+// a question keeps its mark, a statement never gets one
+for (const s of ['What is the single reason this green should be allowed here.', 'Sorry what will repainting cost you when the tenancy ends.', 'Who pays for the brushes.', 'If the answer is no what exactly will you do next.']) if (!oneQuestion(s, '').endsWith('?')) fail(`no question mark: ${s}`);
+for (const s of ['Okay so tell me about the kitchen you picture.', 'Walk me through page four.']) eq(oneQuestion(s, ''), s, 'imperative');
+for (const s of ['What you said is in the minutes.', 'What matters is the goose.', 'When you said swan, I wrote it down.', 'Have a biscuit.', 'Do sit down.', 'What is worse, it was raining.']) eq(withMarks(s), s, 'statement');
 {
   const r = { mode: 'climb', floor: 12, ownUsed: false, deck: { title: 'x', youAre: 'x', premise: 'x' }, slide: '', question: { id: 'q', exec: 'anika', text: 'How many staplers?', looksFor: '412', heat: 1 }, text: 'Sixty, because I counted.', secondsToStart: 1, secondsTotal: 5, claims: [], clues: [], history: [], needsClue: 'k' } as unknown as Parameters<typeof verdictFrom>[1];
   const o = { grade: 'shaky', force: 2, line: 'It was four hundred and twelve on Friday.', claims: [], used: [], contradicts: null, reason: 'wrong-fact', why: 'You were wrong about the number.' } as unknown as Parameters<typeof verdictFrom>[0];
