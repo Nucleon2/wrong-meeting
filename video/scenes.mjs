@@ -98,7 +98,7 @@ const all = [
     await answer(d, 'I am from the Zurich office, and we launch in March.', { cps: 60 }); d.mark('claim');
     await d.until(Q('.wm-peek.show'), 45); d.mark('written'); await d.wait(3); await d.cut(); await d.skipUntil(ANSWER, 90); await d.rec();
     await answer(d, 'As I said, I am from the Singapore office, and the launch is in October.', { cps: 60 });
-    await d.until(Q('.wm-peek.bad.show'), 45); d.mark('noticed'); await d.wait(5);
+    await d.until(Q('.wm-peek.bad.show'), 45); d.mark('noticed'); await d.wait(7);
   }),
 
   scene('nerves', '?mode=climb&noexplore&seed=7', async (d) => {

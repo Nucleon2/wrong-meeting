@@ -203,7 +203,7 @@
 .wm-premise{background:rgba(8,12,14,.4)}
 
 .wm-result .wm-sheet>.wm-actions{position:sticky;bottom:.6em;z-index:2}
-@media (max-width:1099px),(max-height:640px){.wm-result .wm-sheet>.wm-actions::before{content:'';position:absolute;z-index:-1;inset:-1.6em -50vw -4em;pointer-events:none;background:linear-gradient(transparent,rgba(8,12,14,.94) 1.6em)}.wm-result .wm-sheet{overflow-x:clip}}
+@media (max-width:1099px),(max-height:640px){.wm-result .wm-sheet>.wm-actions::before{content:'';position:absolute;z-index:-1;inset:-1.6em -50vw -4em;pointer-events:none;background:linear-gradient(transparent,rgba(8,12,14,.92) 1.6em,rgba(8,12,14,.92) 45%,transparent)}.wm-result .wm-sheet{overflow-x:clip}}
 .wm-report,.wm-letter,.wm-daily{width:38em;max-width:100%;padding:1.4em 1.7em;position:relative}
 .wm-report .typed{font:400 1em/1.5 var(--type);margin-bottom:.7em}
 .wm-report .reason{font:400 1.75em/1.3 var(--elite);margin:.2em 0 .6em}

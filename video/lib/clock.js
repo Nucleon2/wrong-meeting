@@ -55,13 +55,23 @@
     await reached;
   }
 
+  // CSS may hold an animation paused (the verdict card's fade waits for a class): leave those where they are.
+  function heldByCss(a) {
+    const el = a.effect?.target;
+    if (!a.animationName || !el) return false;
+    const cs = getComputedStyle(el, a.effect.pseudoElement), names = cs.animationName.split(', '), states = cs.animationPlayState.split(', ');
+    const i = names.indexOf(a.animationName);
+    return i >= 0 && states[i % states.length] === 'paused';
+  }
   function stepAnimations() {
     for (const a of document.getAnimations()) {
       let s = anims.get(a);
+      if (s === 'done') continue; // a filled animation stays listed after it ends: never start it again
       if (s === undefined) { try { a.pause(); } catch { continue; } s = vt; anims.set(a, s); }
+      if (heldByCss(a)) { try { a.currentTime = 0; } catch {} anims.set(a, vt); continue; }
       const end = a.effect?.getComputedTiming().endTime ?? Infinity;
       const t = vt - s;
-      try { if (t >= end) { a.finish(); anims.delete(a); } else a.currentTime = t; } catch { anims.delete(a); }
+      try { if (t >= end) { a.finish(); anims.set(a, 'done'); } else a.currentTime = t; } catch { anims.delete(a); }
     }
   }
 

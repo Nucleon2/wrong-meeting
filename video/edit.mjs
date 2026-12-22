@@ -23,13 +23,13 @@ const CUT = [
   [['meeting:silence', 1.2, { at: 2, z: [2.1, 2.25], c: [0.62, 0.45], ...top }], ['title:badge', 1.4]],
   [['title:badge', 1, { at: 3, z: [2.0, 2.15], c: [0.04, 0.8], ...top }], ['arrive:memo', 1, { z: [1.25, 1.35] }], ['meeting:question', 1, { at: 5, z: [1.0, 1.08], ...top }]],
   [['explore:walk', 1.6], ['explore:paper', 1.1, { z: [1.1, 1.18] }], ['explore:notebook', 1, { z: [1.45, 1.52], c: [1, 0.2] }]],
-  [['meeting:question', 1, { at: 0.05, z: [1.9, 2.05], c: [0.14, 0.2], ...top }], ['meeting:typing', 1.6, { at: 0.8, z: [1.35, 1.45], c: [0.5, 1], ...top }], ['meeting:verdict', 1.3, { at: 2.6, z: [1.5, 1.6], c: [0, 0.08] }]],
-  [['quoted:quote', 1.35, { at: 0.5, z: [1.6, 1.68], c: [0.5, 0.9], ...top }], ['contradict:noticed', 1, { at: 1.5, z: [2.0, 2.1], c: [1, 0.8], ...top }]],
+  [['meeting:question', 1, { at: 0.05, z: [1.9, 2.05], c: [0.14, 0.2], ...top }], ['meeting:typing', 1.6, { at: 0.8, z: [1.35, 1.45], c: [0.5, 1], ...top }], ['meeting:verdict', 1.3, { at: 0.7, z: [1.5, 1.6], c: [0, 0.08] }]],
+  [['quoted:quote', 1.35, { at: 0.5, z: [1.6, 1.68], c: [0.5, 0.9], ...top }], ['contradict:noticed', 1, { at: 1.2, z: [1.85, 1.95], c: [1, 0.7], ...top }]],
   [['nerves:closing', 1, { z: [1.6, 1.75], c: [0.1, 0.9], ...top }], ['blank:ring', 1, { at: 0.3, ...top }]],
   [['moves:breathe', 1, { at: 1, z: [1.25, 1.35], ...top }], ['moves:sip', 1, { z: [1.3, 1.36], c: [0.5, 0.75], ...top }], ['moves:askback', 1, { at: 0.5, z: [1.2, 1.3], c: [0.5, 0.75], ...top }], ['moves:own', 1.35, { at: 0.2, z: [1.4, 1.5], c: [0.5, 0.9], ...top }]],
-  [['caught:drag', 1, top], ['caught:report', 1, { z: [1.15, 1.2], c: [0.5, 0.45], ...top }], ['promoted:letter', 1, { at: 0.5, z: [1.15, 1.2], ...top }], ['promoted:up', 1, { at: 0.5, ...top }]],
+  [['caught:drag', 0.9, top], ['caught:report', 0.9, { z: [1.15, 1.2], c: [0.5, 0.45], ...top }], ['promoted:letter', 1.2, { at: 0.5, z: [1.15, 1.2], ...top }], ['promoted:up', 1.3, { at: 0.5, ...top }]],
   [['modes:daily', 1, { z: [1.7, 1.8], c: [0.05, 0.85], ...top }], ['modes:topic', 1.2, { z: [1.75, 1.85], c: [0.1, 0.85], ...top }], ['modes:question', 1, { at: 1, z: [1.08, 1.14], c: [0.4, 0.55], ...top }]],
-  [['ending:admit', 1, { at: 1, ...top }], ['ending:admit', 1, { at: 6, z: [1.55, 1.65], c: [0.5, 1], ...top }]],
+  [['ending:admit', 1, { at: 1, ...top }], ['ending:admit', 1, { at: 17.8, z: [1.45, 1.55], c: [0.5, 1], ...top }]],
   [['card', 1, { cap: null }]],
 ];
 const HOLD = { 6: 0.9, 8: 0.3 }; // extra seconds after a line, for text that has to be read
