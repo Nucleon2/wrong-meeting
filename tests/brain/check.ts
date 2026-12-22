@@ -71,6 +71,7 @@ type Old = [text: string, topic: string, value: string, kind: Claim['kind']];
 const GREY: Old = ['It is one thousand per grey and there are forty greys', 'cost', '40000', 'number'], STAPLERS: Old = ['We have 412 staplers', 'stapler-count', '412', 'number'];
 const ZURICH: Old = ['I\'ve been in the Zurich office for nine years', 'office', 'zurich', 'identity'], MONDAY: Old = ['Stapler Day is Monday the 9th', 'launch-date', 'monday 9', 'date'];
 const GREG: Old = ['Greg took the staplers to his boat', 'culprit', 'greg', 'person'], SPENT: Old = ['We spent eighty-four thousand on it', 'budget', '84000', 'number'], TENURE: Old = ['I have worked here for nine years', 'tenure', '9 years', 'identity'];
+const PAID: Old = ['We paid forty pounds for the biscuits', 'biscuit-cost', 'forty pounds', 'number'];
 const PLAN: Old = ['I promise you a written plan on your desk by Friday', 'promise:q3', 'plan by friday', 'promise'], FROM: Old = ['I am from the Zurich office', 'office', 'zurich', 'identity'];
 const STORY: [want: 'ok' | 'clash', old: Old, answer: string, about?: false][] = [
   // the same story in other words
@@ -106,6 +107,14 @@ const STORY: [want: 'ok' | 'clash', old: Old, answer: string, about?: false][] =
   ['clash', ZURICH, 'I have never worked in Zurich in my life.', false],
   ['clash', PLAN, 'I never promised anybody a plan.', false],
   ['clash', PLAN, 'I never said that.', false],
+  ['clash', PAID, 'We never paid forty pounds for biscuits, they were a gift from a bishop.', false],
+  ['clash', PAID, "We didn't pay forty pounds for the biscuits.", false],
+  ['ok', PAID, 'We never paid more than forty pounds for the biscuits.', false],
+  ['ok', PAID, "I don't regret it. We paid forty pounds for the biscuits.", false],
+  ['ok', PAID, 'We never paid forty pounds for the biscuits again.', false],
+  ['ok', PAID, 'Forty pounds, and I have never eaten better biscuits.', false],
+  ['ok', PAID, 'Nobody else paid forty pounds for the biscuits, I did.', false],
+  ['ok', PLAN, 'I never miss a date. A written plan on your desk by Friday.', false],
   ['ok', PLAN, 'The supplier never said why the desks were late.', false],
   ['ok', PLAN, 'We never agreed on a colour, so I picked green.', false],
   ['ok', PLAN, 'Marketing did not say how many chairs they need.', false],

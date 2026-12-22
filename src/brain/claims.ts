@@ -107,10 +107,26 @@ function dateParts(n: string): { day?: string; month?: string; date?: number } {
   return { day, month, date: m ? Number(m[1] ?? m[2]) : undefined };
 }
 
+const THEN: Record<string, string> = { pay: 'paid', buy: 'bought', sell: 'sold', spend: 'spent', have: 'had', go: 'went', take: 'took', make: 'made', lose: 'lost', find: 'found', meet: 'met', run: 'ran', send: 'sent', give: 'gave', get: 'got', eat: 'ate', see: 'saw', keep: 'kept', build: 'built', bring: 'brought', drive: 'drove', write: 'wrote', steal: 'stole', break: 'broke', tell: 'told', win: 'won', hold: 'held', leave: 'left', teach: 'taught', fly: 'flew' };
+/** "We never paid forty pounds for the biscuits", after "We paid forty pounds for the biscuits". The verb has to be the same one, with the same things after it. */
+function takesBack(o: string, n: string): boolean {
+  const key = [...new Set(words(o).map(stem))], verbs = new Set(o.split(' ').map(stem));
+  if (key.length < 2) return false;
+  for (const m of n.matchAll(/\b(?:never|didnt|did not|dont|do not|havent|have not|hasnt|has not) (?:(?:actually|really|even|ever|once|have|had) )*((\w+)(?: \w+){1,9})/g)) {
+    if (!verbs.has(stem(m[2])) && !verbs.has(stem(THEN[m[2]] ?? '-'))) continue;
+    // "never paid more than forty" and "don't regret" still stand by it
+    if (/\b(more|less|over|under|only|just|until|again|enough|never|not|didnt|dont)\b/.test(m[1])) continue;
+    const after = new Set([...words(m[1]).map(stem), stem(THEN[m[2]] ?? m[2])]);
+    if (key.filter((w) => after.has(w)).length / key.length >= 0.7) return true;
+  }
+  return false;
+}
+
 /** "I have never been to Zurich", "there are no staplers" */
 function denies(old: Claim, n: string): boolean {
   const o = normalise(old.text);
   if (new RegExp(`\\b${NO}\\b`).test(o)) return false;
+  if (takesBack(o, n)) return true;
   for (const c of citiesIn(`${o} ${normalise(old.value)}`)) {
     if (new RegExp(`\\b${NO}(?: \\w+){0,3} (?:been|from|in|at|to|worked|work|lived|visited|seen|know|near|heard)(?: \\w+){0,2} ${c}\\b(?! (?:any ?more|now|today|currently|at the moment|this))`).test(n)) return true;
     if (new RegExp(`\\b(?:no such place as|there is no|theres no) ${c}\\b(?! \\w+ without)`).test(n)) return true;
