@@ -1,3 +1,4 @@
+import { again } from '../engine/net';
 import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -63,7 +64,7 @@ export function createCast(): Cast & { actors: Partial<Record<ExecId, Actor>>; f
         t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; t.colorSpace = T.NoColorSpace; shared.detail.value = t;
       }).catch((err) => console.warn('cast: no surface detail', err));
       await Promise.all([tex, ...EXECS.map(async (id) => {
-        const g = await loader.loadAsync(`/cast/${id}.glb`);
+        const g = await again(() => loader.loadAsync(`/cast/${id}.glb`));
         const pup = new Puppet(id, g.scene);
         const s = seats[id], a = e.anchor('seat.' + id);
         const p = a ? a.getWorldPosition(new T.Vector3()) : new T.Vector3(...s.p);

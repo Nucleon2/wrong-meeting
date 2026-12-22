@@ -20,5 +20,5 @@ const P = {
 };
 const exe = path.join(os.homedir(), '.cache/ms-playwright/chromium-1248/', fs.existsSync(path.join(os.homedir(), '.cache/ms-playwright/chromium-1248/chrome-linux64')) ? 'chrome-linux64' : 'chrome-linux', 'chrome');
 const b = await chromium.launch({ executablePath: exe });
-for (const [id, [w, h, html]] of Object.entries(P)) { const p = await b.newPage({ viewport: { width: w, height: h } }); await p.setContent(`<style>${fonts}*{box-sizing:border-box}body{margin:0;height:${h}px;overflow:hidden}</style>${html}`); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(150); await p.screenshot({ path: path.join(here, 'tex', `paper_${id}.png`) }); await p.close(); }
+for (const [id, [w, h, html]] of Object.entries(P)) { const p = await b.newPage({ viewport: { width: w, height: h } }); await p.setContent(`<style>${fonts}*{box-sizing:border-box}body{margin:0;height:${h}px;overflow:hidden}</style>${html}`); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(150); await p.screenshot({ path: path.join(here, 'data', `paper_${id}.png`) }); await p.close(); }
 await b.close(); console.log('papers', Object.keys(P).join(' '));

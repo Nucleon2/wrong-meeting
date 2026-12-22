@@ -25,12 +25,15 @@ c = lin('#58655F') * np.clip(L, .1, 2.2)[..., None] ** .85
 Image.fromarray((np.clip(1.055 * np.clip(c, 0, 1) ** (1 / 2.4) - .055, 0, 1) * 255).astype('u1')).save(os.path.join(T, 'carpet_sage_c.jpg'), quality=92)
 Image.open(os.path.join(KT, 'carpet_cream_n.jpg')).resize((512, 512), Image.LANCZOS).save(os.path.join(T, 'carpet_sage_n.jpg'), quality=90)
 # brushed brass: painted-in reflections (soft bands across, fine streaks along U), because the game light is baked and has little shine
-h_, w_ = 512, 256; v = np.arange(h_)[:, None] / h_; uu = np.arange(w_)[None] / w_
+h_, w_ = 512, 512; v = np.arange(h_)[:, None] / h_; uu = np.arange(w_)[None] / w_
 def per(shape, sy, sx, seed):           # periodic smooth noise
     z = np.random.default_rng(seed).normal(0, 1, shape); fy, fx = np.fft.fftfreq(shape[0])[:, None] * shape[0], np.fft.fftfreq(shape[1])[None] * shape[1]
     z = np.fft.ifft2(np.fft.fft2(z) * np.exp(-(fy / sy) ** 2 - (fx / sx) ** 2)).real; return (z - z.mean()) / z.std()
-band = .6 * np.sin(2 * np.pi * (v * 2 + .1)) + .3 * np.sin(2 * np.pi * (v * 5 + .4)) + .12 * per((h_, w_), 9, 1.01, 2)
-m = np.exp(.40 * band + .06 * per((h_, w_), 230, 1.01, 5)); m /= m.mean()
-base, hot = lin('#9C7C46'), lin('#EAD5A6'); k = np.clip((m - 1.15) / 1.2, 0, 1)[..., None]
+band = .5 * np.sin(2 * np.pi * (v * 2 + .1)) + .55 * np.sin(2 * np.pi * (v * 5 + .4)) + .25 * np.sin(2 * np.pi * (v * 9 + .7)) + .12 * per((h_, w_), 9, 1.01, 2)
+m = np.exp(.50 * band + .06 * per((h_, w_), 230, 1.01, 5)); m /= m.mean()
+base, hot = lin('#98794A'), lin('#EEDDB6'); k = np.clip((m - 1.1) / 1.2, 0, 1)[..., None]
 c = base * m[..., None] * (1 - k * .5) + hot * k * .5
 Image.fromarray((np.clip(1.055 * np.clip(c, 0, 1) ** (1 / 2.4) - .055, 0, 1) * 255).astype('u1')).save(os.path.join(T, 'brass_c.jpg'), quality=93)
+# live paper pictures, stored square: uvs run 0..1 anyway, and Blender's uv packer stretches islands to match a picture that is not square
+for n, s in (('whiteboard', 800), ('calendar', 448), ('stickynote', 128), ('printer', 320), ('fridge', 256), ('directory', 640)):
+    Image.open(os.path.join(T, '..', 'data', f'paper_{n}.png')).convert('RGB').resize((s, s), Image.LANCZOS).save(os.path.join(T, f'paper_{n}.png'))

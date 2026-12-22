@@ -382,7 +382,7 @@ def paper(name, c, w, h, rot=(0, 0, 0), parent=None, **k):
     mt = k.pop('material', 'paper_' + name.split('.')[-1]); me.materials.append(MATS[mt])
     o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
     o.matrix_world = C @ M @ CI
-    o['size'] = [w, h]; o['zone'] = ZONE[-1]
+    o['size'] = [w, h]; o['zone'] = ZONE[-1]; K.weight(o, 1.3 if w > 1 else 2.6)
     if parent:
         mw = o.matrix_world.copy(); o.parent = parent; o.matrix_parent_inverse = parent.matrix_world.inverted(); o.matrix_world = mw
     moving.ALL.append(o)

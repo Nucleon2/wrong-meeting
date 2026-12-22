@@ -1,4 +1,5 @@
 import {prepareRoom,layers} from './visibility'
+import {again} from './net'
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -70,13 +71,13 @@ export class Room {
     const assets=(file:string)=>/^(\/|data:image\/|blob:)/.test(file)?file:'/world/'+file.replace(/^(\.\/)?world\//,'')
     let zones:Record<string,Entry>={}
     try {
-      const r=await fetch('/world/manifest.json')
+      const r=await again(()=>fetch('/world/manifest.json'),3,8000)
       if(!location.search.includes('greybox')&&r.ok&&r.headers.get('Content-Type')?.includes('json'))zones=(await r.json()).zones||{}
     } catch { /* standalone greybox */ }
     const gltf=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), textures=new T.TextureLoader()
     const loaded=new Map<string,Promise<T.Texture>>()
     const lightmap=(path:string)=>{
-      if(!loaded.has(path))loaded.set(path,textures.loadAsync(assets(path)))
+      if(!loaded.has(path))loaded.set(path,again(()=>textures.loadAsync(assets(path))))
       return loaded.get(path)!
     }
     const bakes=new Map<string,Bakes>()
@@ -132,7 +133,7 @@ export class Room {
       const entry=zones[zone]
       if(entry?.glb)try{
         const siblings=Object.entries(zones).filter(([,e])=>e.glb===entry.glb)
-        const [{scene}]=await Promise.all([gltf.loadAsync(assets(entry.glb)),...siblings.map(([id,e])=>loadBakes(id,e))])
+        const [{scene}]=await Promise.all([again(()=>gltf.loadAsync(assets(entry.glb!))),...siblings.map(([id,e])=>loadBakes(id,e))])
         add(scene,zone);continue
       }catch(e){console.warn('Using fallback for',zone,e)}
       add(greybox(zone))

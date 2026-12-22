@@ -144,6 +144,8 @@ export class Director {
     this.shotFocus=this.distance;this.shotField=this.baseField
   }
   look(target:Look|HotspotId|null,seconds=.6){
+    // A queued dialogue cue must not swivel the camera during the exit.
+    if(this.dragging)return
     if(this.mode==='seated'){
       this.changeShot(target&&target in seats?1.5:Math.max(.1,seconds))
       if(target&&target in seats){
@@ -213,7 +215,7 @@ export class Director {
     })
   }
   glide(name:string,seconds:number){
-    this.sliding=true;this.target=null
+    this.sliding=true;this.target=null;this.dragging=false;this.roll=0
     const p=this.pose(name), start=this.pos.clone(), yaw=this.yaw,pitch=this.pitch, field=this.field
     const turn=Math.atan2(Math.sin(p.yaw-yaw),Math.cos(p.yaw-yaw))
     return this.tween('camera',seconds,t=>{
@@ -257,7 +259,7 @@ export class Director {
     })
   }
   drag(){
-    this.mode='cinematic';this.look(null);this.enable(false)
+    this.mode='cinematic';this.target=null;this.enable(false)
     this.doors(false,true,.45);this.cancel('lift')
     const start=this.camera.position.clone(), angle=new T.Euler().setFromQuaternion(this.camera.quaternion,'YXZ')
     const field=this.baseField, initialLift=this.lift
@@ -280,6 +282,7 @@ export class Director {
       this.field=lerp(field,48,turn)+10*bump(.8,.28)-6*ramp(1.18,2.85)+22*ramp(3.22,4)
       this.distance=lerp(Math.min(24,5.9+this.pos.z),1.47,ramp(3.72,4.29))
       this.placeDoors(true,lerp(initialLift,1,ramp(0,1))*(1-ramp(3.78,4.52)))
+      if(f===1){this.dragging=false;this.roll=0}
     })
   }
   private move(dt:number){

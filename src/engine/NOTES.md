@@ -78,3 +78,17 @@ Fresh 1920×1080 live profiling after the camera, lens, skyline and preload work
 | Meeting | high | .078/.127/.895/.024/.108 | 1.231 | 1.480 |
 | | medium | .006/.078/.180/.167/.156 | .586 | 1.389 |
 | | low | .054/.038/.129/.151/.277 | .649 | 2.502 |
+
+### Moving office retest
+
+One medium walk reached 3.446 ms. To reduce that cost, medium can reproject short forward steps with minimal side motion. Low allows 10.3 cm of forward motion between renders. Sampled five consecutive fresh page runs of 72 GPU frames per quality holding W from cam.office, same seed 9. Each run resets the camera before measuring the next quality. See office-pass-3 through office-pass-7. The average meets all three targets. Runs 5 and 6 were much slower and exceed some budgets. GPU load on this shared machine is unknown. Do not treat these numbers as a frame time guarantee.
+
+| Quality | City / reflection / main / bloom / lens (ms) | Mean | Five run means (ms) | Worst run p90 |
+| --- | --- | ---: | --- | ---: |
+| High | 0.054/0.095/2.841/0.117/0.110 | 3.217 | 1.080, 2.326, 5.837, 5.403, 1.441 | 12.644 |
+| Medium | 0.063/0.064/1.768/0.028/0.106 | 2.028 | 0.716, 2.269, 3.287, 3.021, 0.847 | 8.823 |
+| Low | 0.004/0.002/0.808/0.007/0.132 | 0.951 | 0.475, 0.575, 2.746, 0.537, 0.424 | 9.949 |
+
+Auto quality steps down only and finishes sampling after 2.8 seconds of active play. With every other RAF skipped in the live game, it stepped from high to low once at 1.26 s and stayed there after normal pacing resumed. Latest title references are menu-landscape.png and menu-portrait.png. See skyline-36.png for the distant tower group.
+
+Last integration check forced dragOut during live dialogue to check camera ownership. Speaker cues are ignored for the duration of the pull. Office at .617 s, lobby at 2.283 s, lift at 3.217 s, doors shut and promise resolved by the 4.533 s render (exit-guard.png). This was a directed engine test in the game, not a full losing playthrough. answer-dawn.png shows the actual floor 40 answer UI with run nerves set to 74 and suspicion to 84. The cast still controls independent idle glances and gestures.

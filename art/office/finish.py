@@ -40,10 +40,10 @@ def denoise(a, col, nrm):
     for im in ims: bpy.data.images.remove(im)
     return np.maximum(b.reshape(h, w, 4)[..., :3], 0).copy()
 def bake_all(layers, res, samples, quality):
-    """Everything with the lift doors open, then the two doors again closed, composited, denoised per island, encoded."""
+    """Everything with the lift doors open, then the doors and the cab again with the doors shut, composited, denoised per island, encoded."""
     import numpy as np, time, subprocess
     s = bpy.context.scene; c = s.cycles; c.use_adaptive_sampling = False; c.use_denoising = False; c.max_bounces = c.diffuse_bounces = 6; c.sample_clamp_indirect = 5; c.caustics_reflective = c.caustics_refractive = False
-    K._bake_mats(True); out = {}; doors = [o for o in ALL if o.name.startswith('lift.door')]
+    K._bake_mats(True); out = {}; doors = [o for o in ALL if o.name.startswith('lift.door')] + [STATIC['lift']]
     def one(obs, kind='DIFFUSE', n=samples):
         c.samples = n; im = bpy.data.images.new('b_', res, res, float_buffer=True, alpha=False); im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(np.full(res * res * 4, -9, 'f')); im.update()
         for m in {m for o in obs for m in o.data.materials if m}:

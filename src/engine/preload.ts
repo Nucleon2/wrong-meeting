@@ -33,7 +33,8 @@ export class Preload {
     r.setRenderTarget(null)
     this.materials(room.scene)
     for(const map of room.baked)this.upload(map)
-    await ready
+    // A lost context would leave this waiting for good. Late shaders only cost a hitch.
+    await Promise.race([ready,new Promise(done=>setTimeout(done,9000))])
   }
   actor(o:T.Object3D){
     this.materials(o)

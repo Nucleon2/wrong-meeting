@@ -387,6 +387,14 @@ with zone('lobby'):
         for sz in (11.76, 16.49): box('walnut', (0, LH - .1, sz), (9.1, .07, .035), r=.01, grain='x')
         for sx in (-1, 1): box('walnut', (sx * 4.49, LH - .1, 14.12), (.035, .07, 4.7), r=.01, grain='z')
     for sx in (-1, 1): box('brass', (sx * 1.78, -.0455, 11.2), (1.02, .1, .03), r=.002)
+    with pri(.7):       # a shallow stepped tray in the ceiling, so the first view has something overhead
+        for (x0, x1, z0, z1, y, h_) in ((-2.9, 2.9, 12.45, 15.8, LH - .035, .07), (-2.55, 2.55, 12.8, 15.45, LH - .02, .04)):
+            for z in (z0, z1): box('plaster', ((x0 + x1) / 2, y, z), (x1 - x0 + .14, h_, .14), r=.012, grain='x')
+            for x in (x0, x1): box('plaster', (x, y, (z0 + z1) / 2), (.14, h_, z1 - z0 - .14), r=.012, grain='z')
+        for z in (12.55, 15.7): box('walnut', (0, LH - .062, z), (5.62, .02, .035), r=.006, grain='x')
+        for x in (-2.8, 2.8): box('walnut', (x, LH - .062, 14.125), (.035, .02, 3.12), r=.006, grain='z')
+        for z in (12.9, 15.35): box('brass', (0, LH - .036, z), (4.92, .012, .016), r=.003)
+        for x in (-2.45, 2.45): box('brass', (x, LH - .036, 14.125), (.016, .012, 2.45), r=.003)
     # portal wall in stone with the brass name
     for sx in (-1, 1):
         box('stone_wall', (sx * (PW + 1.415), 1.7, 11.24), (2.57, 3.4, .16), r=0, grain='x')
