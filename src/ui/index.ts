@@ -15,7 +15,7 @@ import { Notebook } from './notebook';
 import { Answer } from './answer';
 import { Hud } from './hud';
 import { breatheRing } from './breathe';
-import { modal, titleScreen, inspectScreen, premiseScreen, caughtScreen, promotedScreen, endingScreen, dailyScreen, reportScreen } from './screens';
+import { masthead, modal, titleScreen, inspectScreen, premiseScreen, caughtScreen, promotedScreen, endingScreen, dailyScreen, reportScreen } from './screens';
 import { drawSlide } from './slides';
 import { drawPaper } from './papers';
 
@@ -39,6 +39,11 @@ export function createUi(): Ui {
   notebook.tab.hidden = true;
 
   let title: ReturnType<typeof titleScreen> | null = null;
+  const reveal = () => {
+    if (loadingBox.hidden || loadingBox.classList.contains('gone')) return;
+    loadingBox.classList.add('gone');
+    setTimeout(() => { loadingBox.hidden = true; loadingBox.classList.remove('gone'); loadingBox.replaceChildren(); }, 900);
+  };
   let answer: Answer | null = null;
   let settingsOpen: { done: (v: void) => void } | null = null;
   const stampBox = el('div', 'wm-grade');
@@ -94,7 +99,7 @@ export function createUi(): Ui {
         void document.fonts.load(f).catch(() => {});
       }
       window.addEventListener('keydown', (e) => {
-        if (screens.childElementCount || !loadingBox.hidden || root.querySelector('.wm-breathe')) return;
+        if (screens.childElementCount || (!loadingBox.hidden && !loadingBox.classList.contains('gone')) || root.querySelector('.wm-breathe')) return;
         if (e.key === 'Tab' && !notebook.tab.hidden) {
           e.preventDefault();
           if (!e.repeat) { notebook.toggle(); if (!notebook.isOpen) answer?.focus(); }
@@ -107,21 +112,23 @@ export function createUi(): Ui {
     },
 
     loading(p, note) {
-      if (p >= 1) { loadingBox.hidden = true; return; }
+      if (p >= 1) { reveal(); return; }
       if (loadingBox.hidden || !loadingBox.firstChild) {
-        loadingBox.replaceChildren(el('div', 'wm-paper wm-signin',
-          el('div', 'wm-formhead', el('b', '', 'Visitor log'), el('span', '', 'Vantage & Pell')),
-          el('h2', '', 'Signing you in'), el('div', 'wm-bar', el('i')), el('p', '')));
+        // The same picture and lettering as the title, so the room seems to come into focus.
+        loadingBox.replaceChildren(el('div', 'wm-loadsheet', masthead(),
+          el('div', 'wm-loadrow', el('div', 'wm-paper wm-signin',
+            el('div', 'wm-formhead', el('b', '', 'Visitor log'), el('span', '', 'Vantage & Pell')),
+            el('h2', '', 'Signing you in'), el('div', 'wm-bar', el('i')), el('p', '')))));
         loadingBox.hidden = false;
       }
       loadingBox.querySelector<HTMLElement>('i')!.style.width = `${clamp01(p) * 100}%`;
-      loadingBox.querySelector('p')!.textContent = note;
+      loadingBox.querySelector('.wm-signin p')!.textContent = note;
     },
 
     title(data) {
       title?.close();
       inRun = false;
-      loadingBox.hidden = true;
+      reveal();
       game.hidden = true;
       notebook.toggle(false);
       title = titleScreen(screens, data, openSettings);

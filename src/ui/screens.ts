@@ -1,6 +1,10 @@
 import type { Clue, Deck, ModeId, RunSummary, SpeechReport, ExecId } from '../contracts';
 import { el, button, NAMES, typing, keyed } from './dom';
 
+export const masthead = () => el('header', 'wm-masthead',
+  el('h1', '', el('span', '', 'Wrong'), el('span', '', 'Meeting')),
+  el('p', '', 'For everyone whose mind goes blank when the room turns to look at them.'));
+
 /**
  * A modal sheet laid over the scene. Resolves once. `keys` handles shortcuts;
  * arrows move between buttons, Tab stays native and focus starts on the primary.
@@ -98,9 +102,7 @@ export function titleScreen(host: HTMLElement, data: { bestFloor: number; streak
     main.append(...home);
     return {
       node: [
-        el('header', 'wm-masthead',
-          el('h1', '', el('span', '', 'Wrong'), el('span', '', 'Meeting')),
-          el('p', '', 'For everyone whose mind goes blank when the room turns to look at them.')),
+        masthead(),
         el('div', 'wm-titlerow', badge, main),
       ],
       keys: (e) => {

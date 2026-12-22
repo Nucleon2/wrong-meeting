@@ -47,7 +47,7 @@ async function open(name, o = {}) {
   page.on('pageerror', (e) => s.problems.push('page error: ' + (e.stack ?? e.message).slice(0, 500)));
   page.on('requestfailed', (r) => { if (!(o.blockApi || s.blockJudge) || !r.url().includes('/api/')) s.problems.push(`request failed: ${r.url().slice(0, 200)} ${r.failure()?.errorText}`); });
   page.on('response', (r) => { if (r.url().includes('/api/')) s.aiCalls.push(`${r.status()} ${new URL(r.url()).pathname}`); if (r.status() >= 400) s.problems.push(`HTTP ${r.status()}: ${r.url().slice(0, 200)}`); });
-  if (o.blockApi) await page.route('**/api/**', (r) => r.abort());
+  if (o.blockApi) await page.route(/\/api\/(meeting|speak|listen|deck)(\?|$)/, (r) => r.abort());
   // live AI: keep every exchange with its latency (tests/out/ai-log.jsonl). NOAI=1, or s.blockJudge, saves credit: POSTs are refused and the local judge answers.
   s.blockJudge = !!process.env.NOAI;
   await page.route('**/api/{meeting,speak,listen,deck}', (r) => (r.request().method() === 'POST' && s.blockJudge ? r.abort() : r.fallback()));
