@@ -6,23 +6,30 @@ slips and the game's own music.
 
 | # | Narration | On screen | Clip : mark |
 |---|---|---|---|
-| 1 | You know this feeling. Someone asks you a question... mind goes completely blank. | Seated. Marjorie asks. All four turn to the camera. Answer box empty, silence bar filling. Nobody types. | `meeting:question` |
-| 2 | That's the problem I picked: being put on the spot. So I turned it into a game. | Same silence: a cough, somebody looks at the clock, nerves trace climbing. | `meeting:silence` |
-| 3 | This is Wrong Meeting. You're wearing someone else's badge... | Title with the struck-out "J. Harlow" badge, then the lift opening on the lit boardroom. | `title:badge`, `arrive:lift` |
-| 4 | First, you prepare... every clue goes in your notebook. | Walking the office, E on a clue, the paper close-up, the note written in the notebook. | `explore:walk`, `explore:paper`, `explore:notebook` |
-| 5 | Then, the meeting... the A.I. reacts to what you actually said. | Slide on the screen, an answer typed live, an executive replies about those words. | `meeting:typing`, `meeting:reaction` |
-| 6 | It writes down every claim... when you contradict yourself, they notice. | "Written down" slip, then a second answer that conflicts: "That doesn't match", struck line. | `contradict:claim`, `contradict:noticed` |
-| 7 | When the silence gets loud, your nerves climb, and the room closes in. | Nerves high: red trace, blur and vignette closing. | `nerves:closing` |
-| 8 | So you do what works in real life. Breathe. Sip. Ask back. I don't know. | Breathing ring followed, sip, ask it back, own it. One beat each, in the order spoken. | `moves:breathe`, `moves:sip`, `moves:askback`, `moves:own` |
-| 9 | Get caught, and security walks you out. Survive, and you go up a floor... | Security drags the camera out, incident report; then "You survived", lift panel. | `caught:drag`, `caught:report`, `promoted:letter` |
-| 10 | There's a new Daily Meeting every day, and in Right Meeting... your own real topic. | Title menu on Daily, then the topic card being typed, first question about that topic. | `modes:daily`, `modes:topic`, `modes:question` |
-| 11 | And on the top floor? It turns out everyone else was winging it too. | Floor 40 at dawn, the executives admit it, Harlow arrives. | `ending:admit` |
-| 12 | Wrong Meeting. Built in one night, with Codex and Claude. | Hero still: the long table, four puppets, rain. Title card is the game's own title screen. | `title:badge` |
+| 1 | You know this feeling... mind goes completely blank. | Boardroom wide with all four, close on a face, the scripted blackout ring. | `meeting:question`, `meeting:silence`, `blank:blank` |
+| 2 | That's the problem I picked... into a game. | Close on two faces, then the title screen. | `meeting:silence`, `title:badge` |
+| 3 | This is Wrong Meeting. You're wearing someone else's badge... | Badge close-up (struck-out J. Harlow), visitor slip, four executives seated. | `title:badge`, `arrive:memo`, `meeting:question` |
+| 4 | First, you prepare... notebook. | Walk, paper close-up, notebook with the clue written. | `explore:walk`, `explore:paper`, `explore:notebook` |
+| 5 | Then, the meeting... what you actually said. | Slide close-up, answer typed live, verdict card. | `meeting:question`, `meeting:typing`, `meeting:verdict` |
+| 6 | It writes down every claim... they notice. | A question that quotes the player's earlier words; "That doesn't match" card. | `quoted:quote`, `contradict:noticed` |
+| 7 | When the silence gets loud... blank. | Nerves trace red, silence bar; blackout ring. | `nerves:closing`, `blank:ring` |
+| 8 | So you do what works... I'll find out. | Breathe ring, sip, ask it back (F3), "I don't know. I'll find out." typed then F4. | `moves:breathe`, `moves:sip`, `moves:askback`, `moves:own` |
+| 9 | Get caught... your story comes with you. | Security, incident report, promotion letter, visitor slip on the floor above. | `caught:drag`, `caught:report`, `promoted:letter`, `promoted:up` |
+| 10 | There's a new Daily Meeting... your own real topic. | Menu on Daily, topic being typed, the first question about it. | `modes:daily`, `modes:topic`, `modes:question` |
+| 11 | And on the top floor?... winging it too. | Floor 40: two executives' and Harlow's confessions. | `ending:admit` |
+| 12 | Wrong Meeting. Built in one night, with Codex and Claude. | End card: name, wrong-meeting.vercel.app, over the blurred title screen. | rendered by `edit.mjs` |
+
+## Final take
+```
+export WM_URL=https://wrong-meeting.vercel.app      # no NOAI
+node video/capture.mjs video/scenes.mjs             # about 7 min; ONLY=a,b re-records some
+node video/edit.mjs --out video/out/wrong-meeting.mp4   # about 80 s
+```
+Punch-ins and shot lengths are in `CUT` in `edit.mjs`. They were chosen from dry-run frames; real AI replies vary in
+length and timing, so look at a contact sheet of the final render before sending it.
 
 ## Rules for the takes
-- Line 5 says the A.I. reacts: record with `/api` reachable and check the title footer says the executives are
-  listening live. If it cannot be, tell the director: the line would not be true of the footage.
-- Line 6 needs a real contradiction from the real judge. If it does not fire, the line has no honest picture.
-- Line 11 may start at `?mode=climb&floor=40&noexplore` (the game's own URL parameters). The footage is the real
-  floor 40; it just skips the four floors before it.
-- Captured with game music off; `edit.mjs` lays the game's own music tracks as one continuous bed.
+- Line 5 says the A.I. reacts: the final takes must be recorded with `/api` live (`edit.mjs` refuses NOAI takes).
+- Line 6 needs the quoted-back question and the contradiction to fire with the real judge. Check both.
+- Line 11 starts at `?mode=climb&floor=40&noexplore` (the game's own URL parameters).
+- Captured with game music off; `edit.mjs` lays the game's own music tracks as one ducked bed.

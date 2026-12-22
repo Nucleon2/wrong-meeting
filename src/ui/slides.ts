@@ -87,7 +87,7 @@ function paint(slide: Slide, canvas: HTMLCanvasElement, info: { deck: string; in
       if (slide.footnote) text(g, `* ${slide.footnote}`, 90, 788, 1420, 46, 26, GREY);
     } else if (slide.kind === 'bar' || slide.kind === 'line') {
       chart(g, slide.kind, slide.labels, slide.values, slide.unit ?? '');
-      if (slide.callout) callout(g, slide.callout, 1000, 188, 520, 130);
+      if (slide.callout) callout(g, slide.callout, 1175, 205, 365, 210);
     } else if (slide.kind === 'pie') {
       pie(g, slide.labels, slide.values, slide.unit ?? '');
       if (slide.callout) callout(g, slide.callout, 90, 700, 560, 120);
@@ -144,7 +144,8 @@ function paint(slide: Slide, canvas: HTMLCanvasElement, info: { deck: string; in
 }
 
 function chart(g: G, kind: 'bar' | 'line', labels: string[], values: number[], unit: string) {
-  const x0 = 130, y0 = 750, w = 1390, h = 450;
+  // Anika sits in front of the lower right corner, so the last bar stops short of her.
+  const x0 = 130, y0 = 750, w = 1010, h = 450;
   const max = Math.max(1, ...values) * 1.08, min = Math.min(0, ...values);
   const Y = (v: number) => y0 - ((v - min) / (max - min || 1)) * h;
   const money = /^[£$€]/.test(unit);
