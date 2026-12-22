@@ -113,8 +113,8 @@ async function captions() {
     for (const text of chunks) {
       const d = (t.dur * text.length) / chars, f = path.join(WORK, `c${out.length}.png`);
       await page.setContent(`<style>@font-face{font-family:CP;src:url(${font('courier-prime-latin-700-normal.woff2')})}
-        body{margin:0;width:1920px;height:1080px;display:flex;align-items:flex-end;justify-content:center;background:transparent}
-        div{font:700 36px/1.34 CP,monospace;color:#14181C;background:#EFE6D2;max-width:1240px;margin-bottom:34px;padding:16px 34px 14px;text-align:center;
+        body{margin:0;width:1920px;height:1080px;display:flex;align-items:flex-start;justify-content:center;background:transparent}
+        div{font:700 36px/1.34 CP,monospace;color:#14181C;background:#EFE6D2;max-width:1240px;margin-top:92px;padding:16px 34px 14px;text-align:center;
         border-top:6px solid #B08D4C;box-shadow:0 10px 26px rgba(0,0,0,.45);border-radius:3px;transform:rotate(-.25deg)}</style><div></div>`);
       await page.evaluate((s) => { document.querySelector('div').textContent = s; return document.fonts.ready; }, text);
       await page.screenshot({ path: f, omitBackground: true });
@@ -124,7 +124,7 @@ async function captions() {
   await browser.close();
   return out;
 }
-// The game shows its own captions at the bottom: ours sit on top of that strip only while there is narration.
+// The game's own captions and answer slip live at the bottom, its HUD in the corners: narration goes top centre.
 const caps = await captions();
 
 // ------------------------------------------------ mix

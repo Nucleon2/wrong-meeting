@@ -18,6 +18,8 @@ mkdirSync(DIR, { recursive: true });
 const arg = (n: string, d: string) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 let left = Number(arg('chars', '3000'));
 const dry = process.argv.includes('--dry');
+/** lines that did not come out of a batch cleanly are recorded alone */
+const alone = new Set<string>();
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const list: { who: Who; text: string }[] = [];
@@ -84,7 +86,9 @@ async function batch(lines: { who: Who; text: string }[]): Promise<number> {
   left -= text.length;
   const pcm = decode(speech.audio.uint8Array);
   if (lines.length === 1) { encode(trim(pcm), `${DIR}${lineKey(lines[0].who, lines[0].text)}.mp3`); return 1; }
-  const heard = await transcribe({ model: 'fish-audio/transcribe-2-pro', audio: speech.audio.uint8Array, maxRetries: 0 });
+  // the speech is paid for by now, so do not lose it because the listener is busy
+  const listen = (model: string) => transcribe({ model, audio: speech.audio.uint8Array, maxRetries: 0 });
+  const heard = await listen('fish-audio/transcribe-2-pro').catch(() => listen('spacexai/grok-stt')).catch(async () => { await wait(20000); return listen('spacexai/grok-stt'); });
   const got = heard.segments.flatMap((s) => bare(s.text).map((w) => ({ w, a: s.startSecond, b: s.endSecond })));
   const want = lines.flatMap((l, line) => bare(l.text).map((w) => ({ w, line })));
   // longest common run of words, so one misheard word does not shift the rest
@@ -100,9 +104,9 @@ async function batch(lines: { who: Who; text: string }[]): Promise<number> {
   let ok = 0;
   lines.forEach((l, i) => {
     const need = bare(l.text).length;
-    if (cuts[i] < 0 || cuts[i + 1] < 0 || hits[i] / need < 0.6) { console.log(`  not clean, will try again: ${l.text}`); return; }
+    if (cuts[i] < 0 || cuts[i + 1] < 0 || hits[i] / need < 0.6) { console.log(`  not clean, will record it alone: ${l.text}`); alone.add(l.text); return; }
     const piece = trim(pcm.slice(cuts[i], cuts[i + 1])), pace = l.text.length / (piece.length / RATE);
-    if (pace < 6 || pace > 26) { console.log(`  odd length (${pace.toFixed(1)} chars/s): ${l.text}`); return; }
+    if (pace < 6 || pace > 28) { console.log(`  odd length (${pace.toFixed(1)} chars/s): ${l.text}`); alone.add(l.text); return; }
     encode(piece, `${DIR}${lineKey(l.who, l.text)}.mp3`); ok++;
   });
   return ok;
@@ -113,9 +117,11 @@ if (!dry) {
   while (start < todo.length && left > 0 && bad < 6) {
     // a run of lines by the same person, keeping close to the order of importance
     const who = todo[start].who, group: typeof todo = [];
-    for (let i = start, size = 0; i < Math.min(todo.length, start + 34) && group.length < 7; i++) if (todo[i].who === who && size + todo[i].text.length < 560) { size += todo[i].text.length; group.push(...todo.splice(i, 1)); i--; }
+    for (let i = start, size = 0; i < Math.min(todo.length, start + 34) && group.length < (alone.has(todo[start].text) ? 1 : 7); i++) if (todo[i].who === who && (!group.length || !alone.has(todo[i].text)) && size + todo[i].text.length < 560) { size += todo[i].text.length; group.push(...todo.splice(i, 1)); i--; }
+    const size = group.length;
     const t = Date.now();
-    try { console.log(`${who} ${await batch(group)}/${group.length}, ${left} characters left in this run`); bad = 0; save(); }
+    try { console.log(`${who} ${await batch(group)}/${group.length}, ${left} characters left in this run`); bad = 0; save();
+      const again = group.filter((l) => alone.has(l.text)); if (size > 1) todo.push(...again); }
     catch (e) { bad++; console.log(`  ${who}: ${String((e as Error).message).slice(0, 120)}`); todo.unshift(...group); await wait(20000); }
     await wait(Math.max(0, 15500 - (Date.now() - t)));
   }

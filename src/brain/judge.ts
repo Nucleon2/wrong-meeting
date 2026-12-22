@@ -167,7 +167,9 @@ export function judgeLocally(input: AnswerInput): Verdict {
   const clash = findContradiction(input, claims, notes.aboutClaim);
   if (clash) {
     const owns = /\b(i was wrong|i misspoke|correction|i lied|sorry|actually|i got that wrong|my mistake)\b/.test(n);
-    const line = fill(pick(rand, L.CONTRADICTED[exec]), { was: clash.was.replace(/[.!?]+$/, ''), now: clash.now.replace(/[.!?]+$/, '') });
+    const words = { was: clash.was.replace(/[.!?]+$/, ''), now: clash.now.replace(/[.!?]+$/, '') };
+    const size = (l: string) => fill(l, words).split(' ').length, options = L.CONTRADICTED[exec], short = Math.min(...options.map(size));
+    const line = fill(pick(rand, options.filter((l) => size(l) <= Math.max(22, short))), words);
     const v = done(owns ? 'shaky' : 'busted', line, owns ? 'listening' : 'suspicious', (owns ? 9 : 27) * (press > 1 ? press : 1), owns ? 4 : 18,
       owns ? 'You changed your story, but you said so.' : `You said "${clip(clash.claim.text, 9)}" before, and something else now.`,
       { claims, usedClueIds, contradiction: { claimId: clash.claim.id, line: `Then: "${clip(clash.was, 7)}". Now: "${clip(clash.now, 7)}".` } });

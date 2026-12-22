@@ -6,7 +6,7 @@ import { Actor, styles, type World } from './acting';
 import { clay, shared } from './materials';
 import { Puppet } from './puppet';
 import { Night } from './night';
-import { calculator, cup, pen } from './props';
+import { calculator, cup, pen, tumbler } from './props';
 
 /** hip points and the way each chair faces, used when the room has no anchors yet. yaw 0 faces +z */
 const seats: Record<ExecId, { p: [number, number, number]; yaw: number; turn: number; forward: number }> = {
@@ -21,7 +21,7 @@ const nightDesks = {
   desk2: { p: [3.4, 0.5, 4.42], yaw: 180, scale: 1.02 },
 } as const;
 const cups: Record<ExecId, string> = { marjorie: '#efe6d2', dale: '#2f6b52', anika: '#efe6d2', colin: '#e2d6bd' };
-const pens: Record<ExecId, string> = { marjorie: '#14181c', dale: '#c8602f', anika: '#1d5a57', colin: '#23467a' };
+const pens: Record<ExecId, string> = { marjorie: '#14181c', dale: '#173f38', anika: '#1d5a57', colin: '#23467a' };
 const FPS = 12;
 /** the whole cast is built a little over life size so faces read down a long table */
 const SCALE = 1.14;
@@ -30,6 +30,8 @@ export function createCast(): Cast & { actors: Partial<Record<ExecId, Actor>>; f
   const actors: Partial<Record<ExecId, Actor>> = {};
   let engine: Engine | null = null, frame = -1, clock = 0;
   const night: Night[] = [];
+  /** the engine's own mains switch, so spectacles stop mirroring a dead screen */
+  let mains: { value: number } | null = null;
   const eyeLine = new T.Vector3(0, 1.28, -1.35);
   const world: World = {
     speaker: null,
@@ -43,7 +45,7 @@ export function createCast(): Cast & { actors: Partial<Record<ExecId, Actor>>; f
         }
         case 'slide': return new T.Vector3(-2.95, 1.75, -7.9);
         case 'window': return new T.Vector3(1.6, 1.9, -9);
-        case 'notes': return from.pup.root.localToWorld(new T.Vector3(0.02, from.st.table, from.st.edge + 0.16));
+        case 'notes': return from.pup.root.localToWorld(new T.Vector3(from.st.pad[0], from.st.table, from.st.pad[1]));
         case 'away': return from.pup.root.localToWorld(new T.Vector3(from.id === 'dale' ? -2 : 2, 1.25, 1.4));
         default: return actors[look]?.headWorld.clone() ?? null;
       }
@@ -71,14 +73,16 @@ export function createCast(): Cast & { actors: Partial<Record<ExecId, Actor>>; f
         pup.bones.head.scale.setScalar(st.head);
         const act = new Actor(id, pup, st, world);
         actors[id] = act;
-        // hand props hang from the right hand and only show while in use
-        const hand = pup.bones.handR, h = st.hs, pn = pen(pens[id]), cp = cup(cups[id]);
-        pn.position.set(0.020 * h, -0.046 * h, 0.118 * h); pn.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(0.30, 0.86, -0.42).normalize());
+        // hand props hang from the right hand (Anika writes with her left: her pad lies on that side) and only show while in use
+        const hand = pup.bones.handR, h = st.hs, pn = pen(pens[id]), cp = id === 'marjorie' ? tumbler() : cup(cups[id]);
+        const pj = st.lefty ? -1 : 1;
+        pn.position.set(0.023 * h * pj, -0.062 * h, 0.11 * h); pn.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(0.14 * pj, 0.74, -0.65).normalize());
         cp.position.set(-0.022, -0.043 * h - 0.012, 0.082 * h); cp.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(1, 0, 0));
+        pn.scale.setScalar(Math.max(1, h * 0.92)); cp.scale.setScalar(Math.max(1, h * 0.85));
         pn.visible = cp.visible = false;
-        hand.add(pn, cp);
-        act.props = { pen: pn, cup: cp };
-        if (id === 'colin') { const c = calculator(); c.position.set(-0.165, st.table, st.edge + 0.115); c.rotation.y = 0.18 + Math.PI * 0; pup.root.add(c); }
+        hand.add(cp); (st.lefty ? pup.bones.handL : hand).add(pn);
+        act.props = { pen: pn, cup: cp, tableCup: e.scene.getObjectByName('cup.' + id) };
+        if (id === 'colin') { const c = calculator(); c.position.set(-0.075, st.table, st.edge + 0.088); c.rotation.y = 0.14; pup.root.add(c); }
         e.addPuppet(pup.root, 'seat.' + id);
         if (!pup.root.parent) e.scene.add(pup.root);
         pup.root.updateMatrixWorld(true);
@@ -95,6 +99,7 @@ export function createCast(): Cast & { actors: Partial<Record<ExecId, Actor>>; f
           const n = new Night(pup, id, e); n.pose(0); night.push(n);
         } catch (err) { console.warn('cast: no ' + id, err); }
       }));
+      e.scene.traverse((o) => { const u = ((o as T.Mesh).material as T.ShaderMaterial | undefined)?.uniforms?.power; if (u && typeof u.value === 'number') mains = u as { value: number }; });
       for (let i = 0; i < 90; i++) for (const id of EXECS) actors[id]!.update(1 / 30, i / 30 - 3);
       frame = -1;
     },
@@ -110,6 +115,7 @@ export function createCast(): Cast & { actors: Partial<Record<ExecId, Actor>>; f
       }
       if (snap) {
         frame = f;
+        if (mains) shared.screenOn.value = mains.value;
         for (const n of night) n.pose(f / FPS);
         // fingerprints crawl a little between poses, as they do on real clay
         const k = f % 5;
@@ -118,7 +124,7 @@ export function createCast(): Cast & { actors: Partial<Record<ExecId, Actor>>; f
     },
     freeze(t) { frame = -1; clock = t; },
     setMood(id, mood) { const a = actors[id]; if (a) a.mood = mood; },
-    look(id, target) { const a = actors[id]; if (a) a.target = target; },
+    look(id, target) { const a = actors[id]; if (a) { a.target = target; a.since = clock; } },
     gesture(id, g) { const a = actors[id]; a?.play(g, clock, world.neighbour(id)); },
     speak(id, o) { return actors[id]?.speak(o.text, o.durationMs, clock, o.level) ?? { stop() {} }; },
     setPresent(ids) { for (const id of EXECS) { const a = actors[id]; if (a) { a.present = ids.includes(id); a.pup.root.visible = a.present; } } },

@@ -5,8 +5,9 @@ import { writtenDeck, type DeckRequest } from './decks.ts';
 import { judgeLocally, notesOf, promiseFrom, resetLines } from './judge.ts';
 import { Mic } from './mic.ts';
 import { buildReport } from './report.ts';
+import { similarity } from './text.ts';
 
-
+const hasWords = (s: string) => /[\p{L}\p{N}]/u.test(s);
 const JUDGE_MS = 3400;
 const DECK_MS = 14000;
 const VOICE_MS = 3200;
@@ -91,10 +92,16 @@ export function createBrain(): Brain {
         return withVoices(made?.deck?.questions?.length ? made.deck : written);
       })().catch(() => withVoices(writtenDeck(req)));
       decks.set(key, job);
+      // questions written on the spot get their voice now, one after the other, so nobody waits for it later
+      void job.then(async (d) => { for (const q of d.questions.slice(0, 5)) if (!q.audio) await speakLine(q.exec, q.text); });
       return job.then(cloneDeck);
     },
 
     async judge(input: AnswerInput): Promise<Verdict> {
+      // The answer may have been sent while the microphone was still working out the last words.
+      const late = (await mic.late()).trim();
+      if (late && (!hasWords(input.text) || (late.length > input.text.length && similarity(late.slice(0, input.text.length), input.text) > 0.6))) input.text = late;
+      else if (!hasWords(input.text)) input.text = '';
       let local: Verdict;
       try { local = judgeLocally(input); } catch { local = { grade: 'shaky', reactions: [{ exec: input.question.exec, line: 'I see. Go on.', mood: 'listening' }], suspicion: 6, nerves: 4, claims: [], usedClueIds: [], why: 'They weren\'t sure what to make of that.', source: 'script' }; }
       const quiet = !input.text.trim();
@@ -133,6 +140,7 @@ export function createBrain(): Brain {
 }
 
 /** Only what the judge needs travels to the server. */
+const seconds = (n: number) => (Number.isFinite(n) ? Math.min(600, Math.max(-1, Math.round(n))) : -1);
 export function slim(input: AnswerInput): unknown {
   const n = notesOf(input);
   const claim = (c: Claim) => ({ id: c.id, text: c.text.slice(0, 140), topic: c.topic.slice(0, 60), value: c.value.slice(0, 60), kind: c.kind, floor: c.floor });
@@ -141,7 +149,7 @@ export function slim(input: AnswerInput): unknown {
     deck: { title: input.deck.title.slice(0, 120), youAre: input.deck.youAre.slice(0, 120), premise: input.deck.premise.slice(0, 200) },
     slide: JSON.stringify(input.deck.slides[input.question.slide] ?? {}).slice(0, 420),
     question: { id: input.question.id, exec: input.question.exec, text: input.question.text.slice(0, 320), looksFor: input.question.looksFor.slice(0, 320), heat: input.question.heat, topic: n.topic, kind: n.kind },
-    text: input.text.slice(0, 700), secondsToStart: Math.round(input.secondsToStart), secondsTotal: Math.round(input.secondsTotal),
+    text: input.text.slice(0, 700), secondsToStart: seconds(input.secondsToStart), secondsTotal: seconds(input.secondsTotal),
     claims: input.claims.filter((c) => c.status !== 'contradicted').slice(-10).map(claim),
     clues: input.clues.slice(0, 5).map((c) => ({ id: c.id, note: c.note.slice(0, 160) })),
     needsClue: input.question.clueId, history: input.history.slice(-3).map((h) => ({ q: h.question.slice(0, 140), a: h.answer.slice(0, 160), g: h.grade })),

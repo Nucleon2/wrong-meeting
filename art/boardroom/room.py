@@ -136,6 +136,7 @@ def front(c):
             ob.append(K.rbox(f'{name}.kick{s}', (w-.06, .003, .2), (cx, s*(t/2+.002), .13), 'brass', .0012, 1))
             hx = side*.075; ob.append(K.tube(f'{name}.h{s}', [(hx, s*.028, .78), (hx, s*.085, .80), (hx, s*.085, .84), (hx, s*.085, 1.5), (hx, s*.085, 1.54), (hx, s*.028, 1.56)], .013, 'brass', 12, smooth_path=3))
             for z in (.78, 1.56): ob.append(K.cyl(f'{name}.ros{s}{z}', .026, .01, (hx, s*.027, z), 'brass', 20, .003, rot=(-90*s, 0, 0)))
+        ob.append(K.cut(K.text(f'{name}.txt', 'BOARD' if side < 0 else 'ROOM', .078, (cx, -t/2-.002, 1.004), 'brass', depth=.007, font=c.CASLON), '+y'))
         for z in (.3, 1.25, 2.2): ob.append(K.cyl(f'{name}.hin{z}', .009, .09, (side*(w+.004), .035, z), 'brass', 10, .002))
         for z, hh in ((.31, .64), (1.05, h-1.05-.105)): q = K.quad(f'{name}.g{z}', w-.19, hh, (cx, 0, z+hh/2+.006), 'glass.ribbed'); metres(q); ob.append(q)
         d = K.join(ob, name); K.pivot(d, (side*.904, 0, 0)); c.SEP[name] = d

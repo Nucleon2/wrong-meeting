@@ -379,7 +379,7 @@ def paper(name, c, w, h, rot=(0, 0, 0), parent=None, **k):
     for l, uv in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): l[uvl].uv = uv
     bm.transform(C)
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
-    mt = k.pop('material', 'paper.live'); me.materials.append(MATS[mt])
+    mt = k.pop('material', 'paper_' + name.split('.')[-1]); me.materials.append(MATS[mt])
     o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
     o.matrix_world = C @ M @ CI
     o['size'] = [w, h]; o['zone'] = ZONE[-1]
@@ -432,8 +432,8 @@ def grid_floor(material, x0, x1, z0, z1, size, y=0.0, seed=1, name='floor', join
                 lo[uvl].uv = (a / t + ou, b / t + ov)
     bm.normal_update(); o = finish(bm, name, material, keep_uv=True, sharp=30)
     if joint:
-        for i in range(1, nx): box(joint, (x0 + (x1 - x0) * i / nx, y - .0044, (z0 + z1) / 2), (.0035, .01, z1 - z0), r=0)
-        for j in range(1, nz): box(joint, ((x0 + x1) / 2, y - .0045, z0 + (z1 - z0) * j / nz), (x1 - x0, .01, .0035), r=0)
+        for i in range(1, nx): box(joint, (x0 + (x1 - x0) * i / nx, y - .0036, (z0 + z1) / 2), (.006, .01, z1 - z0), r=0)
+        for j in range(1, nz): box(joint, ((x0 + x1) / 2, y - .0037, z0 + (z1 - z0) * j / nz), (x1 - x0, .01, .006), r=0)
     return o
 
 
@@ -463,3 +463,49 @@ def importance(objs, views, cols):
             else: w = min(1.9, max(.6, 1.9 / best))
             hist.append(w); K.weight(o, w * o['pri'])
     print(f'[office] importance: {unseen} of {len(hist)} parts never seen, mean weight {np.mean(hist):.2f}, {time.time() - t0:.1f}s')
+
+
+def drop_unseen(statics, views, amin=.02):
+    """Delete larger faces that no reachable view point can see (outer shells, backs, undersides)."""
+    import numpy as np, time
+    from mathutils.bvhtree import BVHTree
+    t0 = time.time(); vs = []; fs = []; n_ = 0; area = 0
+    for o in statics: b = len(vs); vs += [v.co.copy() for v in o.data.vertices]; fs += [[b + i for i in p.vertices] for p in o.data.polygons]
+    cast = BVHTree.FromPolygons(vs, fs).ray_cast; P_ = np.array([(C @ Vector(v).to_4d()).to_3d() for v in views])
+    for o in statics:
+        me = o.data; dead = []; keep = {i for i, m in enumerate(me.materials) if m and (m.name.startswith('glass') or m.name.startswith('mirror'))}
+        for f in me.polygons:
+            if f.area < amin or f.material_index in keep: continue
+            q = [me.vertices[i].co for i in f.vertices]; c = f.center; n = np.array(f.normal); pts = [c] + [c.lerp(v, t) for v in q for t in (.5, .94)] + [c.lerp((q[i] + q[i - 1]) / 2, .94) for i in range(len(q))]
+            if f.area > 1.5: pts += [q[0].lerp(q[1], a).lerp(q[-1].lerp(q[-2], a), b) for a in (.12, .3, .5, .7, .88) for b in (.12, .3, .5, .7, .88)]
+            seen = False
+            for p in pts:
+                d = P_ - np.array(p); ds = np.linalg.norm(d, axis=1); ok = np.nonzero((d @ n) > .01 * ds)[0]; ok = ok[np.argsort(ds[ok])]
+                for i in list(ok[:40]) + list(ok[40::7]):
+                    if cast(p + f.normal * .001, Vector(d[i]).normalized(), ds[i])[0] is None: seen = True; break
+                if seen: break
+            if not seen: dead.append(f.index); area += f.area
+        if dead:
+            bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in dead], context='FACES'); bm.to_mesh(me); bm.free(); n_ += len(dead)
+    print(f'[office] dropped {n_} unseen faces, {area:.0f} m2, {time.time() - t0:.1f}s')
+
+
+def fatten(obs, res, px=3.0):
+    """Light map islands thinner than a couple of texels catch no bake samples. Stretch those across their thin side, then pack again."""
+    import numpy as np, time
+    t0 = time.time(); thin = tot = 0
+    for o in obs:
+        me = o.data; nl = len(me.loops); lay = me.uv_layers[K.UV1]; a = np.empty(nl * 2, 'f'); lay.data.foreach_get('uv', a); uv = a.reshape(-1, 2).astype('f8'); vi = np.empty(nl, 'i'); me.loops.foreach_get('vertex_index', vi); ls = np.empty(len(me.polygons), 'i'); me.polygons.foreach_get('loop_start', ls)
+        q = np.round(uv * 2 ** 18).astype('i8'); key = (vi.astype('i8') << 40) | (q[:, 0] << 20) | q[:, 1]; _, node = np.unique(key, return_inverse=True); face = np.repeat(np.arange(len(ls)), np.diff(np.append(ls, nl))); lab = np.arange(len(ls))
+        for _ in range(500):
+            nmin = np.full(node.max() + 1, 1 << 40); np.minimum.at(nmin, node, lab[face]); new = np.minimum.reduceat(nmin[node], ls); new = new[new]
+            if (new == lab).all(): break
+            lab = new
+        _, isl = np.unique(lab, return_inverse=True); li = isl[face]; n = isl.max() + 1; lo = np.full((n, 2), 9e9); hi = np.full((n, 2), -9e9); np.minimum.at(lo, li, uv); np.maximum.at(hi, li, uv)
+        s = (hi - lo) * res; k = np.maximum(1, px / np.maximum(s, .05)); thin += int((k.max(1) > 1).sum()); tot += n; c = (lo + hi) / 2; uv = (uv - c[li]) * k[li] + c[li]; lay.data.foreach_set('uv', uv.astype('f').ravel())
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in obs: o.select_set(True); o.data.uv_layers.active = o.data.uv_layers[K.UV1]
+    bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.pack_islands(udim_source='CLOSEST_UDIM', rotate=True, rotate_method='AXIS_ALIGNED', scale=True, margin_method='FRACTION', margin=2 / res, shape_method='AABB'); bpy.ops.object.mode_set(mode='OBJECT')
+    for o in obs: o.data.uv_layers.active = o.data.uv_layers[K.UV0]; o.data.uv_layers[K.UV0].active_render = True
+    print(f'[office] {thin} of {tot} islands were thinner than {px} px, {time.time() - t0:.1f}s')

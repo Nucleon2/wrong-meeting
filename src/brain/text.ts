@@ -152,6 +152,8 @@ export function capital(s: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+/** true words with nothing to picture in them */
+const LIMP = new Set('never always ever only just told tell said say says give gave get got make made want wants wanted think thought know knew put take took go went come came first second third honestly obviously simply'.split(' '));
 const JOIN = new Set('and but or so because which that who when while if than then is are was were be been has have had will would can could should i we you they he she it im ive ill its theyre'.split(' '));
 
 /** The most repeatable two to five words of an answer. People love having those said back to them. */
@@ -163,9 +165,9 @@ export function quotable(raw: string, question = ''): string | null {
   const value = words.map((w, i) => {
     const b = bare(w);
     if (!b || STOP.has(b)) return -0.35;
-    if (VAGUE.has(b)) return -0.1;
+    if (VAGUE.has(b) || LIMP.has(b)) return -0.1;
     let v = 0.6 + Math.min(b.length, 9) * 0.07;
-    if (/\d/.test(b) || b in UNITS || b in TENS || b in SCALE) v += 0.9;
+    if (/\d/.test(b) || (b in UNITS && !/(st|nd|rd|th)$/.test(b)) || b in TENS || b in SCALE) v += 0.9;
     if (i > 0 && /^[A-Z]/.test(w)) v += 0.5;
     if (asked.has(b)) v -= 0.6;
     return v;
@@ -182,7 +184,7 @@ export function quotable(raw: string, question = ''): string | null {
       const startBad = STOP.has(startWord) && !['a', 'an', 'the', 'my', 'our', 'no', 'by', 'with', 'in', 'from', 'under'].includes(startWord);
       if (!endStop && !startBad) {
         const len = b - a + 1;
-        const score = sum - len * 0.12 - (/(ing|ly)$/.test(bare(words[b])) ? 0.7 : 0) + (len >= 2 && len <= 4 ? 0.35 : 0);
+        const score = sum - len * 0.12 - (/(ing|ly)$/.test(bare(words[b])) ? 0.7 : 0) + (len >= 2 && len <= 4 ? 0.35 : 0) + 0.45 * ((b + 1) / words.length);
         if (score > best[0]) best = [score, a, b];
       }
       if (/[.!?;:,]$/.test(words[b])) break;

@@ -51,8 +51,19 @@ if (q.has('room')) {
   engine.setMode('cinematic'); engine.teleport(q.get('room')!);
   for (const id of ids) if (q.has('m.' + id)) cast.setMood(id, q.get('m.' + id) as Mood);
   if (q.has('seated')) engine.setMode('seated');
+  if (q.has('cut')) setTimeout(() => engine.powerCut(true), 1500);
   if (q.has('g')) setTimeout(() => ids.forEach((id) => cast.gesture(id, q.get('g') as Gesture)), 1200);
   if (q.has('say')) setTimeout(() => cast.speak((q.get('say') || 'dale') as ExecId, { text: line, durationMs: 6000 }), 1000);
+  if (q.has('cam')) {   // ?cam=x,y,z,tx,ty,tz[,fov]  free camera in the real building
+    const [x, y, z, a, b, d, f] = q.get('cam')!.split(',').map(Number);
+    engine.onFrame(() => { engine.camera.position.set(x, y, z); engine.camera.fov = f || 40; engine.camera.updateProjectionMatrix(); engine.camera.lookAt(a, b, d); engine.camera.updateMatrixWorld(true); });
+  }
+  if (q.has('perf')) {   // ?perf  cost of the cast: pose time on the CPU, and frame rate with and without them
+    let n = 0, t0 = 0, spent = 0; const u = cast.update.bind(cast);
+    cast.update = (dt, t) => { const a = performance.now(); u(dt, t); spent += performance.now() - a; n++; };
+    const lap = (name: string, next?: () => void) => { n = 0; spent = 0; t0 = performance.now(); setTimeout(() => { const s = (performance.now() - t0) / 1000; console.warn(`PERF ${name}: ${(n / s).toFixed(1)} fps, cast ${(spent / n).toFixed(2)} ms per frame, tris ${engine.renderer.info.render.triangles}, calls ${engine.renderer.info.render.calls}`); next?.(); }, 4000); };
+    setTimeout(() => lap('with cast', () => { cast.setPresent([]); setTimeout(() => lap('without'), 500); }), 2500);
+  }
   const c = q.get('cu') as ExecId | null;
   if (c) engine.onFrame(() => {
     const a = cast.actors[c]!, r = a.pup.root, h = r.localToWorld(a.pup.at.head.clone()).add(new T.Vector3(0, 0.08, 0));
@@ -86,6 +97,22 @@ if (q.has('room')) {
   if (q.has('g')) for (const id of who) cast.gesture(id, q.get('g') as Gesture);
   if (q.has('say')) for (const id of who) cast.speak(id, { text: line, durationMs: 4600 });
   const n = Math.round(at * 60); for (let i = 0; i < n; i++) e.step(1 / 60);
+  if (q.has('soak')) {   // ?soak  ten minutes of random directing at full speed: broken numbers, jumping hands, hands through the table
+    const moods: Mood[] = ['neutral', 'listening', 'notes', 'suspicious', 'pleased', 'amused', 'shocked', 'bored', 'warm'], gs: Gesture[] = ['nod', 'shake', 'lean', 'leanback', 'write', 'point', 'clap', 'sip', 'laugh', 'glance'], looks: Look[] = ['player', 'slide', 'notes', 'away', 'window', 'dale', 'marjorie'];
+    const pick = <X,>(l: X[]) => l[Math.floor(Math.random() * l.length)]; const last: Record<string, T.Vector3> = {}, worst: Record<string, [number, string]> = {}; let bad = 0, stare = 0, talkn = 0;
+    const note = (k: string, v: number, w: string) => { if (!worst[k] || v > worst[k][0]) worst[k] = [v, w]; };
+    const doing: Record<string, string> = {};
+    for (let f = 0; f < 7200; f++) {
+      if (f % 24 === 0) { const id = pick(who), r = Math.random();
+        if (r < 0.35) { const m = pick(moods); cast.setMood(id, m); doing[id] = m; } else if (r < 0.7) { const g = pick(gs); cast.gesture(id, g); doing[id] += '>' + g; } else if (r < 0.85) cast.look(id, pick(looks)); else cast.speak(id, { text: line, durationMs: 3000 }); doing[id] = (doing[id] ?? '').slice(-40); }
+      e.step(1 / 12);
+      for (const id of who) { const A = cast.actors[id]!, st = A.st;
+        for (const n of ['handL', 'handR', 'head', 'f0bL', 'f1bL', 'f2bL', 'f0bR', 'f1bR', 'f2bR']) { const o = A.pup.bones[n], v = A.pup.root.worldToLocal(o.getWorldPosition(new T.Vector3()));
+          if (!Number.isFinite(v.x + v.y + v.z)) { bad++; continue; }
+          const k = id + n; if (last[k] && !n.startsWith('f')) note('jump ' + id + ' ' + n, last[k].distanceTo(v), doing[id]); last[k] = v;
+          if (n !== 'head' && v.z > st.edge + 0.03) note('below table ' + id + ' ' + n, st.table - v.y, doing[id]); } } }
+    console.warn('SOAK bad numbers ' + bad); for (const k of Object.keys(worst).sort()) if (worst[k][0] > (k.startsWith('jump') ? 0.09 : 0.004)) console.warn(`SOAK ${k}: ${(worst[k][0] * 100).toFixed(1)} cm (${worst[k][1]})`);
+  }
   if (view === 'hand') {   // ?view=hand&side=R&yaw=&up=  close on one hand
     const h = a.pup.bones['hand' + (q.get('side') ?? 'R')]; h.updateWorldMatrix(true, false);
     const c = h.localToWorld(new T.Vector3(0, 0, 0.07));

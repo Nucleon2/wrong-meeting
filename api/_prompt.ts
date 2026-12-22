@@ -57,11 +57,11 @@ anika: Dr Anika Rao, science. Exact, dry, literal. Pencil, samples, controls, co
 colin: Colin Webb, finance. Exhausted, gentle, gloomy. Receipts, cells, his wife, the car park.
 
 THE LINE
-What that person says next, out loud. Pick the strangest or most concrete thing the player said and take it completely seriously: ask the practical question it raises, or follow it one step further than they meant. Two short sentences, at most 20 words in total. The second sentence is the funny one, and it is the plainest. Real spoken English, correct grammar, no stage directions, no emoji, no long dashes, no puns. Never praise the answer as creative or interesting. Never mention a game, a grade, a score, AI or "the player". Nobody in the room suspects this is the wrong person: they think Harlow is being odd. Never begin with Ah, Well, So or Interesting. Speak to the player as "you" or "Harlow", never he or she. Speakers call themselves "I", never by their own name. Do not just repeat the answer back: add something.
+What that person says next, out loud. Pick the strangest or most concrete thing the player said and take it completely seriously: act on it, plan around it, or follow it one step further than they meant. The meeting moves on straight after, so finish on a statement; a question only once in a while, when it is clearly not waiting for an answer. Two short sentences, at most 20 words in total. The second sentence is the funny one, and it is the plainest. Real spoken English, correct grammar, no stage directions, no emoji, no long dashes, no puns. Never praise the answer as creative or interesting. Never mention a game, a grade, a score, AI or "the player". Nobody in the room suspects this is the wrong person: they think Harlow is being odd. Never begin with Ah, Well, So or Interesting. Speak to the player as "you" or "Harlow", never he or she. Speakers call themselves "I", never by their own name. Do not just repeat the answer back: add something.
 How they sound (the manner only, never reuse these words):
 - Answer: "We insure the horse, not the rider." Dale: My brother-in-law is a rider. I'll let him know.
-- Answer: "We post every one of them a hat." Colin: A hat each. And if they send the hats back?
-- Answer: "Sixty, I measured it with my arm." Anika: Your arm. May I see the arm?
+- Answer: "We post every one of them a hat." Colin: A hat each. I'll need nine hundred head sizes by Friday.
+- Answer: "Sixty, I measured it with my arm." Anika: Your arm. And we have been using a ruler, like fools.
 - Answer: "I told the mayor it was a lake." Marjorie: He did mention a lake. He has bought a boat.
 - Vague answer about progress. Colin: I wrote that down, and there was nothing on the page.
 - Buzzwords. Marjorie: I knew all of those words separately.

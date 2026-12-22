@@ -54,6 +54,9 @@ if 'export' in STEPS or 'bake' in STEPS:
     for k, v in (('cove', 2.5), ('bulb', 3), ('spot', 3), ('sconce', 3), ('shade', 3), ('projector', 6), ('led', 3)):
         m = bpy.data.materials.get('emit.'+k)
         if m: m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = v
+    for n in ('carpet_cream_c', 'carpet_green_c', 'leather_tan_c', 'leather_tan_n', 'leather_tan_r'):   # thin bands and coasters: half size here, the shared files stay as they are
+        for i in bpy.data.images:
+            if i.name.startswith(n): i.scale(512, 512); i.update()
     parts = K.by_material(room_ob, 'bd'); g = K.by_material(glass_ob, 'bd') if glass_ob else []
     anchors = [o for o in bpy.data.objects if o.type == 'EMPTY']; cols = [o for o in bpy.data.objects if o.get('collider')]
     K.export_glb(os.path.join(K.WORLD, 'boardroom.glb'), parts+g+seps+anchors+cols, pack=os.path.join(HERE, 'pack.mjs'))

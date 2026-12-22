@@ -9,9 +9,9 @@ WINDOWS = []; MIRRORS = []
 with zone('office'):
     with pri(.8):
         grid_floor('floor.polished', -1.25, 1.25, 0, 11.2, 1.25, seed=3, joint='brass')
-        for sx in (-1, 1): box('brass', (sx * 1.262, -.045, 5.5), (.024, .1, 11), r=.002)
-        box('carpet', (-4.637, -.046, 5.5), (6.726, .1, 11), r=0, grain='z')
-        box('carpet', (2.88, -.046, 5.5), (3.212, .1, 11), r=0, grain='z')
+        for sx in (-1, 1): box('brass', (sx * 1.262, -.045, 5.6), (.024, .1, 11.2), r=.002)
+        box('carpet', (-4.637, -.046, 5.6), (6.726, .1, 11.2), r=0, grain='z')
+        box('carpet', (2.88, -.046, 5.6), (3.212, .1, 11.2), r=0, grain='z')
         box('carpet', (6.243, -.046, 3.24), (3.514, .1, 6.48), r=0, grain='z')
     with pri(.9):       # kitchen floor: hand-cut checker tiles
         for i in range(8):
@@ -143,6 +143,26 @@ with zone('office'):
         chair(0, -.62, 180, 'leather_green', tall=.14)
     col('harlow', (-4.6, .45, 8.95), (.85, .9, 1.55))
 
+    # ------------------------------------------------------------ the boardroom doors, seen from the office: the end of the axis
+    with pri(1.3):
+        for sx in (-1, 1):
+            box('walnut', (sx * 1.0, 1.27, .088), (.15, 2.54, .06), r=.012, grain='y'); box('brass', (sx * .932, 1.27, .112), (.012, 2.44, .014), r=.003); box('brass', (sx * 1.0, .1, .092), (.166, .2, .07), r=.006)
+            with at(sx * 1.0, 1.72, .118):      # sconces
+                box('brass', (0, 0, .004), (.07, .2, .012), r=.005); cyl('brass', (0, -.075, .05), .036, .15); cyl('emit.bulb', (0, .076, .05), .029, .004, bev=0); cyl('emit.bulb', (0, -.0785, .05), .029, .004, bev=0)
+            LAMPS.append((f'door.{"L" if sx < 0 else "R"}', Vector((sx * 1.0, 1.72, .17)), 'sconce'))
+        box('walnut', (0, 2.525, .088), (2.15, .15, .06), r=.012, grain='x'); box('walnut', (0, 2.63, .115), (2.3, .07, .13), r=.016, seg=3, grain='x'); box('brass', (0, 2.588, .125), (2.18, .01, .09), r=.003)
+        text('brass', 'BOARDROOM', (0, 2.523, .119), .1, .012, fnt=CASLON, bev=.0015, spacing=1.35, res=4)
+        for x in (-.55, .55): tube('brass', [(x, 2.66, .12), (x, 2.74, .16), (x, 2.75, .3)], .009, 8)
+        box('brass', (0, 2.745, .33), (1.5, .036, .07), r=.014); box('emit.strip', (0, 2.7255, .33), (1.42, .004, .04), r=0)
+    LAMPS.append(('door', Vector((0, 2.71, .33)), 'pelmet'))
+    def pic(name, y, w, out=.3, pw=30):     # brass picture light, in the local frame of the thing it lights
+        tube('brass', [(0, y - .06, .0), (0, y + .02, .05), (0, y + .04, out - .05)], .008, 8); box('brass', (0, y + .03, out), (w, .032, .055), r=.013); box('emit.strip', (0, y + .0125, out), (w * .92, .004, .03), r=0)
+        LAMPS.append((name, STACK[-1] @ Vector((0, y, out)), 'pic', STACK[-1] @ Vector((0, y - .62, 0)), w, pw))
+    def can(name, p, aim, pw, deg):         # little brass spot hanging from the green pipe
+        p = Vector(p); d = (Vector(aim) - p).normalized(); tube('brass', [(3.4, 2.7, p.z), (3.4, p.y + .02, p.z)], .008, 6); q = p + d * .06; tube('brass', [p - d * .07, p + d * .05], .034, 14); tube('emit.bulb', [p + d * .05, p + d * .052], .027, 12)
+        LAMPS.append((name, q, 'can', Vector(aim), pw, deg))
+    can('bin', (3.4, 2.56, 5.1), (2.42, .3, 4.62), 90, 34); can('printer', (3.4, 2.56, 1.5), (7.15, .95, 1.42), 420, 22); can('cooler', (3.4, 2.56, 8.9), (3.35, 1.0, 10.5), 110, 34)
+
     # ------------------------------------------------------------ whiteboard, calendar, printer corner
     with at(-6.15, 1.56, .115):
         box('board_white', (0, 0, -.012), (2.1, 1.2, .02), r=.004)
@@ -153,13 +173,13 @@ with zone('office'):
         for i, m_ in enumerate(['wool_red', 'wool_green', 'plastic_dark']): cyl(m_, (-.3 + i * .16, -.637, .07), .0085, .125, rot=(0, 0, 90), seg=10)
         box('felt_green', (.4, -.628, .07), (.14, .035, .055), r=.008)
         paper('paper.whiteboard', (0, 0, .0015), 2.04, 1.14)
-        empty('hotspot.whiteboard', (0, 0, .1), title='Whiteboard')
+        empty('hotspot.whiteboard', (0, 0, .1), title='Whiteboard'); pic('whiteboard', .72, 1.1, .34, 46)
     with at(5.3, 1.62, .072):          # calendar
         box('walnut', (0, .3, .006), (.5, .035, .02), r=.006, grain='x')
         for i in range(7): tube('brass', arc((-.2 + i * .066, .285, .008), .011, 0, 330, 8, 'zy'), .0018, 5)
         box('paper', (0, -.01, .001), (.47, .6, .012), r=.002)
         paper('paper.calendar', (0, -.01, .0085), .46, .58)
-        empty('hotspot.calendar', (0, 0, .06), title='Calendar')
+        empty('hotspot.calendar', (0, 0, .06), title='Calendar'); pic('calendar', .4, .34, .24, 15)
     with at(7.05, 2.12, .075):
         box('walnut', (0, 0, 0), (.86, .66, .03), r=.01, grain='x'); dec('incident', (0, 0, .0165), w=.8)
         for sx in (-1, 1): cyl('brass', (sx * .4, .3, .017), .01, .006, rot=(90, 0, 0), seg=10)
@@ -365,11 +385,15 @@ with zone('lobby'):
         for sx in (-1, 1): box('plaster', (sx * 4.75, LH - .06, 14.12), (.5, .12, 4.75), r=.02)
         for sz in (11.76, 16.49): box('walnut', (0, LH - .1, sz), (9.1, .07, .035), r=.01, grain='x')
         for sx in (-1, 1): box('walnut', (sx * 4.49, LH - .1, 14.12), (.035, .07, 4.7), r=.01, grain='z')
+    for sx in (-1, 1): box('brass', (sx * 1.78, -.0455, 11.2), (1.02, .1, .03), r=.002)
     # portal wall in stone with the brass name
     for sx in (-1, 1):
         box('stone_wall', (sx * (PW + 1.415), 1.7, 11.24), (2.57, 3.4, .16), r=0, grain='x')
         box('walnut', (sx * (PW + .07), PH / 2 + .035, 11.335), (.14, PH + .07, .06), r=.016, grain='y'); box('brass', (sx * (PW + .146), PH / 2 + .04, 11.33), (.012, PH + .08, .05), r=.002)
         box('walnut_dark', (sx * 3.72, .08, 11.33), (2.55, .16, .03), r=.008, grain='x')
+    # deep walnut lining, so the cut edges of both walls never show, and a casing on the office side
+    for sx in (-1, 1): box('walnut', (sx * (PW + .005), PH / 2, 11.1), (.05, PH, .5), r=.004, grain='y'); box('walnut', (sx * (PW + .07), PH / 2 + .035, 10.862), (.14, PH + .07, .05), r=.014, grain='y'); box('brass', (sx * (PW + .146), PH / 2 + .04, 10.866), (.012, PH + .08, .04), r=.002)
+    box('walnut', (0, PH + .02, 11.1), (PW * 2, .05, .5), r=.004, grain='x'); box('walnut', (0, PH + .07, 10.862), (PW * 2 + .28, .14, .05), r=.014, grain='x'); box('plaster', (0, (PH + 3) / 2 + .02, 10.94), (PW * 2 + .1, 3 - PH, .12), r=0)
     box('stone_wall', (0, (PH + LH) / 2 + .07, 11.24), (PW * 2 + .28, LH - PH, .16), r=0, grain='x')
     box('walnut', (0, PH + .07, 11.335), (PW * 2 + .28, .14, .06), r=.016, grain='x'); box('brass', (0, PH + .146, 11.33), (PW * 2 + .3, .012, .05), r=.002)
     text('brass', 'VANTAGE & PELL', (0, 3.03, 11.36), .36, .035, fnt=CASLON, bev=.0025, spacing=1.12, res=5)
@@ -548,6 +572,6 @@ for i, (x, y, z, w, h_, ry) in enumerate(WINDOWS):
     OBJS['office'].remove(ob); GLASS.append(ob)
 empty('spawn.lift', (0, 0, 18.35), (0, 0, 0), eye=1.6)
 empty('spot.lobby', (0, 0, 15.6), (0, 0, 0)); empty('spot.office', (0, 0, 8.6), (0, 0, 0)); empty('spot.door', (0, 0, 1.25), (0, 0, 0))
-CAMS = {'bust': ((.95, 1.62, 14.75), (1.78, 1.52, 13.55), 34), 'lift': ((0, 1.56, 18.62), (0, 1.5, 0), 52), 'lobby': ((1.75, 1.6, 16.5), (-1.55, 1.42, 11.4), 52), 'office': ((1.35, 1.62, 9.9), (-3.9, 1.0, 3.2), 54), 'kitchen': ((4.55, 1.6, 7.35), (7.5, 1.12, 9.35), 56),
+CAMS = {'exit': ((.4, 1.6, 2.2), (0, 1.5, 12), 56), 'east': ((2.2, 1.6, 6.2), (7.2, 1.1, 1.6), 56), 'board': ((-3.6, 1.6, 3.2), (-6.2, 1.35, .1), 50), 'doors': ((.5, 1.6, 5.6), (0, 1.35, 0), 50), 'reception': ((-3.9, 1.6, 12.3), (0, 1.2, 17), 60), 'bust': ((.95, 1.62, 14.75), (1.78, 1.52, 13.55), 34), 'lift': ((0, 1.56, 18.62), (0, 1.5, 0), 52), 'lobby': ((1.75, 1.6, 16.5), (-1.55, 1.42, 11.4), 52), 'office': ((1.35, 1.62, 9.9), (-3.9, 1.0, 3.2), 54), 'kitchen': ((4.55, 1.6, 7.35), (7.5, 1.12, 9.35), 56),
         'axis': ((0, 1.5, 11.6), (0, 1.42, 0), 46), 'harlow': ((-2.75, 1.5, 9.35), (-4.75, .85, 8.9), 42), 'printer': ((5.7, 1.5, 2.6), (7.4, 1.25, .9), 50), 'back': ((0, 1.55, 11.9), (0, 1.5, 19), 52), 'lobby2': ((-1.6, 1.6, 16.6), (2.2, 1.5, 11.4), 52), 'windows': ((.4, 1.6, 6.6), (-8, 1.3, 4.6), 56)}
 for n_, (p_, l_, f_) in CAMS.items(): empty('cam.' + n_, p_, l_, fov=f_)

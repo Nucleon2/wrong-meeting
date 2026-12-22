@@ -1,3 +1,4 @@
+import {layers, Detail} from './visibility'
 import * as T from 'three'
 import {canvasMap,random} from './greybox'
 import type {Room} from './room'
@@ -32,12 +33,12 @@ export function projector(room:Room){
       }`
   }))
   shell.material.forceSinglePass=true
-  room.scene.add(shell)
+  shell.layers.set(layers.boardroom);room.scene.add(shell)
   const dust:number[]=[]
   for(let i=0;i<570;i++) dust.push(...corner(rand()*1.86-.93,rand()*1.86-.93,.08+rand()*.89).toArray())
   const points=new T.BufferGeometry()
   points.setAttribute('position',new T.Float32BufferAttribute(dust,3))
-  room.scene.add(new T.Points(points,new T.ShaderMaterial({
+  const motes=new T.Points(points,new T.ShaderMaterial({
     ...options,vertexShader:`
       uniform float time;varying float intensity;
       void main(){
@@ -52,7 +53,8 @@ export function projector(room:Room){
     fragmentShader:`
       varying float intensity;uniform float power;uniform vec3 projector;
       void main(){gl_FragColor=vec4(projector,power*intensity*(1.-smoothstep(.04,.5,length(gl_PointCoord-.5))));}`
-  })))
+  }))
+  motes.layers.set(layers.boardroom);room.scene.add(motes)
 }
 
 export class Stage {
@@ -65,7 +67,7 @@ export class Stage {
   })})
   private keys:T.PointLight[]=[]
   private actors:T.Object3D[]=[]
-  constructor(private room:Room){
+  constructor(private room:Room,private detail:Detail){
     projector(room)
     for(const name of ['marjorie','anika','dale','colin']){
       const l=new T.PointLight(0xffd998,0,2.34)
@@ -103,12 +105,23 @@ export class Stage {
     if(anchor&&o.position.lengthSq()===0&&o.parent===this.room.scene){
       anchor.getWorldPosition(o.position);anchor.getWorldQuaternion(o.quaternion)
     }
+    const head=o.getObjectByName('head')
+    if(head)this.room.d.heads.set(seat.replace(/^seat\./,''),head)
     this.actors.push(o)
     this.shadow(o,1.36,1.28,0)
     o.traverse(n=>{
       if(!(n instanceof T.Mesh))return
+      this.detail.add(n,true)
+      if(seat.startsWith('night.')){
+        n.layers.set(layers.office)
+        n.castShadow=false
+        return
+      }
+      n.layers.set(layers.actors)
+      if(/(face|hair|wool|cotton|knit)/.test(n.material.name))n.layers.enable(layers.tableImage)
       if(!Array.isArray(n.material)&&/^(puppet\.)?(lens|lash)$/.test(n.material.name))return
-      n.castShadow=n.receiveShadow=true
+      n.receiveShadow=true
+      n.castShadow=/(face|skin|wool|knit|hair|cotton)/.test(n.material.name)||!(n instanceof T.SkinnedMesh)
       for(const m of Array.isArray(n.material)?n.material:[n.material]){
         if(m.isMeshStandardMaterial&&this.probe&&!m.envMap){
           m.envMap=this.probe.texture;m.envMapIntensity*=.48;m.needsUpdate=true
@@ -119,6 +132,7 @@ export class Stage {
   capture(renderer:T.WebGLRenderer){
     const target=new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType})
     const cube=new T.CubeCamera(.12,35,target)
+    cube.layers.enableAll()
     cube.position.set(0,1.52,-4.6)
     cube.update(renderer,this.room.scene)
     const pmrem=new T.PMREMGenerator(renderer)

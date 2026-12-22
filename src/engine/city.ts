@@ -21,6 +21,10 @@ export class City {
   private buffer=new T.WebGLRenderTarget(1280,720,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   private project={value:new T.Matrix4()}
   private quality=2
+  private last=-10
+  private eye=new T.Vector3()
+  private view=new T.Quaternion()
+  private floor=0
   constructor(private room:Room){
     const rand=random(548), u=room.uniforms
     const sky=new T.Mesh(new T.SphereGeometry(745,26,15),new T.ShaderMaterial({
@@ -219,12 +223,19 @@ export class City {
   })
   resize(w:number,h:number,q:number){
     this.quality=q;this.room.uniforms.wetQuality.value=q
-    const k=[.48,.65,.85][q]
+    this.last=-10
+    const k=[.41,.58,.77][q]
     this.buffer.setSize(Math.floor(w*k),Math.floor(h*k))
   }
   render(renderer:T.WebGLRenderer){
     const {d}=this.room,cam=this.camera
     if(d.pos.z>11 && d.camera.getWorldDirection(new T.Vector3()).z>0)return
+    // The glass reprojects rays between city updates, even as the camera pans.
+    if(d.clock>this.last&&d.clock-this.last<[.17,.10,.066][this.quality]&&
+      d.floor===this.floor&&this.view.angleTo(d.camera.quaternion)<.07&&
+      this.eye.distanceToSquared(d.pos)<.12&&Math.abs(cam.fov-d.camera.fov*1.29)<2&&
+      this.room.uniforms.flash.value<.02)return
+    this.last=d.clock;this.eye.copy(d.pos);this.view.copy(d.camera.quaternion);this.floor=d.floor
     cam.copy(d.camera);cam.fov=Math.min(128,d.camera.fov*1.29);cam.updateProjectionMatrix()
     cam.position.y+=Math.max(12,d.floor)*3.38;cam.updateMatrixWorld()
     this.project.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)

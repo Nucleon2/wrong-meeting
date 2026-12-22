@@ -130,6 +130,12 @@ export class Answer implements AnswerSession {
 
   text() { return this.input.value; }
   setText(text: string) { this.input.value = text; this.input.scrollTop = this.input.scrollHeight; }
+  setMic(on: boolean) {
+    this.micOn = on;
+    this.micBtn?.classList.toggle('on', on);
+    this.micBtn?.setAttribute('aria-pressed', String(on));
+    if (!on) this.setMicLevel(0);
+  }
   setMicLevel(v: number) { this.meter.style.height = `${clamp01(v) * 100}%`; }
   setBusy(busy: boolean) {
     this.busy = busy;

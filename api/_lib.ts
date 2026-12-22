@@ -1,16 +1,19 @@
 import { gateway } from 'ai';
 import { getCache, ipAddress, waitUntil } from '@vercel/functions';
 
+// the judges take turns and not all of them know every setting; that is expected
+(globalThis as { AI_SDK_LOG_WARNINGS?: boolean }).AI_SDK_LOG_WARNINGS = false;
+
 /** All money decisions live here. The team has a few dollars to last a week. */
 export const MODELS = {
   // The account's free tier allows five requests a minute for each model, so several good ones stand in line.
-  judge: ['alibaba/qwen4-35b-a3b', 'meta/muse-ember', 'meta/muse-glimmer-1.5', 'nvidia/nemotron-3-ultra-550b-a55b'],
+  judge: ['meta/muse-ember', 'alibaba/qwen4-35b-a3b', 'meta/muse-glimmer-1.5', 'nvidia/nemotron-3-ultra-550b-a55b'],
   deck: ['meta/muse-ember', 'meta/muse-glimmer-1.5', 'google/gemini-2.5-flash'],
-  // one family, the same voices in each
-  speech: ['microsoft/mai-voice-2.1-flash', 'microsoft/mai-voice-2-flash', 'microsoft/mai-voice-2.1', 'microsoft/mai-voice-2'],
+  // one family, the same voices in each (mai-voice-2-flash lacks three of them)
+  speech: ['microsoft/mai-voice-2.1-flash', 'microsoft/mai-voice-2.1', 'microsoft/mai-voice-2'],
   listen: ['microsoft/mai-transcribe-2', 'microsoft/mai-transcribe-2.5', 'spacexai/grok-stt'],
 };
-/** Hosts of the first judge that answer in well under a second; its own maker takes two. Each has its own five a minute. */
+/** Hosts of the second judge that answer in well under a second; its own maker takes two. Each has its own five a minute. */
 export const FAST = ['deepinfra', 'modal', 'callstack'];
 const DAY_CAP = 0.65;
 /** speech is most of the bill, so it stops first and the game falls back to murmurs */
@@ -57,7 +60,7 @@ export async function budget(): Promise<{ words: boolean; speech: boolean }> {
   if (!money || Date.now() - money.at > 25_000) {
     checking ??= checkMoney().finally(() => { checking = null; });
     if (money) waitUntil(checking);
-    else await Promise.race([checking, new Promise((r) => setTimeout(r, 900))]);
+    else await Promise.race([checking, new Promise((r) => setTimeout(r, 400))]);
   }
   if (!money) return { words: true, speech: true };
   return {
@@ -126,4 +129,10 @@ export function spoken(raw: string | null | undefined, max = 26): string | null 
   }
   return s.length > 2 ? s : null;
 }
-export const oneLine = (s: string, max: number) => s.replace(/\s*[\u2014\u2013]\s*/g, ', ').replace(/[\u2018\u2019]/g, '\'').replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, ' ').trim().slice(0, max).trim();
+/** One tidy line, cut between words if it has to be cut. */
+export function oneLine(raw: string, max: number): string {
+  const s = raw.replace(/\s*[\u2014\u2013]\s*/g, ', ').replace(/[\u2018\u2019]/g, '\'').replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, ' ').trim();
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max + 1), space = cut.lastIndexOf(' ');
+  return (space > max * 0.5 ? cut.slice(0, space) : cut.slice(0, max)).replace(/[\s,;:.]+$/, '');
+}

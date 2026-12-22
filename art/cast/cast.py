@@ -367,7 +367,7 @@ def dale():
         cap = smax(cap, -ell(a, (10, -1.4, -1.0), (2.8, 3.6, 2.4)), .5)
         cap = cap + F(.26) * crease((q[:, 1] * .9 + q[:, 2] * .42) * 1.7 + .3 * np.sin(q[:, 2]))
         d = smin(d, cap, .6)
-        d = smin(d, tube(a, [(9.5, 1.6, 1.9, .55), (9.9, -1.2, 2.0, .5), (9.9, -3.4, 2.2, .25)], n=6), .5)
+        d = smin(d, tube(a, [(8.6, 6.4, 1.0, 1.1), (9.4, 3.6, 1.5, .85), (9.75, .4, 1.9, .62), (9.9, -2.6, 2.2, .3)], n=8), .9)
         return d + F(.10) * crease(q[:, 0] * 3.1 + .6 * np.sin(q[:, 2] * .4)) * step(6, 9, q[:, 1])
     gold = hx('#b9812f')
 
@@ -432,8 +432,7 @@ def dale():
     def forearm(P):
         d = tube(P, [tuple(V(*E) + f_ * 1) + (5.3,), tuple(V(*E) + f_ * 9 + V(.6, .2, 0)) + (5.5,), tuple(V(*E) + f_ * 18) + (4.4,), tuple(V(*W) + f_ * 1.0) + (3.55,)], n=9)
         return d
-    p.add('skin', forearm, np.minimum(E, W) - 7.5, np.maximum(E, W) + 7.5, .36, 1500, '#d6805c', 'foreL', mirror=True)
-    hand(p, W, hs, lambda P, N: handpaint(P, N, W, hs, hx('#d6805c'), hx('#c0503a'), hx('#eebf9f')), fat=1.22, tris=4600, h=.26)
+    hand(p, W, hs, lambda P, N: handpaint(P, N, W, hs, hx('#d6805c'), hx('#c0503a'), hx('#eebf9f')), fat=1.22, tris=5800, h=.27, arm=forearm, lo=np.minimum(V(*E) - 7.5, V(*W) + V(-8.2, -4, -5) * hs))
     # watch
     wc = V(*W) - f_ * 3.0
     ring(p, 'brass', wc - f_ * 1.1, wc + f_ * 1.1, 4.45, 4.3, .55, '#b98a3d', 'foreL', tris=900, h=.24)

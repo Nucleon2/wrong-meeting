@@ -132,6 +132,19 @@ export class Puppet {
     this.bones['f3a' + side].quaternion.setFromEuler(e0.set(thumb * 25 * D, s * thumb * 38 * D, 0));
     this.bones['f3b' + side].quaternion.setFromEuler(e0.set(thumb * 10 * D, s * thumb * 34 * D, 0));
   }
+  /** how far the lowest fingertip is under the table top, 0 when clear. A few millimetres of squash are allowed */
+  sunk(side: 'L' | 'R', inv: T.Matrix4, table: number, edge: number, hs: number) {
+    let low = 0;
+    this.bones['hand' + side].updateWorldMatrix(false, true);
+    for (let i = 0; i < 4; i++) {
+      const o = this.bones[`f${i}b${side}`];
+      for (const tip of [0, 1]) {
+        a.set(0, tip ? (i < 3 ? -0.0105 : -0.003) * hs : 0, tip ? 0.029 * hs : 0).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+        if (a.z > edge) low = Math.max(low, table + 0.005 * hs - a.y);
+      }
+    }
+    return Math.min(low, 0.08);
+  }
   handQuat(side: 'L' | 'R', yaw: number, pitch: number, roll: number, out = new T.Quaternion()) {
     const s = side === 'L' ? 1 : -1;
     return out.setFromEuler(new T.Euler(pitch * D, yaw * s * D, roll * s * D, 'YXZ'));

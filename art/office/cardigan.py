@@ -38,7 +38,7 @@ sc = bpy.context.scene; sc.frame_start = 1; sc.frame_end = 110; c.point_cache.fr
 for f in range(1, 111): sc.frame_set(f)
 dg = bpy.context.evaluated_depsgraph_get(); m2 = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
 co = np.array([(v.co.x, v.co.z, -v.co.y) for v in m2.vertices], 'f'); fa = np.array([list(p.vertices) for p in m2.polygons], 'i')
-np.savez(os.path.join(HERE, 'out', 'cardigan.npz'), co=co, fa=fa); print('[office] cardigan', co.shape, fa.shape, co.min(0), co.max(0))
+np.savez(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'cardigan.npz'), co=co, fa=fa); print('[office] cardigan', co.shape, fa.shape, co.min(0), co.max(0))
 o.modifiers.clear(); o.data = m2; sd = o.modifiers.new('t', 'SOLIDIFY'); sd.thickness = .01; sb = o.modifiers.new('s', 'SUBSURF'); sb.render_levels = 1; o.data.materials.append(MATS['wool_knit']); K.soft_normals(o.data)
 K.light('a', 'AREA', (1.5, -1.5, 2.2), 160, aim=(0, 0, .6), size=1); K.light('b', 'AREA', (-2, 1.5, 1.6), 160, '#8fb4ff', aim=(0, 0, .6), size=1)
 for nm, p in (('back', (.9, -1.7, 1.25)), ('front', (-.9, 1.7, 1.25))): K.render(K.camera(nm, p, (0, 0, .62), 38), os.path.join(K.ROOT, 'shots/office', f'cardigan_{nm}.png'), 700, 700, 48)

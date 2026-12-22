@@ -31,7 +31,10 @@ const cache = new Map<string, T.Material>();
 /** interpolated normals can cancel out where a morph folds the skin over itself */
 const safeNormal = `#include <normal_fragment_begin>
   if (!(dot(normal, normal) > .25)) normal = normalize(vViewPosition + vec3(0., 0., 1e-5));`;
-const safeOut = `if (!(dot(outgoingLight, vec3(1.)) >= 0. && dot(outgoingLight, vec3(1.)) < 300.)) outgoingLight = diffuseColor.rgb * .1;
+/** ?castnan paints any pixel the guard had to rescue bright magenta */
+const rescue = typeof location !== 'undefined' && location.search.includes('castnan') ? 'vec3(9., 0., 9.)' : 'diffuseColor.rgb * .1';
+const force = typeof location !== 'undefined' && location.search.includes('castnan=all') ? 'true || ' : '';
+const safeOut = `if (${force}!(dot(outgoingLight, vec3(1.)) >= 0. && dot(outgoingLight, vec3(1.)) < 300.)) outgoingLight = ${rescue};
 #include <opaque_fragment>`;
 
 const vertexPars = `varying vec3 vRest; varying vec3 vRestN;\n#include <common>`;

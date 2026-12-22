@@ -239,6 +239,8 @@ export interface AnswerSession {
   /** what is in the box right now */
   text(): string;
   setMicLevel(v: number): void;
+  /** put the mic button right when the mic starts or stops by itself; fires no event */
+  setMic(on: boolean): void;
   setBusy(busy: boolean): void;
   /** 0..1, how unbearable the silence is */
   setSilence(v: number): void;

@@ -35,6 +35,14 @@ export function cup(colour: string) {
   g.add(h);
   return g;
 }
+/** Marjorie drinks water, and not much of it */
+export function tumbler() {
+  const g = new T.Group();
+  const glass = new T.Mesh(lathe([[0, 0], [0.027, 0], [0.0285, 0.002], [0.0345, 0.1], [0.033, 0.1], [0.027, 0.012], [0, 0.01]], 32), new T.MeshPhysicalMaterial({ color: '#dfeeee', roughness: 0.05, transparent: true, opacity: 0.32, depthWrite: false, envMapIntensity: 1.6 }));
+  const water = new T.Mesh(lathe([[0, 0.0105], [0.0268, 0.0125], [0.0308, 0.06], [0, 0.06]], 28), new T.MeshPhysicalMaterial({ color: '#b9d2d0', roughness: 0.05, transparent: true, opacity: 0.35, depthWrite: false }));
+  glass.renderOrder = 4; g.add(water, glass);
+  return g;
+}
 /** Colin's: lies flat, screen towards +z away from him */
 export function calculator() {
   const g = new T.Group();

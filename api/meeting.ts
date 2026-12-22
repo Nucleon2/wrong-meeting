@@ -69,7 +69,7 @@ export async function POST(req: Request): Promise<Response> {
     const [model, ...models] = MODELS.judge;
     const result = await generateText({
       model, instructions: SYSTEM, prompt: meetingPrompt(r), reasoning: 'none', temperature: 0.9, maxOutputTokens: 700, maxRetries: 0,
-      abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(3200)]), providerOptions: { gateway: { models, order: FAST, tags: ['wrong-meeting', 'judge'] } },
+      abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(2700)]), providerOptions: { gateway: { models, order: FAST, tags: ['wrong-meeting', 'judge'] } },
     });
     const judged = readJudgement(result.text);
     const verdict = judged && verdictFrom(judged, r);

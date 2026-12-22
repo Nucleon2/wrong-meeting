@@ -2,7 +2,7 @@
 //   node tests/perf.mjs            builds into tests/out/dist and measures
 //   WM_URL=http://127.0.0.1:5188/ node tests/perf.mjs    measures a running server instead (no size numbers)
 // Frame times are taken with vsync and the frame limiter off, so they show the real cost of a frame
-// (not a flat 16.7 ms). The GPU is shared: utilisation before each run is printed next to the numbers.
+// (not a flat 16.7 ms). Each frame reads one pixel back, so the GPU's share is included. The GPU is shared: utilisation before each run is printed next to the numbers.
 // Software rendering (--use-angle=swiftshader) is deliberately not tested.
 import fs from 'node:fs';
 import http from 'node:http';
@@ -64,7 +64,11 @@ async function session(quality, { mbit, args = UNCAPPED } = {}) {
 async function frames(page, seconds) {
   return page.evaluate((secs) => new Promise((res) => {
     const dts = []; let last = 0, start = 0;
-    const tick = (t) => {
+    const gl = window.__wm.engine.renderer.getContext(), px = new Uint8Array(4);
+    const tick = () => {
+      // read one pixel back so the interval includes the GPU finishing, not just the CPU submitting
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const t = performance.now();
       if (!start) start = t; else dts.push(t - last);
       last = t;
       if (t - start < secs * 1000) return requestAnimationFrame(tick);
@@ -133,7 +137,7 @@ server?.close();
 
 const mb = (n) => (n / 1e6).toFixed(2) + ' MB';
 console.log('quality  view     avg ms  (fps)  worst 1% ms  max ms  draw calls  triangles');
-for (const r of rows) console.log(`${r.quality.padEnd(8)} ${r.view.padEnd(8)} ${r.avg.toFixed(2).padStart(6)}  ${(1000 / r.avg).toFixed(0).padStart(5)}  ${r.low1.toFixed(2).padStart(11)}  ${r.max.toFixed(1).padStart(6)}  ${String(r.calls ?? '?').padStart(10)}  ${String(r.triangles ?? '?').padStart(9)}`);
+for (const r of rows) console.log(`${r.quality.padEnd(8)} ${r.view.padEnd(8)} ${r.avg.toFixed(2).padStart(6)}  ${(1000 / r.avg).toFixed(0).padStart(5)}  ${r.low1.toFixed(2).padStart(11)}  ${r.max.toFixed(1).padStart(6)}  ${String(r.calls > 1 ? r.calls : '?').padStart(10)}  ${String(r.calls > 1 ? r.triangles : '?').padStart(9)}`);
 for (const [q, i] of Object.entries(extra.runs)) console.log(`${q}: GPU before [${i.gpuBefore}], title in ${i.playableMs} ms, ${mb(i.bytesToTitle ?? 0)} to title, ${mb(i.bytesAfterMeeting ?? 0)} after first question${i.error ? ', ERROR ' + i.error : ''}${i.errors?.length ? ', page errors: ' + i.errors.join(' / ') : ''}`);
 if (sizes) console.log(`build on disk: ${mb(sizes.total)} (${Object.entries(sizes.by).map(([k, v]) => k + ' ' + mb(v)).join(', ')}); budget 25 MB`);
 console.log(`time to title at 20 Mbit/s, 40 ms: ${extra.playableAt20Mbit} ms. SwiftShader/software rendering: skipped by design.`);

@@ -23,6 +23,8 @@ export class Director {
   clock=0
   heart=0
   pulse=0
+  panic=0
+  focusPlane=5
   floor=12
   private yaw=0
   private pitch=0
@@ -36,13 +38,27 @@ export class Director {
   private cancelInput=()=>{}
   private target:Look|HotspotId|null=null
   private tracking=.65
+  private answers=document.getElementsByClassName('answering')
+  private answering=false
+  private shotStart=-10
+  private shotDuration=1.5
+  private shotRotation=new T.Quaternion()
+  private shotOffset=new V()
+  private shotFocus=5
+  private shotField=56
+  private baseField=56
+  private face=new V()
+  heads=new Map<string,T.Object3D>()
   private lean=new V()
   private aim=new T.Quaternion()
   private ride=0
-  private pulling=0
+  private roll=0
+  private dragging=false
   private sliding=false
   private board=0
   private lift=0
+  get animating(){return this.tweens.size>0}
+  get liftOpening(){return this.lift}
   private tweens=new Map<string,{advance:(t:number)=>boolean, resolve:()=>void}>()
   private events=new Map<keyof EventMap,Set<(v:any)=>void>>()
   on<K extends keyof EventMap>(name:K,cb:(v:EventMap[K])=>void) {
@@ -116,12 +132,25 @@ export class Director {
     }
   }
   setMode(mode:Mode){
-    this.mode=mode;this.target=null;this.steer.set(0,0);this.cancelInput()
+    this.mode=mode;this.roll=0;this.dragging=false;this.target=null;this.steer.set(0,0);this.cancelInput()
     if(mode==='walk'&&this.zone==='lift')this.pitch=-.04
     if(mode==='title'){this.nerves=0;this.suspicion=0;this.teleport('title')}
     if(mode==='seated')this.teleport('player.seat')
   }
+  private changeShot(seconds:number){
+    this.shotStart=this.clock
+    this.shotDuration=seconds
+    this.shotRotation.copy(this.aim);this.shotOffset.copy(this.lean)
+    this.shotFocus=this.distance;this.shotField=this.baseField
+  }
   look(target:Look|HotspotId|null,seconds=.6){
+    if(this.mode==='seated'){
+      this.changeShot(target&&target in seats?1.5:Math.max(.1,seconds))
+      if(target&&target in seats){
+        const head=this.heads.get(target)
+        this.face.copy(head?head.getWorldPosition(new V()).add(new V(0,.073,0)):this.point('seat.'+target).setY(1.28))
+      }
+    }
     this.target=target;this.tracking=Math.max(.01,seconds)
   }
   point(name:string){
@@ -132,8 +161,17 @@ export class Director {
     const a=this.anchors.get('cam.'+name)??this.anchors.get(name)
     let pos=a?.getWorldPosition(new V())??new V(0,1.6,2)
     let yaw=0,pitch=-.057,field=58
-    if(name==='title'){yaw=.04;pitch=.025;field=49}
-    else if(name==='player.seat'){pitch=-.024;field=56}
+    if(name==='title'){
+      // A portrait display puts its controls below the table.
+      const portrait=this.camera.aspect<1
+      if(portrait)pos.set(-.34,1.16,-.52)
+      else pos.set(-1.64,1.1,-.66)
+      yaw=portrait?-.151:-.157
+      pitch=portrait?-.064:-.028
+      field=2*Math.atan((portrait?.421:.844)/this.camera.aspect)*180/Math.PI
+      return {pos,yaw,pitch,field}
+    }
+    if(name==='player.seat'){pitch=-.024;field=56}
     else if(name==='spawn.lift'){pos.y=a?.userData.eye??1.6;pitch=.166;field=68}
     if((a as T.Camera)?.isCamera || a?.userData.camera){
       const euler=new T.Euler().setFromQuaternion(a!.getWorldQuaternion(new T.Quaternion()),'YXZ')
@@ -154,13 +192,14 @@ export class Director {
     return {pos,yaw,pitch,field}
   }
   teleport(name:string){
-    this.cancel('camera');this.sliding=false
+    this.cancel('camera');this.sliding=false;this.roll=0;this.dragging=false
     const p=this.pose(name)
     this.pos.copy(p.pos);this.yaw=p.yaw;this.pitch=p.pitch;this.field=p.field;this.hasLooked=false
     this.lean.set(0,0,0);this.target=null;this.bob=0
     this.aim.setFromEuler(new T.Euler(this.pitch,this.yaw,0,'YXZ'))
     this.distance=({lift:1.46,'spawn.lift':1.26,harlow:1.28,printer:1.82,table:2.9,seat:3.4,right:2.68} as Record<string,number>)[name]??(name in spots?1.6:5)
     this.camera.position.copy(this.pos);this.camera.quaternion.copy(this.aim)
+    this.shotStart=-10;this.answering=false;this.baseField=this.field
     this.camera.fov=this.field;this.camera.updateProjectionMatrix();this.camera.updateMatrixWorld()
     this.updateZone()
   }
@@ -191,21 +230,23 @@ export class Director {
   doors(lift:boolean,open:boolean,seconds=.88){
     const start=lift?this.lift:this.board
     return this.tween(lift?'lift':'board',start===Number(open)?0:seconds,t=>{
-      const amount=lerp(start,Number(open),smooth(t))
-      if(lift)this.lift=amount;else this.board=amount
-      for(const s of [-1,1]){
-        const door=this.anchors.get((lift?'lift.door.':'door.')+(s<0?'L':'R'))
-        if(!door)continue
-        door.userData.atRest??=door.position.clone()
-        if(!lift && Math.abs(door.userData.atRest.x)>.8){
-          door.rotation.y=-s*amount*1.59
-          continue
-        }
-        const offset=new V(s*amount*(lift?.66:.91),0,0)
-        if(door.parent) offset.applyQuaternion(door.parent.getWorldQuaternion(new T.Quaternion()).invert()).divide(door.parent.getWorldScale(new V()))
-        door.position.copy(door.userData.atRest).add(offset)
-      }
+      this.placeDoors(lift,lerp(start,Number(open),smooth(t)))
     })
+  }
+  private placeDoors(lift:boolean,amount:number){
+    if(lift)this.lift=amount;else this.board=amount
+    for(const s of [-1,1]){
+      const door=this.anchors.get((lift?'lift.door.':'door.')+(s<0?'L':'R'))
+      if(!door)continue
+      door.userData.atRest??=door.position.clone()
+      if(!lift && Math.abs(door.userData.atRest.x)>.8){
+        door.rotation.y=-s*amount*1.59
+        continue
+      }
+      const offset=new V(s*amount*(lift?.66:.91),0,0)
+      if(door.parent) offset.applyQuaternion(door.parent.getWorldQuaternion(new T.Quaternion()).invert()).divide(door.parent.getWorldScale(new V()))
+      door.position.copy(door.userData.atRest).add(offset)
+    }
   }
   rideLift(from:number,to:number,seconds=4){
     this.doors(true,false,0)
@@ -215,17 +256,31 @@ export class Director {
       this.ride=Math.sin(t*Math.PI)*(.018*Math.sin(t*43)+.077*Math.cos(2*t*Math.PI))
     })
   }
-  async drag(){
+  drag(){
     this.mode='cinematic';this.look(null);this.enable(false)
-    this.doors(true,true);this.doors(false,true,.52)
-    const p=this.pos.clone()
-    await this.tween('camera',3.85,t=>{
-      const k=smooth(t)
-      this.pos.set(p.x*(1-k)+.075*Math.sin(21*t)*Math.sin(Math.PI*t),lerp(p.y,1.57,smooth(Math.min(1,3*t))),lerp(p.z,18.46,k))
-      this.pitch=-.02-.09*Math.sin(t*Math.PI);this.yaw=.04*Math.sin(18*t)*Math.sin(Math.PI*t)
-      this.pulling=Math.sin(Math.PI*t); this.field=56+this.pulling*14
+    this.doors(false,true,.45);this.cancel('lift')
+    const start=this.camera.position.clone(), angle=new T.Euler().setFromQuaternion(this.camera.quaternion,'YXZ')
+    const field=this.baseField, initialLift=this.lift
+    this.lean.set(0,0,0);this.dragging=true
+    // One clock for camera and doors, including capture frames that skip the stop.
+    return this.tween('camera',4.52,f=>{
+      const s=f*4.52
+      const ramp=(a:number,b:number)=>smooth(clamp((s-a)/(b-a),0,1))
+      const bump=(at:number,width:number)=>Math.exp(-(((s-at)/width)**2))
+      const jerk=ramp(0,.31), turn=ramp(0,.54), stop=ramp(3.31,3.93)
+      const trip=bump(.91,.102), recoil=bump(1.12,.16), brake=bump(3.68,.14)
+      const travel=ramp(.18,3.82)
+      const sway=Math.sin(9*s)*.043*turn*(1-stop)
+      this.pos.set(start.x*(1-turn)+sway-.12*trip+.077*recoil+.062*brake,
+        lerp(start.y,1.50,jerk)+.115*bump(.23,.105)-.27*trip+.078*recoil+sway*.51-.14*brake+.055*stop,
+        lerp(start.z+.61*jerk,18.44,travel)+.164*brake)
+      this.yaw=angle.y*(1-turn)-sway*.37+.036*trip
+      this.pitch=lerp(angle.x,-.022,turn)+.056*bump(.27,.13)-.08*trip+.032*recoil-.069*brake+.185*ramp(3.74,4.44)
+      this.roll=-.061*bump(.27,.17)+.106*trip-.047*recoil+sway*.42+.065*brake
+      this.field=lerp(field,48,turn)+10*bump(.8,.28)-6*ramp(1.18,2.85)+22*ramp(3.22,4)
+      this.distance=lerp(Math.min(24,5.9+this.pos.z),1.47,ramp(3.72,4.29))
+      this.placeDoors(true,lerp(initialLift,1,ramp(0,1))*(1-ramp(3.78,4.52)))
     })
-    await this.doors(true,false,.69)
   }
   private move(dt:number){
     const k=(key:string)=>Number(this.keys.has(key))
@@ -280,33 +335,73 @@ export class Director {
     }
     this.updateZone()
     const seated=this.mode==='seated',title=this.mode==='title',n=this.nerves
-    this.heart=(this.heart+dt*(1.03+1.48*n))%1
+    this.heart=(this.heart+dt*(68+82*n)/60)%1
+    this.panic=smooth(clamp((n-.36)/.61,0,1))
     this.pulse=Math.exp(-this.heart*17)+.46*Math.exp(-Math.abs(this.heart-.19)*32)
     let yaw=this.yaw,pitch=this.pitch,field=this.field,dist=seated||title?5:this.zone==='lift'?1.5+5*this.lift:5.5
+    // The game calls lookAt for dialogue, but the Engine contract has no
+    // answer-start notification. Observe the live answer session's class.
+    const answering=seated&&this.answers.length>0
+    if(answering!==this.answering){
+      if(answering){this.changeShot(1.36);this.target=null}
+      this.answering=answering
+    }
     const offset=new V(),target=this.target
     if(this.focus)dist=this.point('hotspot.'+this.focus).distanceTo(this.pos)
     if(target){
       const spot=target in spots
-      const p=spot?this.point('hotspot.'+target):target in seats?this.point('seat.'+target).setY(1.29):
+      const p=spot?this.point('hotspot.'+target):target in seats?(seated?this.face.clone():this.point('seat.'+target).setY(1.29)):
         target==='slide'?this.point('light.screen'):target==='notes'?new V(-.12,.77,-2.54):target==='window'?new V(1.92,2,-12):new V(0,1.27,-7)
       const dir=p.sub(this.pos);dist=dir.length()
       if(spot){offset.copy(dir).normalize().multiplyScalar(clamp(dist-.71,0,.52));dist-=offset.length()}
       yaw=Math.atan2(-dir.x,-dir.z);pitch=Math.atan2(dir.y,Math.hypot(dir.x,dir.z))
       field=spot?44:target==='slide'?34:target==='notes'?54:45-3*this.suspicion
     }
-    if(seated&&this.enabled){yaw+=this.steer.x*.19;pitch+=this.steer.y*.112}
-    if(title){offset.set(.105*Math.sin(t*.17),.031*Math.sin(t*.25),.09*Math.sin(t*.28));yaw+=offset.x*.13}
+    if(seated&&target&&target in seats){
+      field=target==='colin'?34:target==='marjorie'?30:32
+      // Leave space toward the rest of the board and put the eye line at 34%.
+      const narrow=clamp(this.camera.aspect/1.4,.28,1)
+      yaw-=clamp(yaw*.39,-.162,.118)*narrow
+      pitch-=Math.atan(.31*Math.tan(field*Math.PI/360))
+      offset.set(0,.009,-.08)
+    }else if(answering){
+      // The desk UI starts at 74%. Keep the group near 38%, including
+      // the near chair at frame right.
+      field=clamp(2*Math.atan(.56/this.camera.aspect)*180/Math.PI,42,108)
+      yaw=-.111;pitch=-.092;dist=3.78
+      offset.set(-.03,.024,.113)
+    }
+    if(seated&&this.enabled){yaw+=this.steer.x*.055;pitch+=this.steer.y*.033}
+    if(title){offset.set(.063*Math.sin(t*.17),.022*Math.sin(t*.25),.05*Math.sin(t*.28));yaw+=offset.x*.175}
     const ease=1-Math.exp(-dt*(this.sliding?25:!target&&!seated?35:5/this.tracking))
-    this.lean.lerp(offset,ease)
-    this.distance=lerp(this.distance,dist,ease)
-    this.aim.slerp(new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,0,'YXZ')),ease)
+    const goal=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,0,'YXZ'))
+    const u=clamp((t-this.shotStart)/this.shotDuration,0,1)
+    if(this.dragging){
+      this.aim.copy(goal);this.baseField=field
+    }else if(seated&&u<1){
+      const k=u*u*u*(u*(u*6-15)+10)
+      this.lean.lerpVectors(this.shotOffset,offset,k)
+      this.distance=lerp(this.shotFocus,dist,k)
+      this.aim.slerpQuaternions(this.shotRotation,goal,k)
+      this.baseField=lerp(this.shotField,field,k)
+    }else{
+      this.lean.lerp(offset,ease)
+      this.distance=lerp(this.distance,dist,ease)
+      this.aim.slerp(goal,ease)
+      this.baseField=damp(this.baseField,field,7,dt)
+    }
     const cam=this.camera
     cam.position.copy(this.pos).add(this.lean)
     cam.position.y+=this.ride+this.bob*.024*Math.sin(this.walk*8.055)+n*.014*Math.sin(t*3)
     cam.quaternion.copy(this.aim)
-    cam.rotateZ(this.bob*.006*Math.sin(this.walk*4)+n*.012*Math.sin(2.8*t)+this.pulling*.08*Math.sin(16*t))
+    cam.rotateZ(this.bob*.006*Math.sin(this.walk*4)+n*.012*Math.sin(2.8*t)+this.roll)
     cam.rotateY(n*.01*Math.cos(2*t))
-    cam.fov=damp(cam.fov,field-n*(3+1.5*this.pulse+Math.sin(3*t)),7,dt)
+    // Dolly toward the subject while widening just enough to preserve head size.
+    const dolly=seated?this.panic*(.385+.14*Math.sin(t*1.74)+.024*this.pulse):0
+    cam.translateZ(-dolly)
+    this.focusPlane=Math.max(.3,this.distance-dolly)
+    const angularSize=Math.tan(this.baseField*Math.PI/360)*this.distance/this.focusPlane
+    cam.fov=Math.atan(angularSize)*360/Math.PI-n*(.52+.67*this.pulse+.21*Math.sin(3*t))
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
     this.scan()
   }

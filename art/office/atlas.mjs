@@ -81,7 +81,7 @@ for (const [name, items, W, H] of [['decals', D, 2560, 2560], ['screens', S, 102
   const p = await b.newPage({ viewport: { width: W, height: H } });
   await p.setContent(`<style>${css}</style>` + items.map(i => `<div class="it" style="left:${i.x - 3}px;top:${i.y - 3}px;width:${i.w + 6}px;height:${i.h + 6}px;${i.css}"></div><div class="it" style="left:${i.x}px;top:${i.y}px;width:${i.w}px;height:${i.h}px;${i.css}">${i.html}</div>`).join(''));
   await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
-  await p.screenshot({ path: path.join(here, 'out', name + '.png') });
+  await p.screenshot({ path: path.join(here, 'data', name + '.png') });
   for (const i of items) uvs[i.id] = [i.x / W, 1 - (i.y + i.h) / H, (i.x + i.w) / W, 1 - i.y / H, i.w / i.h];
 }
 await b.close();

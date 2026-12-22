@@ -44,7 +44,7 @@ def make():
            'stone_wall': 'stone', 'stone_dark': 'stone.dark', 'carpet_edge': 'carpet.cream', 'felt_green': 'felt.green', 'wool_green': 'wool.green', 'wool_grey': 'wool.grey',
            'brass': 'brass', 'plastic_cream': 'plastic.cream', 'ceramic': 'ceramic.cream', 'ceramic_green': 'ceramic.green', 'paper': 'paper', 'soil': 'soil', 'coffee': 'coffee', 'mirror': 'mirror',
            'steel_green': 'enamel.green', 'enamel_cream': 'enamel.cream', 'glass.window': 'glass.window', 'glass.clear': 'glass.clear', 'chrome': 'steel', 'plastic_dark': 'plastic.black'}
-    MATS['floor.polished'] = K.mat('floor.polished', like='marble.green', rough=.12); TILE['floor.polished'] = 1.7
+    MATS['floor.polished'] = K.mat('floor.polished', like='marble.green', rough=.3); TILE['floor.polished'] = 1.7
     for n, k in kit.items(): MATS[n] = K.mat(k); TILE[n] = K.tile(MATS[n])
     for n, c, r, m, t in P:
         if n not in MATS: mat(n, h(c), r, m, t)
@@ -52,7 +52,9 @@ def make():
         MATS[n].node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = a; MATS[n].surface_render_method = 'BLENDED'
     E = [('emit.shade', '#1f8a5c', 1.6), ('emit.bulb', '#ffd9a0', 14), ('emit.warm', '#ffc987', 6), ('emit.strip', '#ffcf94', 8), ('emit.led', '#ffb648', 5), ('emit.opal', '#ffe0b0', 4)]
     for n, c, p in E: mat(n, h(c), .4, 0, 1, emit=h(c), power=p)
-    img('decals', os.path.join(OUT, 'decals.png')); img('emit.screens', os.path.join(OUT, 'screens.png'), 1.6)
+    img('decals', os.path.join(HERE, 'data', 'decals.png')); img('emit.screens', os.path.join(HERE, 'data', 'screens.png'), 1.6)
+    k = MATS['brass'] = K.mat('brass.brushed', like='brass'); TILE['brass'] = .5; nt = k.node_tree; t = nt.nodes.new('ShaderNodeTexImage'); t.image = K.image(os.path.join(HERE, 'tex', 'brass_c.jpg'), False); nt.links.new(t.outputs[0], nt.nodes['Principled BSDF'].inputs['Base Color'])
+    for n in ('whiteboard', 'calendar', 'stickynote', 'printer', 'fridge', 'directory'): img('paper_' + n, os.path.join(HERE, 'tex', f'paper_{n}.png'))
     for nm, tl, fs in (('wool_knit', .16, ('knit_c.png', 'knit_n.png')), ('carpet', .9, ('carpet_sage_c.jpg', 'carpet_sage_n.jpg'))):
         k = MATS[nm]; TILE[nm] = tl; nt = k.node_tree; b = nt.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = .97
         for d, f in enumerate(fs):

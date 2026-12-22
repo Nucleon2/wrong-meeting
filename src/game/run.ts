@@ -217,10 +217,14 @@ export class Run {
       const box = ui.answer({ exec: q.exec, question: q.text, mic: brain.mic.available && ui.settings().mic, seconds: plan.silence, moves: moves(), firstTime: this.opts.firstTime && this.answers.length === 0 });
       ui.caption(null, '');
       const t0 = engine.now();
-      let started = -1, silence = 0, warnings = 0, paused = false, micOn = false, over = false, bonus = 0;
+      let started = -1, silence = 0, warnings = 0, paused = false, micOn = false, over = false, bonus = 0, quietFor = 0, heard = false;
       const stop = engine.onFrame((dt) => {
         if (over) return;
-        if (micOn) box.setMicLevel(brain.mic.level());
+        if (micOn) {
+          const level = brain.mic.level(); box.setMicLevel(level);
+          // Stop talking for two seconds and the answer goes in by itself, like in a real room.
+          if (level > 0.16) { heard = true; quietFor = 0; } else if (heard && (quietFor += dt) > 2) void micOff();
+        }
         if (paused) return;
         const talking = started >= 0;
         silence += talking ? 0 : dt;
@@ -272,11 +276,20 @@ export class Run {
       box.on('start', () => { if (started < 0) started = engine.now() - t0; });
       box.on('submit', (text) => finish({ text: text.trim() }));
       box.on('move', move);
+      const micOff = async () => {
+        if (!micOn) return;
+        micOn = false; box.setMic(false); box.setBusy(true);
+        const t = (await brain.mic.stop().catch(() => typed)).trim();
+        if (over) return;
+        if (t && t !== '...') { box.setText(t); finish({ text: t }); return; }
+        box.setBusy(false); box.setText(''); typed = '';
+        ui.say('Nobody caught that. Try again, or type it.');
+      };
       box.on('mic', async (on) => {
-        if (on === micOn) return;
-        micOn = on;
-        if (on) await brain.mic.start((t) => { typed = t; box.setText(t); if (started < 0 && t) started = engine.now() - t0; }).catch(() => { micOn = false; ui.say('The microphone is not available. Typing works just as well.'); });
-        else { const t = await brain.mic.stop().catch(() => typed); if (t) { typed = t; box.setText(t); if (t.trim()) finish({ text: t.trim() }); } }
+        if (!on) { void micOff(); return; }
+        micOn = true; typed = ''; quietFor = 0; heard = false;
+        await brain.mic.start((t) => { typed = t; box.setText(t); quietFor = 0; heard = true; if (started < 0 && t) started = engine.now() - t0; })
+          .catch(() => { micOn = false; box.setMic(false); box.setText(''); ui.say('The microphone is not available. Typing works just as well.'); });
       });
       hooks.answer = (t) => { if (started < 0) started = engine.now() - t0; finish({ text: t }); };
       hooks.move = move;

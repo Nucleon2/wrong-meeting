@@ -1,3 +1,4 @@
+import {Detail,visibleRooms} from './visibility'
 import {profiler,type Profile} from './profile'
 import {Lens} from './lens'
 import {Stage} from './stage'
@@ -10,29 +11,30 @@ import {Room} from './room'
 
 export function createEngine():Engine {
   const d=new Director(), room=new Room(d), {camera}=d, {scene}=room
+  const detail=new Detail()
   const reflection=new Reflection(room), lens=new Lens()
   const params=new URLSearchParams(location.search)
   let gpu:Profile
   let renderer:T.WebGLRenderer, started=false, fixed=params.has('fixed')||params.has('shot'),last=0
   const callbacks=new Set<(dt:number,t:number)=>void>()
   let quality=2,city:City,stage:Stage,shadowPose=-1
-  let automatic=true, sampleTime=0, frames=0, fastSeconds=0, settle=2
-  // Measure several seconds at a time, and wait longer before increasing cost.
+  let automatic=true, sampleTime=0, frames=0, settle=.38
+  // A single direction per session avoids alternating resolutions near a threshold.
   function adapt(dt:number){
-    if(!automatic||fixed||document.hidden||dt<=0)return
+    if(!automatic||fixed||document.hidden||dt<=0||!quality)return
     if(settle>0){settle-=dt;return}
     sampleTime+=dt;frames++
-    if(sampleTime<2)return
+    if(sampleTime<.86)return
     const fps=frames/sampleTime
-    fastSeconds=fps>57?fastSeconds+sampleTime:0
-    const next=quality+(fps<51&&quality>0?-1:fastSeconds>14&&quality<2?1:0)
-    if(next!==quality){
-      quality=next;settle=3;fastSeconds=0;resize()
+    if(fps<49){
+      quality=fps<32?0:quality-1
+      settle=.17;resize()
     }
     sampleTime=frames=0
   }
   function resize(){
     const canvas=renderer.domElement, w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight
+    if(started&&d.mode==='title'&&camera.aspect!==w/h){camera.aspect=w/h;d.teleport('title')}
     camera.aspect=w/h;camera.updateProjectionMatrix()
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,1920/Math.max(w,h))*[.65,.82,1][quality])
     renderer.setSize(w,h,false)
@@ -45,17 +47,23 @@ export function createEngine():Engine {
     d.update(dt,d.clock+dt);room.update()
     callbacks.forEach(f=>f(dt,d.clock))
     stage.update()
-    gpu?.begin()
-    city.render(renderer)
-    gpu?.next()
-    // Puppets move at twelve poses per second. Reuse the same shadow for
-    // both views and between poses.
+    visibleRooms(d)
     const pose=Math.floor(d.clock*12+.0001)
-    renderer.shadowMap.needsUpdate=pose!==shadowPose||dt===0
-    shadowPose=pose
-    reflection.render(renderer)
+    const reuse=lens.canReuse(room,pose)
+    gpu?.begin()
+    if(!reuse)city.render(renderer)
     gpu?.next()
-    lens.render(renderer,room,gpu)
+    if(!reuse){
+      detail.set(0,true)
+      reflection.render(renderer)
+      detail.set(quality,camera.position.z>3)
+      if(camera.layers.isEnabled(7)){
+        renderer.shadowMap.needsUpdate=pose!==shadowPose
+        shadowPose=pose
+      }
+    }
+    gpu?.next()
+    lens.render(renderer,room,gpu,reuse,pose)
     gpu?.next(true)
     adapt(dt)
   }
@@ -74,13 +82,15 @@ export function createEngine():Engine {
     async init(canvas,progress){
       progress(.02,'Switching on the lights')
       renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
+      renderer.transmissionResolutionScale=.25
       renderer.shadowMap.enabled=true
       renderer.shadowMap.autoUpdate=false
       renderer.shadowMap.type=T.PCFShadowMap
       renderer.toneMapping=T.ACESFilmicToneMapping
       engine.setQuality('auto');window.addEventListener('resize',resize)
-      await room.load(progress)
-      city=new City(room);stage=new Stage(room);resize()
+      await Promise.all([room.load(progress),detail.init()])
+      room.scene.traverseVisible(o=>{if(o instanceof T.Mesh)detail.add(o)})
+      city=new City(room);stage=new Stage(room,detail);resize()
       renderer.shadowMap.needsUpdate=true
       d.teleport('player.seat');room.update();city.render(renderer);stage.capture(renderer)
       if(params.has('gpu'))gpu=profiler(renderer)
@@ -105,7 +115,7 @@ export function createEngine():Engine {
     setPaper:(id,c)=>room.paper(id,c),
     setHotspots:ids=>{d.active=ids},
     anchor:name=>d.anchors.get(name)??null,
-    addPuppet:(o,seat)=>stage.add(o,seat),
+    addPuppet:(o,seat)=>{shadowPose=-1;stage.add(o,seat)},
     setNerves:v=>{d.nerves=T.MathUtils.clamp(v,0,1)},
     setSuspicion:v=>{d.suspicion=T.MathUtils.clamp(v,0,1)},
     powerCut:on=>room.power(on),lightning:()=>room.flash(),
@@ -115,9 +125,10 @@ export function createEngine():Engine {
     on:d.on.bind(d),
     setQuality(q){
       const forced=({low:0,medium:1,high:2} as Record<string,number>)[params.get('q')||q]
+      if(automatic&&forced===undefined&&city)return
       automatic=forced===undefined
       quality=forced??(innerWidth<760?1:2)
-      settle=2;fastSeconds=sampleTime=frames=0
+      settle=.38;sampleTime=frames=0
       if(renderer)resize()
     }
   }

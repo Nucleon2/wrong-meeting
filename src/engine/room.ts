@@ -1,3 +1,4 @@
+import {prepareRoom,layers} from './visibility'
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -121,6 +122,7 @@ export class Room {
         }
         o.material=Array.isArray(o.material)?o.material.map(prep):prep(o.material)
       })
+      if(zone)prepareRoom(root,zone,this.scene)
     }
     add(anchorDefaults())
     for(const zone of ['boardroom','office'] as const){
@@ -141,12 +143,13 @@ export class Room {
       else{bb.getCenter(counter.position);counter.position.z=bb.max.z}
       counter.position.z+=.002
     }else counter.position.set(0,2.31,17.16)
-    this.scene.add(counter)
+    counter.layers.set(layers.lift);this.scene.add(counter)
     this.floor(12,blueHour,0)
   }
   private material(m:T.MeshStandardMaterial,b?:Bakes):T.Material{
     const name=m.name
     if(name.startsWith('screen.slide')){
+      this.slide.name=name
       this.flipSlide=!!m.userData.grey
       this.slide.map!.flipY=this.flipSlide
       return this.slide
@@ -189,6 +192,7 @@ export class Room {
       return new T.MeshBasicMaterial({name,color:0x92bbc8,transparent:true,opacity:.056,depthWrite:false})
     }
     if(!m.isMeshStandardMaterial)return m
+    if(m instanceof T.MeshPhysicalMaterial)m.transmission=0
     if(name.startsWith('emit.')){
       this.lampMats.set(m,(m.emissive.getHex()?m.emissive.clone():m.color.clone()).multiplyScalar(Math.max(m.emissiveIntensity,3)))
       m.emissiveIntensity=1
@@ -239,7 +243,9 @@ export class Room {
           float spec=pow(max(0.,dot(n,normalize(eye+normalize(source-p)))),mix(92.,9.,roughnessFactor));
           lighting+=warmLight*spec*(.25+metalnessFactor*2.);
         `}
-        outgoingLight=diffuseColor.rgb*lighting*mix(.51,1.,getShadowMask())+totalEmissiveRadiance+totalSpecular*.07;
+        outgoingLight=diffuseColor.rgb*lighting*mix(.51,1.,getShadowMask())+totalEmissiveRadiance;
+        vec3 h=normalize(eye+vec3(.13,.87,.47));
+        outgoingLight+=warmLight*pow(clamp(dot(n,h),0.,1.),32.)*(.011+.03*metalnessFactor);
         outgoingLight+=diffuseColor.rgb*projector*power*${b?.screen?
           'decodeRange*pow(texture2D(screenMap,vLightMapUv).rgb,vec3(decodeGamma))':
           'pool(p,n,vec3(-2.4,1.8,-6.9))*2.8'};
@@ -319,14 +325,18 @@ export class Room {
     const power=u.power.value=(age<.37&&(age<.055||age>.117&&age<.165||age>.26&&age<.31))?Number(this.cut):Number(!this.cut)
     const flash=u.flash.value=Math.exp(-storm*12)+Math.exp(-Math.abs(storm-.207)*29)*.74
     u.time.value=t
-    u.warmLight.value.copy(this.layers[0]).multiplyScalar(power)
+    const pressure=T.MathUtils.smoothstep(d.suspicion,.47,1)
+    u.warmLight.value.copy(this.layers[0]).multiplyScalar(power*(1-.24*d.panic))
+    u.warmLight.value.g*=1+.11*d.panic;u.warmLight.value.b*=1+.4*d.panic
     u.coolLight.value.copy(this.layers[1]).multiplyScalar(1+flash*5)
     u.skyTop.value.copy(this.layers[2]);u.horizon.value.copy(this.layers[3]);u.haze.value.copy(this.layers[4])
-    this.fill.color.copy(u.coolLight.value);this.fill.groundColor.copy(u.warmLight.value);this.fill.intensity=.83
+    this.fill.color.copy(u.coolLight.value);this.fill.groundColor.copy(u.warmLight.value);this.fill.intensity=.83-.45*pressure
     this.rim.color.copy(u.coolLight.value);this.rim.intensity=1.82
     this.key.color.copy(u.warmLight.value).lerp(u.projector.value,.24).multiplyScalar(power)
-    this.key.intensity=2.46
-    this.bounce.color.copy(u.projector.value);this.bounce.intensity=12*power
+    this.key.position.set(1.2*(1-pressure),7,-2-pressure*2.82)
+    this.key.shadow.radius=3.2-2.25*pressure
+    this.key.intensity=2.46+pressure*1.65
+    this.bounce.color.copy(u.projector.value);this.bounce.intensity=(12-4.6*pressure)*power
     for(const [m,base] of this.lampMats)m.emissive.copy(base).multiply(u.warmLight.value)
     this.slide.color.setScalar(.03+power*1.19)
     this.glow.visible=!!d.focus

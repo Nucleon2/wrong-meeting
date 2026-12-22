@@ -41,6 +41,15 @@ export class Mic {
   /** every spoken answer, newest last */
   readonly log: Spoken[] = [];
   serverListens = false;
+  private ending: { done: boolean; text: Promise<string> } | null = null;
+
+  /** What the last stop() heard, for an answer that was sent before the words were ready. Can be asked once. */
+  async late(): Promise<string> {
+    const e = this.ending;
+    this.ending = null;
+    if (!e || e.done) return '';
+    return Promise.race([e.text.catch(() => ''), wait(4500).then(() => '')]);
+  }
 
   get mode(): 'browser' | 'server' | 'none' {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return 'none';
@@ -56,9 +65,10 @@ export class Mic {
     if (!this.available) throw new Error('No microphone here. Typing always works.');
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     this.running = true;
+    this.ending = null;
     this.finalText = ''; this.interim = ''; this.chunks = [];
     this.firstVoice = 0; this.lastVoice = 0; this.pause = 0; this.floorLevel = 0.01;
-    this.listenToLevel();
+    this.listenToLevel(onPartial);
 
     if (this.serverListens && typeof MediaRecorder !== 'undefined') {
       const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find((t) => MediaRecorder.isTypeSupported(t));
@@ -90,9 +100,17 @@ export class Mic {
     }
   }
 
-  async stop(): Promise<string> {
-    if (!this.running) return this.current();
+  stop(): Promise<string> {
+    if (!this.running) return this.ending?.text ?? Promise.resolve(this.current());
     this.running = false;
+    const text = this.finish();
+    const ending = { done: false, text };
+    this.ending = ending;
+    void text.catch(() => '').then(() => { ending.done = true; });
+    return text;
+  }
+
+  private async finish(): Promise<string> {
     if (this.timer) clearInterval(this.timer);
     const r = this.recognition;
     if (r) {
@@ -128,14 +146,14 @@ export class Mic {
 
   private current(): string { return `${this.finalText} ${this.interim}`.replace(/\s+/g, ' ').trim(); }
 
-  private listenToLevel(): void {
+  private listenToLevel(onPartial: (text: string) => void): void {
     const context = new AudioContext();
     this.context = context;
     void context.resume().catch(() => undefined);
     this.analyser = context.createAnalyser();
     this.analyser.fftSize = 1024;
     context.createMediaStreamSource(this.stream!).connect(this.analyser);
-    let voiced = 0;
+    let voiced = 0, hinted = false;
     this.timer = setInterval(() => {
       if (!this.analyser) return;
       this.analyser.getFloatTimeDomainData(this.samples);
@@ -152,6 +170,8 @@ export class Mic {
         if (!this.firstVoice) this.firstVoice = now - 80;
         else this.pause = Math.max(this.pause, (now - 80 - this.lastVoice) / 1000);
         this.lastVoice = now;
+        // somebody is talking but no words have come yet: show that we hear it
+        if (!hinted && now - this.firstVoice > 700 && !this.current()) { hinted = true; onPartial('...'); }
       }
     }, 40);
   }

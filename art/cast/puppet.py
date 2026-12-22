@@ -226,7 +226,8 @@ def rig(p, neck, head, S, E, W, eye, chest=30, hs=1.0, browy=3):
             p.bone(f'f{i}b' + n, f'f{i}a' + n, W_ + np.asarray(b) * hs * m)
 
 
-def hand(p, W, hs, paint, tris=4200, fat=1.0, h=.2):
+def hand(p, W, hs, paint, tris=4200, fat=1.0, h=.2, arm=None, lo=None):
+    """arm: a bare forearm to model in one piece with the hand"""
     W = V(*W)
 
     def f(P):
@@ -246,8 +247,8 @@ def hand(p, W, hs, paint, tris=4200, fat=1.0, h=.2):
             e = smax(e, -(ell(q, nc, (.66, .3, .92))), .12)
             d = smin(d, e, .55 if i < 3 else 1.0)
             d = smax(d, -ell(q, b + [0, r[1] * .95, 0], (.5, .12, .10)), .25)
-        return d * F(hs)
-    return p.add('skin', f, W + V(-8.2, -4, -5) * hs, W + V(5.4, 4, 17) * hs, h, tris, paint, lambda v: handskin(p, v), mirror=True)
+        return d * F(hs) if arm is None else smin(d * F(hs), arm(P), 2.6)
+    return p.add('skin', f, W + V(-8.2, -4, -5) * hs if lo is None else lo, W + V(5.4, 4, 17) * hs, h, tris, paint, lambda v: handskin(p, v), mirror=True)
 
 
 def seg(v, a, b):
@@ -629,7 +630,7 @@ def face(p, base, nose, eye, er, M, shapes, paint, tris, lo, hi, neckw, h=.21, n
             morph[k] = (m - b, facenormals(m, t) - nb)
     dep = hts(q[:, 0], np.full(len(q), y0, F)) - q[:, 2]
     gapm = (np.abs(q[:, 1] - y0) < g0 * .5 * (1 - s * s) + 1.2) & (np.abs(q[:, 0]) < W0 + .6)
-    inside = np.where(gapm, step(.75, 1.7, dep), 0)
+    inside = np.where(gapm & (dep < 7), step(.75, 1.7, dep), 0)
     # distance to the painted lip edge goes to the shader, so the line stays crisp at any distance
     ld = np.minimum(tube(q, LU, smooth=False), tube(q, LL, smooth=False)) - F(lipedge)
     ld = np.where((np.abs(q[:, 0]) < W0) & (dep < 2.2) & (np.abs(q[:, 1] - y0) < g0 * .5 * (1 - s * s) + .12), np.minimum(ld, -.42), ld)

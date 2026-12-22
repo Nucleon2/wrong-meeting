@@ -8,7 +8,7 @@ Run `npx vite --port 5181 --strictPort` and open `/dev/engine.html`. The default
 
 - `?cast` loads the public cast factory. Use `?standins` for simple light probes or `?greybox` to force both fallback rooms.
 - `?shot=hero&cast&q=high` gives a repeatable frame. Other shots include player.seat, spawn.lift, title and all cam.* names with or without the prefix. The dev page exposes window.engine and, with cast loaded, window.cast.
-- `?fixed` or `?shot` freezes the clock from frame zero. `window.__step(ms)` advances by a delta, in milliseconds, and renders. Yield between steps when driving chained promises such as dragOut(). Calling __step on a live page switches to fixed time.
+- `?fixed` or `?shot` freezes the clock from frame zero. `window.__step(ms)` advances by a delta, in milliseconds, and renders. Yield between steps when driving chained promises. dragOut uses one 4.52 s tween, including door closure. Calling __step on a live page switches to fixed time.
 - `?q=low|medium|high` overrides the game's quality setting. Without a forced quality, auto steps resolution, planar update rate and size, city, water detail, MSAA, and DOF. Current level is in canvas.dataset.quality.
 
 ## Files
@@ -21,3 +21,38 @@ Run `npx vite --port 5181 --strictPort` and open `/dev/engine.html`. The default
 ## Checks
 
 1600×900 GPU Chromium screenshots in shots/engine include final-* (all 18 model cameras plus spawn.lift and player.seat), tuned-* (moving doors and shadow detail), and real-* (weather, power, panic, drag-out). The boardroom and office assets are still changing. Verify new exports against their matching lightmaps, especially after any UV repack. The 1080p service ran near 60 fps with the cast. This is a short headless sample on the shared GPU, not a midrange laptop benchmark. Tested the W/E route and hotspot callbacks with fixed time. Touch checks use simulated pointer events. Hardware pointer lock, physical phones and sustained frame pacing remain unverified.
+
+## Phase 2 GPU checks
+
+Use ?gpu on the live game. window.__gpu.samples holds delayed GPU timer query results in milliseconds, draw counts and triangles in city, reflection, main (including 12 Hz shadow), bloom, lens order. The timings below include skipped passes in the averages. EXT_disjoint_timer_query_webgl2 on the service's RTX 4080, ANGLE Vulkan, 1920×1080, 72 frames each. Baseline high / medium / low in ms.
+
+| Scene | High | Medium | Low |
+| --- | ---: | ---: | ---: |
+| Title | 2.246 | 1.836 | 2.525 |
+| Explore at cam.office | 4.215 | 3.128 | 3.450 |
+| Meeting | 6.671 | 1.960 | 3.400 |
+
+The shared GPU is variable. The baseline meeting high had a p90 of 13.259 ms. Reflection alone averaged 3.13 ms. visibility.ts batches untextured paint by lightmap and room, fixes static transforms, culls rooms, and uses the Three meshopt simplifier to share cheaper index buffers between low detail and reflected draws. Low and medium can reproject the last color buffer between poses when view changes are small. Auto only steps down during a session.
+
+After batching, detail changes, culling and reuse, the same checks gave these means. Pass order is city/reflection/main/bloom/lens, in ms, measured with ?gpu. Each row uses 72 frames at the specified quality. The three moving samples additionally held W from cam.office, ending around z=6.4.
+
+| View | Quality | Pass times | Mean | p90 |
+| --- | --- | --- | ---: | ---: |
+| Title | high | .020/.629/1.997/.088/.071 | 2.805 | 5.127 |
+| | medium | .004/.370/.161/.003/.495 | 1.033 | 3.355 |
+| | low | .002/.130/.354/.031/.362 | .879 | 2.840 |
+| Office | high | .086/.153/1.695/.019/.067 | 2.020 | 3.002 |
+| | medium | .199/.214/1.092/.003/.043 | 1.552 | 2.115 |
+| | low | .002/0/.255/.002/.034 | .292 | 1.269 |
+| Meeting | high | .019/.270/1.329/.178/.079 | 1.875 | 3.095 |
+| | medium | .004/.162/.249/.003/.106 | .525 | 1.579 |
+| | low | .009/.064/.400/.006/.034 | .512 | 1.694 |
+| Moving | high | .020/.032/1.095/.018/.069 | 1.233 | 2.554 |
+| | medium | .006/.054/1.107/.015/.036 | 1.217 | 2.927 |
+| | low | .003/0/.787/.007/.025 | .822 | 2.151 |
+
+These are averages, not upper bounds. Title high went up in this sample despite a large reduction in triangles. The baseline office test used the walk mode at a fixed viewpoint. The separate moving pass was added after tuning. New exports and shared GPU contention can affect results.
+
+The seated camera reads a head transform at the start of each spoken line, then uses a 1.5 s quintic ease to 30–34 degrees. The live game's answer view was checked at 41.7 degrees with all four faces above the HUD. No contract change. In the absence of a turn signal, the camera uses the HUD's answering class to trigger the pullback.
+
+Panic tested in the real meeting with engine nerves and suspicion both forced to .95 (panic-live.png). Screen edges lose color, focus and light while the center holds the two far faces. A compensating push-in, variable focus, double heartbeat at the HUD rate and a stronger overhead key respond independently to nerves and suspicion.

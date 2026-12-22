@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Turn Poly Haven downloads into the set's own graded textures: art/kit/tex/<name>_{c,n,r}.jpg
 Wood grain always runs along U. Colours are graded to the DESIGN.md palette. Run with system python (PIL, numpy)."""
+import shutil
 import os, sys
 import numpy as np
 from PIL import Image, ImageFilter
@@ -62,7 +63,7 @@ def deco(size=1024, n=3):
         k = (d/.5); ring = np.exp(-((((k*2.0) % 1)-.5)/.10)**2); a = np.arctan2(cy-y, x-cx); ray = np.exp(-((((a/np.pi*8) % 1)-.5)/.07)**2)*(k > .36)*.5
         rim = np.exp(-((k-.965)/.035)**2); out[m] = np.maximum(np.maximum(ring*.55, ray), rim*1.0)[m]; done |= m
     v = out[..., None]; col = base*(1-.10*(1-v))*(1+.0*v); col = col*(1-v*.62)+(base*1.6+hexl('#9A8450')*.42)*v*.62; save(srgb(col), 'carpet_deco_c')
-    for s in ('n', 'r'): Image.open(os.path.join(T, f'carpet_green_{s}.jpg')).save(os.path.join(T, f'carpet_deco_{s}.jpg'), quality=90)
+    for s in ('n', 'r'): shutil.copy(os.path.join(T, f'carpet_green_{s}.jpg'), os.path.join(T, f'carpet_deco_{s}.jpg'))   # same bytes, so the exporter stores one copy
 def marble(size=1024, seed=4):
     """Verde marble: warped veins on deep green, tileable."""
     rs = np.random.RandomState(seed); f = np.fft.fftfreq(size)*size; k = np.hypot(f[:, None], f[None]); k[0, 0] = 1
@@ -76,7 +77,7 @@ def marble(size=1024, seed=4):
 if __name__ == '__main__':
     grade('smoked_walnut_veneer', 'walnut_table', '#664A2B', 2048, 1.15, .22, .3, dark='#2C190E', rough=(.16, .30), nstr=.5)
     grade('walnut_veneer', 'walnut', '#6A4C2D', 1024, 1.1, .3, .4, rot=True, dark='#30190D', rough=(.32, .52), nstr=.8)
-    grade('walnut_veneer_02', 'walnut_dark', '#4E331F', 1024, 1.1, .25, .4, dark='#22120A', rough=(.34, .55), nstr=.8)
+    grade('walnut_veneer_02', 'walnut_dark', '#4A3521', 1024, 1.1, .25, .4, dark='#20130B', rough=(.34, .55), nstr=.8)
     grade('leather_white', 'leather_green', '#2B483B', 1024, 1.4, .1, .8, rough=(.34, .58), nstr=1.3)
     grade('leather_white', 'leather_tan', '#6E4527', 1024, 1.6, .15, .8, rough=(.36, .6), nstr=1.3)
     grade('marble_01', 'stone', '#A8977A', 1024, 1.2, .5, .5, rough=(.38, .62), nstr=.8)

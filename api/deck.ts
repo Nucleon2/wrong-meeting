@@ -6,7 +6,7 @@ import { DECK_CLIMB, DECK_RIGHT, DeckIn, MadeDeck, type Made } from './_prompt.j
 export const config = { maxDuration: 30 };
 
 function slide(s: Made['slides'][number]): Slide | null {
-  const title = oneLine(s.title, 60), items = s.items.map((i) => oneLine(i, 70)).filter(Boolean), note = oneLine(s.note, 90);
+  const title = oneLine(s.title, 60), items = s.items.map((i) => oneLine(i, s.kind === 'quote' ? 150 : 70)).filter(Boolean), note = oneLine(s.note, 90);
   if (!title) return null;
   switch (s.kind) {
     case 'title': return { kind: 'title', title, subtitle: note || items[0] || 'For discussion', footer: 'Vantage & Pell' };

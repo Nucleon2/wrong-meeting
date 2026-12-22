@@ -81,7 +81,7 @@ def materials():
 def crystal(name, col, alpha):
     m = K.mat(name, color=col, rough=.08); m.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = alpha; m.surface_render_method = 'BLENDED'; return m
 def build(c):
-    materials(); tabletop(c); credenza(c); portrait(c); sconces(c); downlights(c); corner(c); telescope(c)
+    materials(); tabletop(c); credenza(c); portrait(c); sconces(c); downlights(c); corner(c); telescope(c); clock(c)
 def tabletop(c):
     M, D, A, W, H = Table(c, 0, 7.02, 180), Table(c, .80, 5.70, 90), Table(c, -.80, 5.70, -90), Table(c, .79, 3.70, 90), Table(c, 0, 2.16, 0)
     M.pad('pad.marjorie', 0, .165, 0); M.pen(.125, .165, 90); M.card('card.marjorie', 0, .44, 0); M.glass(-.24, .24, .75); bell(c, M.p(.25, .28))
@@ -254,6 +254,18 @@ def telescope(c):
     prof = [(-.44, .0005), (-.44, .017), (-.425, .019), (-.41, .012), (-.40, .012), (-.40, .021), (-.33, .021), (-.33, .027), (-.12, .027), (-.12, .033), (-.105, .036), (-.09, .033), (-.09, .036)]; pr2 = [(.33, .036), (.33, .042), (.345, .046), (.42, .046), (.425, .042), (.42, .039), (.40, .036), (.40, .0005)]
     a(K.tube('te.b1', [c0+d*u for u, r in prof], .03, 'brass', 24, radii=[r for u, r in prof], caps=False)); a(K.tube('te.b2', [c0+d*-.09, c0+d*.33], .0375, 'leather.green', 24)); a(K.tube('te.b3', [c0+d*u for u, r in pr2], .03, 'brass', 24, radii=[r for u, r in pr2], caps=False))
     for u in (-.085, .10, .325): a(K.tube(f'te.r{u}', [c0+d*(u-.005), c0+d*(u+.005)], .040, 'brass', 24))
+def clock(c):
+    """Deco wall clock on the stone. Eight minutes to midnight, and everyone is still here."""
+    a = c.add; x, y, z = 4.465, 4.62, 2.02; R = .29; face = lambda o: K.place(o, (x, y, z), (0, -90, 0))
+    a(face(K.lathe('ck.case', [(R-.02, 0), (R, .004), (R+.004, .02), (R-.004, .042), (R-.022, .050), (R-.034, .046), (R-.038, .030)], (0, 0, 0), 'brass', 72, caps=False)), 1.4); a(face(K.lathe('ck.ring', [(R-.036, .030), (R-.040, .036), (R-.048, .030)], (0, 0, 0), 'walnut.dark', 72, caps=False)))
+    a(face(K.lathe('ck.dial', [(R-.044, .030), (.0005, .030)], (0, 0, 0), 'enamel.cream', 72, caps=False)), 1.6)
+    # the dial looks along -x: 'right' on the dial is -y in the room as seen from the table
+    def bar(name, ang, r0, r1, w, m, d, h=.004): t = math.radians(ang); r = (r0+r1)/2; a(K.rbox(name, (h, w, r1-r0), (x-d, y-sin(t)*r, z+cos(t)*r), m, min(w, h)*.3, 1, (t, 0, 0) if 0 else (math.degrees(t), 0, 0), grain='z'), 1)
+    for i in range(12): big = i % 3 == 0; bar(f'ck.t{i}', i*30, R-.088 if big else R-.076, R-.056, .014 if big else .007, 'brass.dark', .032)
+    hh, mm = 11, 52; bar('ck.h', (hh+mm/60)*30, -.03, .125, .015, 'ink', .038); bar('ck.m', mm*6, -.035, .195, .010, 'ink', .042); bar('ck.s', 17*6, -.05, .200, .003, 'brass', .046, .002)
+    a(face(K.lathe('ck.cap', [(.013, .034), (.013, .048), (.009, .052), (.0005, .053)], (0, 0, 0), 'brass', 20, caps=False)))
+    for i in range(24):  # sunburst rays
+        L = .13 if i % 2 == 0 else .075; bar(f'ck.ray{i}', i*15, R+.012, R+.012+L, .011 if i % 2 == 0 else .007, 'brass', .012, .010)
 def corner(c):
     """Front right: umbrella stand with one wet umbrella. Front left: a lonely spare chair is already there."""
     a = c.add; p = (3.98, .48, 0); a(K.lathe('um.st', [(.0005, .01), (.105, .01), (.11, .004), (.118, 0), (.120, .02), (.112, .05), (.118, .30), (.128, .54), (.134, .548), (.131, .555), (.122, .548), (.112, .30), (.106, .05), (.0005, .03)], p, 'brass', 40, None, .003, 20, caps=False))

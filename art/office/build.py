@@ -5,7 +5,7 @@ from lib import *
 K.reset()
 import lib
 OUT = os.path.join(HERE, 'out'); os.makedirs(OUT, exist_ok=True)
-F = lambda n: os.path.join(OUT, 'fonts', n)
+F = lambda n: os.path.join(HERE, 'data', 'fonts', n)
 CASLON = F('libre-caslon-display-latin-400-normal.ttf'); FRANK = F('libre-franklin-latin-600-normal.ttf')
 if not os.path.exists(FRANK): FRANK = F('libre-franklin-latin-400-normal.ttf')
 R = random.Random(12)
@@ -196,7 +196,7 @@ def chair(x, z, ry, m='leather_green', tall=0):
 
 def cardigan():
     import numpy as np
-    d = np.load(os.path.join(OUT, 'cardigan.npz')); co = d['co'].astype(float); bm = bmesh.new(); vs = [bm.verts.new(p) for p in co]
+    d = np.load(os.path.join(HERE, 'data', 'cardigan.npz')); co = d['co'].astype(float); bm = bmesh.new(); vs = [bm.verts.new(p) for p in co]
     for f in d['fa']: bm.faces.new([vs[i] for i in f])
     bm.verts.ensure_lookup_table()
     for _ in range(6):      # iron out the pattern's stair steps along hems
