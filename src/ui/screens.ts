@@ -187,7 +187,7 @@ export function caughtScreen(host: HTMLElement, s: RunSummary) {
 
 export function promotedScreen(host: HTMLElement, s: RunSummary, nextFloor: number) {
   const panel = el('div', 'wm-liftpanel');
-  const floors = [...new Set([40, 32, 24, 16, 8, s.floor, nextFloor])].sort((a, b) => b - a).slice(0, 7);
+  const floors = [...new Set([40, 36, 30, 21, 12, s.floor, nextFloor])].sort((a, b) => b - a).slice(0, 7);
   if (!floors.includes(nextFloor)) floors[floors.length - 1] = nextFloor;
   for (const f of floors) panel.append(el('div', `wm-liftbtn${f === nextFloor ? ' lit' : ''}${f === s.floor ? ' was' : ''}`, String(f)));
   return twoWay<'up' | 'title'>(host, 'wm-result wm-promoted', [el('div', 'wm-promorow',

@@ -1,0 +1,37 @@
+{
+ "zones": {
+  "boardroom": {
+   "glb": "boardroom.glb",
+   "range": 8.0,
+   "gamma": 2.2,
+   "meshes": [
+    "bd.plastic.black",
+    "bd.floor.polished",
+    "bd.carpet.green",
+    "bd.carpet.cream",
+    "bd.carpet.dark",
+    "bd.brass",
+    "bd.walnut.dark",
+    "bd.walnut",
+    "bd.leather.green",
+    "bd.black.rubber",
+    "bd.stone.slab",
+    "bd.marble.green",
+    "bd.black.metal",
+    "bd.wool.green",
+    "bd.brass.dark",
+    "bd.plaster.cream",
+    "bd.top.table",
+    "bd.thread",
+    "bd.walnut.table",
+    "bd.enamel.green",
+    "bd.enamel.cream",
+    "bd.plastic.cream",
+    "door.L",
+    "door.R",
+    "chair.player"
+   ],
+   "note": "lightmap texel = (diffuse light / range)^(1/gamma): colour out = albedo * light. three.js divides by PI, so use lightMapIntensity PI. GLTFLoader strips dots from node.name, the original is in userData.name."
+  }
+ }
+}
