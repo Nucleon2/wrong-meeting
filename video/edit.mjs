@@ -20,7 +20,7 @@ const CUT = [
   ['explore:walk', 'explore:paper', 'explore:notebook'], ['meeting:typing*1.3', 'meeting:reaction'],
   ['contradict:claim', 'contradict:noticed*1.3'], ['nerves:closing'],
   ['moves:breathe*2', 'moves:sip', 'moves:askback', 'moves:own*1.4'],
-  ['caught:drag', 'caught:report', 'promoted:letter*1.4'], ['modes:daily', 'modes:topic', 'modes:question'],
+  ['caught:drag*0.7', 'caught:report*0.7', 'promoted:letter*2'], ['modes:daily', 'modes:topic', 'modes:question'],
   ['ending:admit'], ['title:badge'],
 ];
 const MUSIC = [['meeting0', 1, 2], ['title', 3, 3], ['explore', 4, 4], ['meeting1', 5, 8], ['caught', 9, 9], ['title', 10, 10], ['ending', 11, 12]];
@@ -67,7 +67,7 @@ if (total < 60 || total > 90) console.warn(`WARNING: ${total.toFixed(1)}s is out
 // ------------------------------------------------ picture and game sound, segment by segment
 const meta = {};
 const clip = (n) => (meta[n] ??= fs.existsSync(path.join(OUT, n + '.json')) ? JSON.parse(fs.readFileSync(path.join(OUT, n + '.json'))) : null);
-const used = {}, segs = [], missing = [];
+const used = {}, segs = [], missing = [], shown = [];
 const dry = [...new Set(CUT.flat().map((c) => c.split(':')[0]))].filter((n) => clip(n)?.noai);
 if (dry.length && !draft) throw new Error('these takes were recorded with NOAI=1, record them again for the final film: ' + dry.join(', '));
 let frameAt = 0, timeAt = 0, n = 0;
@@ -78,6 +78,7 @@ for (let i = 0; i < CUT.length; i++) {
     const want = (timing[i].slot * p.w) / sum;
     timeAt += want;
     const frames = Math.round(timeAt * 60) - frameAt; frameAt += frames; // no drift against the voice
+    shown.push({ key: p.clip + ':' + p.mark, end: frameAt / 60 });
     const dur = frames / 60, v = path.join(WORK, `s${n}.mp4`), a = path.join(WORK, `s${n}.wav`);
     const info = clip(p.clip), mark = info?.marks.find((x) => x.label === p.mark);
     if (mark) {
@@ -113,20 +114,25 @@ async function captions() {
   for (let i = 0; i < lines.length; i++) {
     const t = timing[i];
     // at most about two short rows on screen: split long lines at sentence ends, then commas
-    const bits = lines[i].match(/[^.!?:]+[.!?:]+|[^.!?:]+$/g).flatMap((s) => (s.length > 84 ? s.match(/[^,]+,?/g) : [s])).map((s) => s.trim());
+    const bits = lines[i].replace(/A\.I\./g, 'A\u2024I\u2024').match(/[^.!?:]+[.!?:]+|[^.!?:]+$/g).flatMap((s) => (s.length > 84 ? s.match(/[^,]+,?/g) : [s])).map((s) => s.trim());
     const chunks = [];
     for (const b of bits) { if (chunks.length && (chunks.at(-1) + ' ' + b).length <= 84) chunks[chunks.length - 1] += ' ' + b; else chunks.push(b); }
+    chunks.forEach((c, j) => (chunks[j] = c.replace(/\u2024/g, '.')));
     const chars = chunks.reduce((a, c) => a + c.length, 0);
     let at = t.start;
     for (const text of chunks) {
       const d = (t.dur * text.length) / chars, f = path.join(WORK, `c${out.length}.png`);
+      // over the title and the lift the bottom is free; a paper close-up leaves only a thin strip at the very top
+      const on = shown.find((s) => at + d / 2 < s.end)?.key ?? '';
+      const place = /^(title|arrive):|^modes:(daily|topic)/.test(on) ? 'bottom' : on === 'explore:paper' ? 'edge' : 'top';
       await page.setContent(`<style>@font-face{font-family:CP;src:url(${font('courier-prime-latin-700-normal.woff2')})}
         body{margin:0;width:1920px;height:1080px;display:flex;align-items:flex-start;justify-content:center;background:transparent}
         div{font:700 36px/1.34 CP,monospace;color:#14181C;background:#EFE6D2;max-width:1240px;margin-top:92px;padding:16px 34px 14px;text-align:center;
-        border-top:6px solid #B08D4C;box-shadow:0 10px 26px rgba(0,0,0,.45);border-radius:3px;transform:rotate(-.25deg)}</style><div></div>`);
+        border-top:6px solid #B08D4C;box-shadow:0 10px 26px rgba(0,0,0,.45);border-radius:3px;transform:rotate(-.25deg)}
+        body.bottom{align-items:flex-end} body.bottom div{margin:0 0 34px} body.edge div{margin-top:4px}</style><body class="${place}"><div></div>`);
       await page.evaluate((s) => { document.querySelector('div').textContent = s; return document.fonts.ready; }, text);
       await page.screenshot({ path: f, omitBackground: true });
-      out.push({ f, from: at, to: at + d + 0.12 }); at += d;
+      out.push({ f, from: at, to: at + d - 0.02 }); at += d;
     }
   }
   await browser.close();

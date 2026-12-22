@@ -23,11 +23,17 @@ export async function POST(req: Request): Promise<Response> {
   const kept = await Promise.race([cache.get(key).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 200))]);
   if (typeof kept === 'string') return sound(Buffer.from(kept, 'base64'), true);
   if (refused) return refused;
-  const [model, ...models] = MODELS.speech;
+  const say = ([model, ...models]: string[], ms: number) => generateSpeech({
+    model, text, voice: v.voice, ...(v.speed ? { speed: v.speed } : {}), maxRetries: 0, abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(ms)]),
+    providerOptions: { ...(v.style ? { azure: { style: v.style } } : {}), gateway: { models, tags: ['wrong-meeting', 'speak'] } },
+  });
   try {
-    const { audio } = await generateSpeech({
-      model, text, voice: v.voice, ...(v.speed ? { speed: v.speed } : {}), maxRetries: 0, abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(3000)]),
-      providerOptions: { ...(v.style ? { azure: { style: v.style } } : {}), gateway: { models, tags: ['wrong-meeting', 'speak'] } },
+    const [first, ...rest] = MODELS.speech;
+    // busy or broken: one quick second try, starting with the next model
+    const { audio } = await say([first, ...rest], 2000).catch((e) => {
+      if (req.signal.aborted) throw e;
+      console.warn('speak again', String((e as Error).message).slice(0, 100));
+      return say([...rest, first], 1700);
     });
     const bytes = Buffer.from(audio.uint8Array);
     waitUntil(cache.set(key, bytes.toString('base64'), { ttl: 60 * 60 * 24 * 7 }).catch(() => undefined));

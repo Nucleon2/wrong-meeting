@@ -77,7 +77,7 @@ const all = [
     await toMeeting(d); await d.skipUntil(ANSWER, 60); await d.skipUntil(`window.__wm.game.run.nerves > 55`, 40);
     await d.rec(); await d.wait(0.5); await key(d, '1'); d.mark('breathe');
     let down = false;
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 220; i++) {
       const w = await d.eval(() => document.querySelector('.wm-breathe b')?.textContent ?? null);
       if (w === null) break;
       if (w.includes('in') !== down) { down = w.includes('in'); await d.page.keyboard[down ? 'down' : 'up']('Space'); }

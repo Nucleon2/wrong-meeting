@@ -1,9 +1,12 @@
 /** Checks the written content and runs the local judge hard. node tests/brain/check.ts */
-import type { AnswerInput, Claim, ExecId } from '../../src/contracts.ts';
+import type { AnswerInput, Claim, ExecId, Verdict } from '../../src/contracts.ts';
 import { ASKED, ENDING, FLAVOUR, FLOORS, JOB_TITLES, LAST_MEETING, MEETINGS } from '../../src/content/index.ts';
 import * as L from '../../src/content/lines.ts';
 import { writtenDeck } from '../../src/brain/decks.ts';
+import { registerHooks } from 'node:module';
 import { followUp } from '../../src/brain/followup.ts';
+import { createBrain, settle } from '../../src/brain/index.ts';
+import { buildReport } from '../../src/brain/report.ts';
 import { judgeLocally } from '../../src/brain/judge.ts';
 import { matchAny, normalise, quotable } from '../../src/brain/text.ts';
 
@@ -67,6 +70,7 @@ type Old = [text: string, topic: string, value: string, kind: Claim['kind']];
 const GREY: Old = ['It is one thousand per grey and there are forty greys', 'cost', '40000', 'number'], STAPLERS: Old = ['We have 412 staplers', 'stapler-count', '412', 'number'];
 const ZURICH: Old = ['I\'ve been in the Zurich office for nine years', 'office', 'zurich', 'identity'], MONDAY: Old = ['Stapler Day is Monday the 9th', 'launch-date', 'monday 9', 'date'];
 const GREG: Old = ['Greg took the staplers to his boat', 'culprit', 'greg', 'person'], SPENT: Old = ['We spent eighty-four thousand on it', 'budget', '84000', 'number'], TENURE: Old = ['I have worked here for nine years', 'tenure', '9 years', 'identity'];
+const PLAN: Old = ['I promise you a written plan on your desk by Friday', 'promise:q3', 'plan by friday', 'promise'], FROM: Old = ['I am from the Zurich office', 'office', 'zurich', 'identity'];
 const STORY: [want: 'ok' | 'clash', old: Old, answer: string, about?: false][] = [
   // the same story in other words
   ['ok', GREY, 'One thousand per grey, forty greys, forty thousand.'],
@@ -92,7 +96,14 @@ const STORY: [want: 'ok' | 'clash', old: Old, answer: string, about?: false][] =
   ['ok', GREG, 'He sold them to Dale, one at a time.'],
   ['ok', GREG, 'It was Greg. He has a boat and no shame.'],
   ['ok', STAPLERS, 'Sorry, I misspoke. It is sixty, not 412.'],
+  ['ok', PLAN, 'You will have the plan by Friday, as I promised.'],
+  ['ok', PLAN, 'You will have the plan by Friday, as I promised.', false],
+  ['ok', FROM, 'You will have the plan by Friday, as I promised.', false],
+  ['ok', FROM, 'I started there in March, and the coffee was worse.', false],
   // really different
+  ['clash', FROM, 'I have never worked in Zurich in my life.', false],
+  ['clash', ZURICH, 'I have never worked in Zurich in my life.', false],
+  ['clash', PLAN, 'I never promised anybody a plan.', false],
   ['clash', ZURICH, 'I was in the Paris office for years.', false],
   ['clash', ZURICH, 'Honestly, I have never been to Zurich.', false],
   ['clash', ['I\'m from Zurich', 'home', 'zurich', 'identity'], 'I am from Leeds, born and raised.', false],
@@ -160,6 +171,114 @@ for (const m of MEETINGS) for (const q of m.questions) if (q.clueId && q.wrong &
   const base = { mode: 'climb' as const, floor: m.floor, deck: m, question: q, text: 'Seven hundred and thirteen, and I will stand by it.', secondsToStart: 2, secondsTotal: 6, ownUsed: false, claims: [], nerves: 0, suspicion: 0, history: [] };
   const without = judgeLocally({ ...base, clues: [] }), holding = judgeLocally({ ...base, clues: m.clues.filter((c) => c.id === q.clueId) });
   if (without.grade !== 'smooth' || holding.grade !== 'shaky') fail(`${q.id}: wrong number without the clue ${without.grade}, with it ${holding.grade}`);
+}
+
+// the server's own guards, with no model involved
+registerHooks({ resolve(name, context, next) { return next(/^\.\/_\w+\.js$/.test(name) ? name.replace(/\.js$/, '.ts') : name, context); } });
+const { firstUsable, verdictFrom } = await import('../../api/meeting.ts'), { freshShapes } = await import('../../api/_prompt.ts'), { oneQuestion } = await import('../../api/deck.ts');
+{
+  const r = { mode: 'climb', floor: 12, ownUsed: false, deck: { title: 'x', youAre: 'x', premise: 'x' }, slide: '', question: { id: 'q', exec: 'anika', text: 'How many staplers?', looksFor: '412', heat: 1 }, text: 'Sixty, because I counted.', secondsToStart: 1, secondsTotal: 5, claims: [], clues: [], history: [], needsClue: 'k' } as unknown as Parameters<typeof verdictFrom>[1];
+  const o = { grade: 'shaky', force: 2, line: 'It was four hundred and twelve on Friday.', claims: [], used: [], contradicts: null, reason: 'wrong-fact', why: 'You were wrong about the number.' } as unknown as Parameters<typeof verdictFrom>[0];
+  const without = verdictFrom(o, r)!, holding = verdictFrom(o, { ...r, clues: [{ id: 'k', note: '412 staplers' }] })!;
+  eq(without.grade, 'smooth', 'wrong fact, clue never found');
+  if (without.suspicion >= 0 || /wrong/.test(without.why)) fail(`wrong fact, clue never found: ${without.suspicion}, "${without.why}"`);
+  eq(holding.grade, 'shaky', 'wrong fact, clue in the notebook');
+  eq(verdictFrom({ ...o, reason: 'answered', grade: 'smooth', why: 'Good, but you should have said more.' }, r)!.why, 'You said why, and they believed you. Keep the "because".', 'a complaint is not praise');
+  eq(verdictFrom({ ...o, reason: 'answered', grade: 'smooth', why: 'You counted them yourself. Keep that kind of detail.' }, r)!.why, 'You counted them yourself. Keep that kind of detail.', 'praise stays');
+  eq(verdictFrom({ ...o, reason: 'hedged', why: 'You gave a number and stuck to it.' }, r)!.why, 'You hedged. Pick one thing and say it flat.', 'praise on a shaky answer');
+  eq(verdictFrom({ ...o, reason: 'hedged', why: 'You named a priority. Add what it costs.' }, r)!.why, 'You named a priority. Add what it costs.', 'advice on a shaky answer stays');
+  eq(verdictFrom({ ...o, grade: 'smooth', reason: 'off-topic' }, r)!.grade, 'shaky', 'smooth for another question');
+  eq(verdictFrom({ ...o, line: 'Anika, does Colin own a drawer that size?' }, r)!.reactions[0].line, 'Does Colin own a drawer that size?', 'talking to themselves');
+  eq(verdictFrom({ ...o, line: 'Sixty. The minutes from March say nine.' }, r)!.reactions[0].line, 'The minutes from March say nine.', 'echo first');
+  eq(verdictFrom({ ...o, line: 'Sixty of anything is a lot. The drawer holds nine.' }, r)!.reactions[0].line, 'Sixty of anything is a lot. The drawer holds nine.', 'not an echo');
+  eq(verdictFrom({ ...o, grade: 'smooth', reason: 'answered', why: 'One word, dead certain. That is how you open a date.' }, { ...r, text: 'A cape.' })!.why, 'One word, dead certain. Keep it that concrete.', 'praise says what to keep');
+  { const b = verdictFrom({ ...o, reason: 'contradiction', why: '' }, { ...r, text: 'The budget is nine hundred thousand.', claims: [{ id: 'z', text: 'I am from the Zurich office', topic: 'office', value: 'zurich', kind: 'identity', floor: 12 }, { id: 'b', text: 'We have a budget of forty thousand', topic: 'budget', value: '40000', kind: 'number', floor: 12 }] } as typeof r)!; eq(`${b.grade} ${b.contradiction?.claimId}`, 'busted b', 'contradiction without an id'); }
+  eq(verdictFrom({ ...o, line: 'Sixty it is. The drawer only ever held nine.' }, r)!.reactions[0].line, 'The drawer only ever held nine.', 'banned shape');
+}
+{ // a slow or broken model never makes the room wait for it
+  const later = (ms: number, signal: AbortSignal) => new Promise<void>((ok, no) => { const t = setTimeout(ok, ms); signal.addEventListener('abort', () => { clearTimeout(t); no(new Error('stopped')); }); });
+  const run = async (plan: Record<string, number | 'broken'>, client = new AbortController().signal) => {
+    const asked: string[] = [], t = Date.now();
+    const won = await firstUsable(client, async ([model], signal) => { asked.push(model); const p = plan[model]; if (p === 'broken') throw new Error('test: broken on purpose'); await later(p, signal); return model; }, ['a', 'b', 'c', 'd'], 60, 300);
+    return `${won?.value ?? 'nobody'} after ${asked.join('')}${Date.now() - t > 340 ? ' too late' : ''}`;
+  };
+  const warn = console.warn; console.warn = () => {};
+  eq(await run({ a: 10, b: 10, c: 10 }), 'a after a', 'fast first model, nobody else asked');
+  eq(await run({ a: 2000, b: 20, c: 10 }), 'b after ab', 'slow first model');
+  eq(await run({ a: 90, b: 200, c: 200 }), 'a after ab', 'first one was only a little late');
+  eq(await run({ a: 'broken', b: 20, c: 10 }), 'b after ab', 'broken first model');
+  eq(await run({ a: 'broken', b: 'broken', c: 20 }), 'c after abc', 'two broken models');
+  eq(await run({ a: 'broken', b: 'broken', c: 'broken' }), 'nobody after abc', 'all broken');
+  eq(await run({ a: 2000, b: 2000, c: 2000 }), 'nobody after abc', 'all too slow');
+  console.warn = warn;
+  for (let k = 0; k < 200; k++) { const s = freshShapes([2, 5]); if (s.length !== 3 || s.includes(2) || s.includes(5) || new Set(s).size !== 3) fail(`shapes ${s}`); }
+}
+for (const [raw, about, want] of [
+  ['How did you measure the drop, and what else could explain it?', 'bees', 'How did you measure the drop?'],
+  ['Okay, so who used it first? And did they like it?', 'bees', 'Okay, so who used it first?'],
+  ['What did your supervisor say when he saw it?', 'My supervisor hated it', 'What did your supervisor say when they saw it?'],
+  ['What did her results show?', 'Dr Lee and her results', 'What did her results show?'],
+  ['How do research and development share a budget?', 'x', 'How do research and development share a budget?'],
+]) eq(oneQuestion(raw, about), want, 'one question');
+for (const topic of ['My thesis on bees and orchards in Kent', 'Job interview for a nurse role in Leeds', 'x y z']) for (const q of writtenDeck({ mode: 'right', floor: 12, seed: 1, claims: [], usedDeckIds: [], topic }).questions) if (q.text.split('?').length > 2 || !q.text.startsWith(oneQuestion(q.text, topic))) fail(`offline practice question asks two things: ${q.text}`);
+{
+  const ask = (text: string, answer: string) => ({ mode: 'right', floor: 12, question: { id: text, exec: 'anika', text, slide: 0, looksFor: '', heat: 1 }, text: answer, secondsToStart: 2, secondsTotal: 9, ownUsed: false, claims: [], clues: [], nerves: 0, suspicion: 0, history: [] }) as unknown as Parameters<typeof buildReport>[0][number];
+  const best = 'Station 14 had three hundred trips on a normal Tuesday, because it is next to the campus gate.';
+  const r = buildReport([ask('What is it about?', 'Um, maybe bikes I think.'), ask('Who uses it?', best), ask('What does it cost?', '')], () => undefined);
+  eq(r.strongest, best, 'the best moment is an answer'); eq(r.weakest, 'What is it about?', 'what to work on');
+  if (r.wordsPerMinute !== null || r.longestPause !== null) fail('typed answers have no pace');
+}
+
+// The live judge cried "contradiction" (or missed one): the notebook has the last word.
+// "keep" stays busted with the right "Now", "drop" must not be busted and must not accuse anybody.
+const LIVE: [want: 'keep' | 'drop', old: Old, answer: string, now?: RegExp, fresh?: [topic: string, value: string, text: string, kind: Claim['kind']]][] = [
+  ['drop', FROM, 'You will have the plan by Friday, as I promised.', undefined, ['promise:t', 'plan by friday', 'You will have the plan by Friday', 'promise']],
+  ['drop', PLAN, 'You will have the plan by Friday, as I promised.'],
+  ['drop', PLAN, 'The plan is nearly done. You will have it on Friday.'],
+  ['drop', GREY, 'One thousand per grey, forty greys, forty thousand.'],
+  ['drop', STAPLERS, 'We should ask Dale to sing.'],
+  ['keep', PLAN, 'I never promised anybody a plan.', /never promised/],
+  ['keep', PLAN, 'You will have the plan on Tuesday, probably.', /Tuesday/],
+  ['keep', FROM, 'I have never worked in Zurich in my life.', /never worked in Zurich/],
+  ['keep', FROM, 'It is a nice day. I came straight from the Leeds office.', /Leeds/],
+  ['keep', ['We have a budget of forty thousand', 'budget', '40000', 'number'], 'The budget is nine hundred thousand. It always has been.', /nine hundred thousand/],
+];
+for (const [want, [text, topic, value, kind], answer, now, fresh] of LIVE) {
+  const d = writtenDeck({ mode: 'climb', floor: 21, seed: 1, claims: [], usedDeckIds: [] }), old: Claim = { id: 'old.1', text, topic, value, kind, floor: 12, status: 'standing' };
+  const question = { ...d.questions[0], text: 'Name one meeting you would cancel tomorrow.', topic: 'open', aboutClaim: undefined, clueId: undefined, wrong: undefined, accept: undefined };
+  const input: AnswerInput = { mode: 'climb', floor: 21, deck: d, question, text: answer, secondsToStart: 2, secondsTotal: 8, ownUsed: false, claims: [old], clues: [], nerves: 20, suspicion: 20, history: [] };
+  const live: Verdict = { grade: 'busted', reactions: [{ exec: 'marjorie', line: 'You told us otherwise on twelve.', mood: 'suspicious' }], suspicion: 27, nerves: 15, usedClueIds: [], why: 'You told them something different before.', source: 'ai',
+    claims: fresh ? [{ id: 'new.1', topic: fresh[0], value: fresh[1], text: fresh[2], kind: fresh[3], floor: 21, status: 'standing' }] : [], contradiction: { claimId: 'old.1', line: 'Then: "x". Now: "y".' } };
+  const v = settle(input, live, judgeLocally(input));
+  if (want === 'drop' && (v.contradiction || v.grade === 'busted' || v.reactions.some((r) => /otherwise on twelve/.test(r.line)))) fail(`live clash should be dropped: "${text}" then "${answer}": ${v.grade} ${v.contradiction?.line ?? v.why}`);
+  if (want === 'keep' && (!v.contradiction || v.grade !== 'busted' || !now!.test(v.contradiction.line.split('Now:')[1]))) fail(`live clash should stay: "${text}" then "${answer}": ${v.grade} ${v.contradiction?.line ?? v.why}`);
+}
+{ // the judge moved on politely, the notebook did not
+  const d = writtenDeck({ mode: 'climb', floor: 30, seed: 1, claims: [], usedDeckIds: [] }), [text, topic, value, kind] = FROM;
+  const input: AnswerInput = { mode: 'climb', floor: 30, deck: d, question: { ...d.questions[0], topic: 'open', aboutClaim: undefined } as AnswerInput['question'], text: 'I have never worked in Zurich in my life.', secondsToStart: 2, secondsTotal: 8, ownUsed: false, claims: [{ id: 'old.1', text, topic, value, kind, floor: 12, status: 'standing' }], clues: [], nerves: 20, suspicion: 20, history: [] };
+  const v = settle(input, { grade: 'shaky', reactions: [{ exec: 'marjorie', line: 'Zurich is noted.', mood: 'neutral' }], suspicion: 10, nerves: 5, claims: [], usedClueIds: [], why: 'Name the person.', source: 'ai' }, judgeLocally(input));
+  if (!v.contradiction || v.grade !== 'busted') fail(`flat denial let through: ${v.grade}`);
+}
+
+{ // one or two slow answers never switch the live judge off; three in a row rest it for eight seconds at most
+  const d = writtenDeck({ mode: 'climb', floor: 12, seed: 1, claims: [], usedDeckIds: [] }), realFetch = globalThis.fetch, realNow = Date.now;
+  let up = true, asked = 0, skip = 0;
+  globalThis.fetch = (async (url: string, o?: RequestInit) => {
+    const reply = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
+    if (!o?.method) return reply({ ai: true, voices: false, listen: false });
+    if (!String(url).includes('/api/meeting')) return reply({}, 404);
+    asked++;
+    return up ? reply({ verdict: { grade: 'smooth', reactions: [{ exec: 'dale', line: 'My uncle had a Gerald.', mood: 'pleased' }], suspicion: -6, nerves: -7, claims: [], usedClueIds: [], why: 'You named it. Keep that.', source: 'ai' }, shape: 2 }) : reply({ error: 'no answer' }, 502);
+  }) as typeof fetch;
+  Date.now = () => realNow() + skip;
+  const brain = createBrain(); await brain.init();
+  const judge = async () => (await brain.judge({ mode: 'right', floor: 12, deck: d, question: d.questions[0], text: 'We call it Gerald.', secondsToStart: 1, secondsTotal: 4, ownUsed: false, claims: [], clues: [], nerves: 0, suspicion: 0, history: [] })).source;
+  up = false; await judge(); await judge(); up = true;
+  eq(await judge(), 'ai', 'third answer after two failures');
+  up = false; await judge(); await judge(); await judge(); up = true; asked = 0;
+  eq(`${await judge()} ${asked}`, 'script 0', 'resting after three failures');
+  skip = 8100; eq(await judge(), 'ai', 'back after eight seconds');
+  globalThis.fetch = realFetch; Date.now = realNow;
 }
 
 // four kinds of player, every floor

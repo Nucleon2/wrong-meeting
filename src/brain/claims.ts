@@ -116,8 +116,37 @@ function denies(old: Claim, n: string): boolean {
     if (new RegExp(`\\b(?:no such place as|there is no|theres no) ${c}\\b(?! \\w+ without)`).test(n)) return true;
   }
   if (old.kind === 'number') return counted(o).some((x) => x.of.length > 2 && new RegExp(`\\b(?:have|has|got|are|is|theres|were) (?:no|0|zero) ${x.of}`).test(n));
+  if (old.kind === 'promise') return /\b(never|didnt|did not) (promised?|agreed?|said|say|offered?)\b/.test(n) && !/\b(never|didnt|did not) (said|say) (it|that) (would|was)\b/.test(n);
   if (old.kind === 'person' && !old.topic.startsWith('my-')) return namesIn(old.text).some((p) => new RegExp(`\\b(?:it|that) (?:wasnt|isnt|was not|is not|was never) ${p}\\b|\\b${p} (?:didnt|did not|never|had nothing)\\b`).test(n));
   return false;
+}
+
+/** "I have never worked in Zurich in my life", after the Zurich office. No judge has to agree with that one. */
+export function flatDenial(claims: Claim[], text: string): Claim | undefined {
+  const n = normalise(text);
+  return n ? claims.find((c) => c.status !== 'contradicted' && denies(c, n)) : undefined;
+}
+
+/**
+ * The live judge says these two clash. Which part of the answer does? It has to share a topic, a number of the same
+ * thing, a place, a date or a name with the old claim. If nothing does, there is no contradiction.
+ */
+export function clashingPart(old: Claim, text: string, fresh: Claim[]): string | null {
+  const n = normalise(text), o = normalise(`${old.text} ${old.value}`);
+  if (!n) return null;
+  if (denies(old, n)) return clip(text, 9);
+  // saying a promise again is keeping it, unless the day moved
+  const was = dateParts(o), now = dateParts(n), moved = (!!was.day && !!now.day && was.day !== now.day) || (!!was.month && !!now.month && was.month !== now.month) || (was.date !== undefined && now.date !== undefined && was.date !== now.date);
+  if (old.kind === 'promise' && !moved && !/\b(cant|cannot|wont|will not|not going to|no plan|there is no|theres no|forget it|cancel\w*)\b/.test(n)) return null;
+  const twin = fresh.find((c) => c.id !== old.id && c.topic === old.topic && !['other', '', 'open'].includes(c.topic));
+  if (twin) return twin.text;
+  const cities = citiesIn(o), names = namesIn(old.text), counts = counted(o);
+  const part = clauses(text).find((raw) => {
+    const c = normalise(raw);
+    return sharesWord(o, c) || (cities.length > 0 && citiesIn(c).length > 0) || names.some((p) => new RegExp(`\\b${p}\\b`).test(c))
+      || (moved && Object.values(dateParts(c)).some((x) => x !== undefined)) || (old.kind === 'number' && counted(c).some((x) => !x.of || counts.some((y) => !y.of || y.of === x.of)));
+  });
+  return part ? clip(part, 12) : null;
 }
 
 /** Everything that could be checked in the old claim turns up again in the new answer, so it is the same story. */

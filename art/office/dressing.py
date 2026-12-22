@@ -47,7 +47,7 @@ def bunting(n, words, cs, A, B_, sag, gap=.6, fall=None, seed=2, tilt=6):
     for w_ in (words[:-1] if fall else words):
         for ch in w_: slots.append((s + .5, ch)); s += 1
         s += gap
-    total = s - gap; A, B_ = Vector(A), Vector(B_); pitch = (B_ - A).length / (total + .3); w = min(.31, pitch * .9); h_ = w * 1.24
+    total = s - gap; A, B_ = Vector(A), Vector(B_); pitch = (B_ - A).length / (total + .7); w = min(.31, pitch * .9); h_ = w * 1.24
     pt = lambda t: A.lerp(B_, t) - Vector((0, sag * math.sin(math.pi * t), 0))
     def pennant(p, ang, ch, i):
         c = cs[i % len(cs)]
@@ -57,11 +57,11 @@ def bunting(n, words, cs, A, B_, sag, gap=.6, fall=None, seed=2, tilt=6):
     with node(n, 'banner', 'lobby'):
         tube('felt_cream', [pt(i / 26) for i in range(27)], .004, 4)
         for i, (x, ch) in enumerate(slots):
-            t = (x + .15) / (total + .3); d = pt(min(1, t + .01)) - pt(max(0, t - .01)); pennant(pt(t), math.degrees(math.atan2(d.y, d.x)) + q.uniform(-tilt, tilt) * .4, ch, i)
+            t = (x + (.35 if not fall else .2)) / (total + .7); d = pt(min(1, t + .01)) - pt(max(0, t - .01)); pennant(pt(t), math.degrees(math.atan2(d.y, d.x)) + q.uniform(-tilt, tilt) * .4, ch, i)
         for p in (A, B_): cyl('brass', (p.x, p.y, p.z), .012, .02, rot=(90, 0, 0), seg=10)
         if fall:
             tl = [Vector((B_.x + .012 * math.sin(i * .9), B_.y - .1 * i, B_.z)) for i in range(int(fall * 10) + 1)]; tube('felt_cream', tl, .004, 4)
-            for i, ch in enumerate(words[-1]): pennant(tl[2] + Vector((0, -(i * pitch * 1.02), 0)), -90 + q.uniform(-10, 10), ch, i + 2)
+            for i, ch in enumerate(words[-1]): pennant(tl[3] + Vector((0, -(i * pitch * 1.0), 0)), -90 + q.uniform(-10, 10), ch, i + 2)
 
 
 def balloon(p, r, m, knot):
@@ -72,7 +72,7 @@ def balloon(p, r, m, knot):
 
 BY, BZ = 2.66, 11.345
 # ---------------------------------------------------------------- 12: the party nobody came to
-bunting(12, ['HAPPY', 'BIRTHDAY', 'KEVIN'], ['wool_red', 'wool_mustard', 'felt_green', 'felt_cream', 'wool_blue'], (-2.42, BY - .05, BZ), (1.92, BY, BZ), .2, fall=1.75)
+bunting(12, ['HAPPY', 'BIRTHDAY', 'KEVIN'], ['wool_red', 'wool_mustard', 'felt_green', 'felt_cream', 'wool_blue'], (-2.3, BY - .05, BZ), (2.02, BY, BZ), .2, fall=1.8)
 with node(12, 'party'):
     with at(SR[0], 0, SR[1]):
         tablecloth(.84, .84, .76, .7)
@@ -95,7 +95,7 @@ with node(12, 'presents'):
 painted(12, [('shadow', *SR, 1.35, 1.35, 0, 0), ('shadow', SL[0], SL[1] + .02, 1.1, 1.05, 1, 8), ('shadow', SL[0] + .27, SL[1] + .42, .5, .46, 1, -28)])
 
 # ---------------------------------------------------------------- 21: the storm is coming in
-bunting(21, ['GOOD', 'LUCK', 'KEVIN'], ['felt_green', 'felt_cream', 'wool_mustard'], (-2.42, BY, BZ), (2.42, BY - .04, BZ), .2, seed=4)
+bunting(21, ['GOOD', 'LUCK', 'KEVIN'], ['felt_green', 'felt_cream', 'wool_mustard'], (-2.3, BY, BZ), (2.3, BY - .04, BZ), .2, seed=4)
 def bucket(x, z, m, r=.15, h_=.27, y=.02, water=True):
     lathe(m, (x, y, z), [(0, 0), (r * .74, 0), (r * .76, .01), (r, h_ - .012), (r * 1.06, h_ - .008), (r * 1.06, h_), (r * .97, h_), (r * .74, .02), (0, .018)], 24, cap=False)
     if water: cyl('ceramic_blue', (x, y + h_ * .72, z), r * .9, .004, seg=20, bev=0)
@@ -106,11 +106,11 @@ with node(21, 'leak'):
     surface('tarp', spread, 18, 30)
     c_ = (1.95, 8.85); top = 2.97
     def sagging(u, v):      # and another one nailed under the hole, full of rain
-        a, b = u * 2 - 1, v * 2 - 1; k = max(0, (1 - a * a)) * max(0, (1 - b * b)); pin = abs(a * b) ** 1.5; return (c_[0] + a * .68 * (1 - .1 * (1 - abs(b))), top - .3 * (1 - pin) * (1 - k) - 1.02 * k ** .8 + .012 * math.sin(a * 21 + b * 8) * (1 - k), c_[1] + b * .75 * (1 - .1 * (1 - abs(a))))
+        a, b = u * 2 - 1, v * 2 - 1; k = max(0, (1 - a * a)) * max(0, (1 - b * b)); pin = abs(a * b) ** 1.5; return (c_[0] + a * .84 * (1 - .12 * (1 - abs(b))), top - .22 * (1 - pin) * (1 - k) - .86 * k ** 1.55 + .02 * math.sin(6 * math.atan2(b, a)) * k * (1 - k) * 4, c_[1] + b * .84 * (1 - .1 * (1 - abs(a))))
     surface('tarp', sagging, 18, 18, flip=True)
     for sx in (-1, 1):
-        for sz in (-1, 1): cyl('brass', (c_[0] + sx * .68, 2.975, c_[1] + sz * .75), .02, .03, seg=10)
-    tube('ceramic', [(c_[0], 1.95, c_[1]), (c_[0], .24, c_[1])], .0045, 5); [ball('ceramic', (c_[0], y, c_[1]), .013, s=(1, 1.6, 1), seg=8) for y in (1.7, 1.2, .75)]
+        for sz in (-1, 1): cyl('brass', (c_[0] + sx * .84, 2.975, c_[1] + sz * .84), .02, .03, seg=10)
+    tube('ceramic', [(c_[0], 2.11, c_[1]), (c_[0], .24, c_[1])], .0045, 5); [ball('ceramic', (c_[0], y, c_[1]), .013, s=(1, 1.6, 1), seg=8) for y in (1.8, 1.2, .75)]
     bucket(c_[0], c_[1], 'chrome', .18, .31); bucket(1.62, 9.42, 'yellow', .15, .26); bucket(2.28, 9.3, 'enamel_cream', .13, .24)
     lathe('brass', (1.66, .02, 8.35), [(0, 0), (.06, 0), (.06, .02), (.018, .035), (.016, .09), (.05, .12), (.085, .2), (.09, .26), (.082, .26), (.045, .13), (0, .12)], 22, cap=False)       # the Synergy Cup, finally useful
 def stacker(y, dz, m, tw):
@@ -123,7 +123,7 @@ with node(21, 'chairs'):
 painted(21, [('shadow', 1.95, 8.9, 1.7, 2.8, 1, 0), ('shadow', SL[0], SL[1] + .2, .95, .95, 1, 14), ('shadow', SL[0], SL[1] - .38, .95, .95, 1, -10)])
 
 # ---------------------------------------------------------------- 30: snow, and the budget for Christmas
-bunting(30, ['GET', 'WELL', 'SOON', 'KEVIN'], ['wool_blue', 'felt_cream', 'felt_green'], (-2.42, BY - .06, BZ), (2.42, BY, BZ), .17, seed=6)
+bunting(30, ['GET', 'WELL', 'SOON', 'KEVIN'], ['wool_blue', 'felt_cream', 'felt_green'], (-2.3, BY - .06, BZ), (2.3, BY, BZ), .17, seed=6)
 def frond(p, d, L, W):
     d = Vector(d).normalized(); s = d.cross(Vector((0, 1, 0))).normalized(); bm = bmesh.new(); n = 7; P0 = Vector(p); at_ = lambda t: P0 + d * L * t - Vector((0, L * .34 * t * t, 0)); mid = [bm.verts.new(at_(i / n)) for i in range(n + 1)]
     for sg in (-1, 1):
@@ -133,10 +133,10 @@ with node(30, 'tree'):
     with at(SL[0], 0, SL[1]):
         plant_pot((0, 0, 0), 'terracotta', .17, .27); tr = [Vector((.0, .2, 0)), Vector((.012, .55, 0)), Vector((-.01, .95, .01)), Vector((.03, 1.3, .02)), Vector((.13, 1.52, .04)), Vector((.29, 1.585, .06)), Vector((.41, 1.48, .08))]
         tube('stem_dead', tr, [.024, .021, .017, .013, .009, .006, .004], 8)
-        for i in range(19):
-            t = i / 18; y = .46 + t * .92; k = min(range(len(tr) - 1), key=lambda j: abs((tr[j].y + tr[j + 1].y) / 2 - y)); b = tr[k].lerp(tr[k + 1], max(0, min(1, (y - tr[k].y) / (tr[k + 1].y - tr[k].y)))); a = i * 2.4; L = (.5 - t * .33) * Q.uniform(.72, 1.05)
-            if i in (4, 9): L *= .4
-            frond(b, (math.cos(a), .32, math.sin(a)), L, L * .27)
+        for i in range(30):
+            t = i / 29; y = .42 + t * .98; k = min(range(len(tr) - 1), key=lambda j: abs((tr[j].y + tr[j + 1].y) / 2 - y)); b = tr[k].lerp(tr[k + 1], max(0, min(1, (y - tr[k].y) / (tr[k + 1].y - tr[k].y)))); a = i * 2.4; L = (.52 - t * .38) * Q.uniform(.78, 1.05)
+            if i in (4, 9, 15): L *= .35
+            frond(b, (math.cos(a), .32, math.sin(a)), L, L * .32)
         tube('brass', [(.41, 1.482, .08), (.413, 1.42, .08)], .002, 4); cyl('brass', (.413, 1.412, .08), .015, .02, seg=10); ball('ceramic_red', (.413, 1.33, .08), .078, seg=20)
         for i in range(26): a = Q.random() * 6.28; r_ = .2 + Q.random() * .3; box('fir', (math.cos(a) * r_, .006, math.sin(a) * r_), (.03, .003, .004), r=0, rot=(0, Q.random() * 180, 0))
 def flake(x, y, z, r, ry=0, rz=0, kind=0):
@@ -161,12 +161,12 @@ with node(30, 'heater'):
         for i in range(12): tube('chrome', [(-.29 + i * .0527, .165, .03), (-.29 + i * .0527, .18, .085), (-.29 + i * .0527, .59, .085), (-.29 + i * .0527, .605, .03)], .0032, 4)
         for s in (-1, 1): box('steel_dark', (s * .27, .04, -.03), (.05, .08, .34), r=.012); cyl('plastic_dark', (.18 * s, .672, -.05), .022, .024, seg=14)
         tube('plastic_dark', [(.36, .14, -.08), (.5, .012, -.12), (.62, .01, -.4), (.5, .01, -.8), (.8, .01, -1.2)], .006, 5)
-        for x, r_ in ((-.2, 8), (-.03, -5)):        # somebody's wet boots
-            with at(x, 0, .52, 180 + r_): box('rubber', (0, .035, -.05), (.1, .07, .27), r=.03); lathe('rubber', (0, .05, .03), [(.05, 0), (.052, .1), (.06, .24), (.056, .24), (.045, .06)], 14, cap=False)
-painted(30, [('shadow', *SL, .85, .85, 0, 0), ('shadow', SR[0], SR[1] - .03, 1.1, .62, 1, -6), ('emit.heatglow', SR[0] + .04, SR[1] + .5, 1.9, 1.75, 0, 0), ('shadow', SR[0] - .17, SR[1] + .5, .5, .42, 1, 0)])
+        for x, r_ in ((.5, 8), (.63, -12)):        # somebody's wet boots
+            with at(x, 0, .16, r_): box('rubber', (0, .035, -.05), (.1, .07, .27), r=.03); lathe('rubber', (0, .05, .03), [(.05, 0), (.052, .1), (.06, .24), (.056, .24), (.045, .06)], 14, cap=False)
+painted(30, [('shadow', *SL, .85, .85, 0, 0), ('shadow', SR[0], SR[1] - .03, 1.1, .62, 1, -6), ('emit.heatglow', SR[0] + .04, SR[1] + .5, 1.9, 1.75, 0, 0), ('shadow', SR[0] + .57, SR[1] + .06, .42, .46, 1, 0)])
 
 # ---------------------------------------------------------------- 36: three in the morning, everything packed
-bunting(36, ['WHERE', 'IS', 'KEVIN'], ['felt_cream', 'paper'], (-2.42, BY - .3, BZ), (2.42, BY, BZ), .14, seed=9, tilt=26)
+bunting(36, ['WHERE', 'IS', 'KEVIN'], ['felt_cream', 'paper'], (-2.3, BY - .3, BZ), (2.3, BY, BZ), .14, seed=9, tilt=26)
 def dust_sheet(x0, x1, z0, z1, step=.088):
     """one sheet over desks, screens and chairs: find what is under it, then let the cloth relax onto it"""
     import numpy as np
@@ -227,7 +227,7 @@ with node(36, 'trolley'):
 painted(36, [('shadow', SL[0] - .02, SL[1] + .05, 1.25, 1.35, 1, 0), ('shadow', -1.86, 6.35, .95, 1.5, 1, 24), ('shadow', *SR, 1.15, .85, 1, -16), ('shadow', 1.62, 9.98, .55, .5, 1, -14), ('shadow', 4.37, 3.38, 3.9, 3.9, 1, 0)])
 
 # ---------------------------------------------------------------- 40: dawn, and he is back
-bunting(40, ['WELCOME', 'BACK', 'KEVIN'], ['yellow', 'ceramic_green', 'ceramic_red', 'paper', 'wool_mustard'], (-2.42, BY, BZ), (2.42, BY, BZ), .16, seed=11)
+bunting(40, ['WELCOME', 'BACK', 'KEVIN'], ['yellow', 'ceramic_green', 'ceramic_red', 'paper', 'wool_mustard'], (-2.3, BY, BZ), (2.3, BY, BZ), .16, seed=11)
 with node(40, 'plants'):
     rubber_plant((SL[0], 0, SL[1]), 1.75, 24, 21, pot='ceramic', r=.21, ph=.36); rubber_plant((-1.72, 0, 9.72), .95, 15, 22, pot='terracotta', r=.15, ph=.25); rubber_plant((2.0, 0, 6.2), 1.5, 21, 23, pot='ceramic', r=.19, ph=.33)
 with node(40, 'flowers', 'lobby'):

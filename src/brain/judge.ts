@@ -185,8 +185,8 @@ export function judgeLocally(input: AnswerInput): Verdict {
 
   // kept a promise or stood by an earlier line
   if (notes.aboutClaim) {
-    const old = input.claims.find((c) => c.id === notes.aboutClaim);
-    const good = fact || read.score >= 1.7 || (!!old && stillStands(old, text)) || (q.id.startsWith('said.') && read.score >= 1.1);
+    const old = input.claims.find((c) => c.id === notes.aboutClaim) ?? (q as { said?: Claim }).said;
+    const good = fact || read.score >= 1.7 || (!!old && (stillStands(old, text) || similarity(old.text, text) >= 0.7)) || (q.id.startsWith('said.') && read.score >= 1.1);
     if (good) {
       if (old) claims = [...claims.filter((c) => c.topic !== old.topic), { ...old, status: 'kept' }];
       return pileOn(done('smooth', say(notes.ok, L.SMOOTH[exec], 0.6), 'pleased', -11, -10, old?.kind === 'promise' ? 'You kept a promise from floors ago. Keep doing that.' : 'You stood by your own words. Keep the story exactly like that.', { claims, usedClueIds }), 0.3);

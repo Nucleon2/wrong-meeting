@@ -28,7 +28,16 @@ AI lines and marks: `tests/AI-REVIEW.md`. Screenshots: `shots/play/`.
 6. **Breathing may be silent.** (interface) At 2:00 `src/ui/index.ts` `breathe()` ignored the `onPhase` callback.
    Not re-checked by ear or in code since.
 
-7. **Seated view crops the slide on the left in some poses.** (engine, seen 2:15 local)
+7. **Seated view crops the slide on the left in some poses.** (engine; still so on live, 2:45: "...ant: Phase Two")
+
+8. **Narration line 4 does not match the game.** (director) "You get less than a minute to look around", but floor 12
+   gives 80 s and the clock on screen reads 1:20 in that very shot.
+
+9. **You cannot be caught on floor 12 by bad answers alone.** (balance) Three nonsense answers end at about 70-80
+   suspicion and you get promoted. Being caught also needs silences (the caught take and test use this or a hook).
+
+10. **The answer box takes focus back while the breathing ring is up.** (interface) Press 1: `Answer.move()` calls
+    `this.focus()`, so keys typed during the ring land in the box; after that the number keys stop being moves.
 
 ## Fixed or gone
 - Mic button stuck ON after refusal (passes 2:30). Spoken answers: the fake mic is transcribed by the server and sent.

@@ -14,3 +14,4 @@ shots
 .playwright-mcp
 __pycache__
 *.pyc
+video/script/vo*

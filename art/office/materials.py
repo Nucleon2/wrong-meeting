@@ -38,7 +38,7 @@ def make():
         ('leaf', '#2f5b34', .55, 0, 1), ('leaf_dead', '#7a5a2c', .9, 0, 1), ('stem', '#4a5a2c', .7, 0, 1), ('stem_dead', '#6a4c28', .9, 0, 1),
         ('screen_off', '#0c0f11', .12, 0, 1), ('bust_stone', '#D8CDB4', .5, 0, 1), ('felt_black', '#101a16', .95, 0, 1), ('rubber', '#22211f', .9, 0, 1),
         ('glass.window', '#9db7c4', .05, 0, 1), ('glass.clear', '#dfeaea', .05, 0, 1), ('glass.ribbed', '#cfe0dc', .2, 0, 1), ('glass.green', '#0f5a3e', .15, 0, 1), ('water', '#8fc3d6', .08, 0, 1),
-        ('cloth', '#d3ccbc', .95, 0, 1), ('tarp', '#3b5f78', .5, 0, 1), ('fir', '#2c4d35', .85, 0, 1),
+        ('cloth', '#d3ccbc', .95, 0, 1), ('tarp', '#3b5f78', .5, 0, 1), ('fir', '#5c8a58', .85, 0, 1),
         ('mirror', '#c8ccd0', .02, 1, 1), ('white', '#ffffff', .8, 0, 1),
     ]
     kit = {'walnut': 'walnut', 'walnut_dark': 'walnut.dark', 'walnut_wall': 'walnut', 'leather_green': 'leather.green', 'leather_tan': 'leather.tan', 'plaster': 'plaster.cream',

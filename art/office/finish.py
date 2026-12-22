@@ -20,16 +20,18 @@ MOV = {z_: [o for o in moving.ALL if o.get('zone') == z_] for z_ in STATIC}
 def only(n):        # which floor's dressing is there for the renderer
     for k, l in DRESS.items():
         for o in l: o.hide_render = k != n
-only(int(opt.get('floor') or 12))
+only(int((opt.get('floor') or '12').replace('all', '12')))
 if 'nocull' not in opt: cull(list(STATIC.values()), [m for l in MOV.values() for m in l if m.name.startswith('printer')])
 if 'nocull' not in opt and ('bake' in opt or 'export' in opt): drop_unseen(list(STATIC.values()), views + [(x, y, z) for x in (-2.2, 0, 2.2) for y in (1.2, 1.7) for z in (-1, -3, -6)])
 exec(open(os.path.join(HERE, 'light.py')).read())
 if 'blend' in opt: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'office.blend'))
 if 'stills' in opt:
     names = list(CAMS) if opt['stills'] in ('', 'all') else opt['stills'].split(',')
-    for n_ in names:
-        p_, l_, f_ = CAMS[n_]; cam = K.camera(n_, P3(*p_), P3(*l_), f_)
-        K.render(cam, os.path.join(K.ROOT, 'shots', 'office', f'cy_{n_}.png'), 1600, 900, int(opt.get('samples') or 64))
+    for fl in ([12, 21, 30, 36, 40] if opt.get('floor') == 'all' else [int(opt.get('floor') or 12)]):
+        only(fl)
+        for n_ in names:
+            p_, l_, f_ = CAMS[n_]; cam = K.camera(n_, P3(*p_), P3(*l_), f_)
+            K.render(cam, os.path.join(K.ROOT, 'shots', 'office', f'cy_{n_}{fl if opt.get("floor") else ""}.png'), int(opt.get('w') or 1600), int(opt.get('h') or 900), int(opt.get('samples') or 64))
 def denoise(a, col, nrm):
     """OpenImageDenoise with a clean guide: one flat colour per island plus normals, so light never smears from one part to another."""
     import numpy as np

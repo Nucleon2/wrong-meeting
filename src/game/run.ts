@@ -160,6 +160,8 @@ export class Run {
       else this.showSlide(deck, q.slide);
       EXECS.forEach((e) => cast.look(e, e === q.exec ? 'player' : 'slide'));
       this.nerves = clamp(this.nerves + 3 + q.heat * 4);
+      // Upstairs they start each question a little less sure of you.
+      if (this.opts.mode === 'climb' && this.floorIndex < 4) this.suspicion = clamp(this.suspicion + this.floorIndex * 2.5);
       let asking = (await this.talk.ask(q.exec, q.text, q.heat === 3 ? 'suspicious' : 'listening', q.audio)).done;
       EXECS.forEach((e) => { if (e !== q.exec) cast.look(e, 'player'); });
 

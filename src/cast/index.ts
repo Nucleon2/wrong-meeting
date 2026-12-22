@@ -84,7 +84,7 @@ export function createCast(): Cast & { actors: Partial<Record<ExecId, Actor>>; f
         pn.scale.setScalar(Math.max(1, h * 0.92)); cp.scale.setScalar(Math.max(1, h * 0.85));
         pn.visible = cp.visible = false;
         hand.add(cp); (st.lefty ? pup.bones.handL : hand).add(pn);
-        act.props = { pen: pn, cup: cp, tableCup: e.scene.getObjectByName('cup.' + id) };
+        act.props = { pen: pn, cup: cp, tableCup: e.anchor('cup.' + id) ?? undefined };
         if (id === 'colin') { const c = calculator(); c.position.set(-0.075, st.table, st.edge + 0.088); c.rotation.y = 0.14; pup.root.add(c); }
         e.addPuppet(pup.root, 'seat.' + id);
         if (!pup.root.parent) e.scene.add(pup.root);

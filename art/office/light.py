@@ -41,7 +41,7 @@ L('lift.spill', 'AREA', (0, 2.05, 17.0), 38, '#FFDDB2', aim=(0, .2, 12.6), size=
 for sx in (-1, 1):
     for up in (-1, 1): L(f'sconce.{sx}.{up}', 'SPOT', (sx * 2.35, 1.95 + up * .09, 7.35), 11, '#FFD6A4', aim=(sx * 2.42, 1.95 + up * 2, 7.35), spot=95, blend=.9, size=.03)
     empty('light.sconce' + ('L' if sx < 0 else 'R'), (sx * 2.32, 1.95, 7.35), color='#FFD6A4', intensity=.6, kind='sconce')
-L('banner', 'SPOT', (0, 2.3, 14.0), 30, '#FFDDB2', aim=(0, 2.4, 11.3), spot=95, blend=.9, size=.2)
+L('banner', 'SPOT', (0, 2.3, 14.0), 17, '#FFDDB2', aim=(0, 2.4, 11.3), spot=95, blend=.9, size=.2)
 for n_, (x, y, z), d_, pw in (('mail', (-3.73, 1.1, 5.32), 1, 4.5), ('sheet', (-3.73, 1.1, 4.70), -1, 4.5), ('saver', (3.43, 1.1, 3.70), 1, 2.2), ('login', (-3.4, 1.4, 12.76), -1, 4.5)):
     L('screen.' + n_, 'AREA', (x, y, z), pw, '#B9D8FF', aim=(x, y - .25, z + d_ * 2), size=.48, size_y=.28)
 # ---- cool: a painted blue hour outside

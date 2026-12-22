@@ -26,7 +26,7 @@ export class Talk {
     cast.setMood(exec, mood);
     cast.look(exec, 'player');
     engine.lookAt(exec, 0.9);
-    const src = ui.settings().voices ? await Promise.race([this.prepare(exec, text, opts.recorded), wait(1700).then(() => null)]) : null;
+    const src = ui.settings().voices ? await Promise.race([this.prepare(exec, text, opts.recorded), wait(2500).then(() => null)]) : null;
     this.voices.delete(exec + text);
     ui.caption(exec, text);
     const voice = await audio.speak(exec, { text, src }).catch(() => null);
