@@ -68,7 +68,7 @@ Wrong Meeting is a place to practise it. The things that save you in the game ar
 
 All of them run through Vercel AI Gateway. If the first judge hasn't answered after 1.4 seconds the next one starts too, and the first good answer wins.
 
-If the AI is slow, blocked or out of budget, a written judge and hand-written lines take over, so a meeting never stalls. The title screen says which one you are getting.
+If the AI is slow, blocked or out of budget, a rule-based judge and lines written in advance take over, so a meeting never stalls. The title screen says which one you are getting.
 
 Your answers are sent to the models to be judged and are not stored by the game. In Chrome, the browser's own speech recognition sends audio to Google.
 
@@ -85,7 +85,7 @@ Every answer is graded, and the grade moves two meters.
 - Using a clue you found makes a smooth answer worth more. A wrong fact only counts against you if you had found the right one.
 - Long silences raise both meters. If your nerves reach 100 you go blank and have to breathe before you can speak.
 - **Own it** works once per meeting. The second time they notice.
-- The higher the floor, the less sure of you they are before each question. At 100, security walks you out, and you can try that floor again.
+- The higher the floor, the less sure of you they are before each question. At 100, security walks you out, and you can try that floor again. If your first three answers are all Busted, they don't wait for 100.
 
 ## How the meetings are made and checked
 
