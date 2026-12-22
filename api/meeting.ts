@@ -1,6 +1,6 @@
 import { generateText } from 'ai';
 import type { Claim, ExecId, Mood, Verdict } from '../src/contracts.ts';
-import { budget, gate, json, MODELS, oneLine, readJson, spoken } from './_lib.js';
+import { budget, FAST, gate, json, MODELS, oneLine, readJson, spoken } from './_lib.js';
 import { meetingPrompt, MeetingIn, readJudgement, SYSTEM, type Judged, type MeetingRequest } from './_prompt.js';
 
 export const config = { maxDuration: 15 };
@@ -69,7 +69,7 @@ export async function POST(req: Request): Promise<Response> {
     const [model, ...models] = MODELS.judge;
     const result = await generateText({
       model, instructions: SYSTEM, prompt: meetingPrompt(r), reasoning: 'none', temperature: 0.9, maxOutputTokens: 700, maxRetries: 0,
-      abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(3200)]), providerOptions: { gateway: { models, tags: ['wrong-meeting', 'judge'] } },
+      abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(3200)]), providerOptions: { gateway: { models, order: FAST, tags: ['wrong-meeting', 'judge'] } },
     });
     const judged = readJudgement(result.text);
     const verdict = judged && verdictFrom(judged, r);

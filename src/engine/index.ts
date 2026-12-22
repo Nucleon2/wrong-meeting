@@ -1,3 +1,4 @@
+import {profiler,type Profile} from './profile'
 import {Lens} from './lens'
 import {Stage} from './stage'
 import {Reflection} from './reflection'
@@ -11,6 +12,7 @@ export function createEngine():Engine {
   const d=new Director(), room=new Room(d), {camera}=d, {scene}=room
   const reflection=new Reflection(room), lens=new Lens()
   const params=new URLSearchParams(location.search)
+  let gpu:Profile
   let renderer:T.WebGLRenderer, started=false, fixed=params.has('fixed')||params.has('shot'),last=0
   const callbacks=new Set<(dt:number,t:number)=>void>()
   let quality=2,city:City,stage:Stage,shadowPose=-1
@@ -43,14 +45,18 @@ export function createEngine():Engine {
     d.update(dt,d.clock+dt);room.update()
     callbacks.forEach(f=>f(dt,d.clock))
     stage.update()
+    gpu?.begin()
     city.render(renderer)
+    gpu?.next()
     // Puppets move at twelve poses per second. Reuse the same shadow for
     // both views and between poses.
     const pose=Math.floor(d.clock*12+.0001)
     renderer.shadowMap.needsUpdate=pose!==shadowPose||dt===0
     shadowPose=pose
     reflection.render(renderer)
-    lens.render(renderer,room)
+    gpu?.next()
+    lens.render(renderer,room,gpu)
+    gpu?.next(true)
     adapt(dt)
   }
   function tick(ms:number){
@@ -77,6 +83,7 @@ export function createEngine():Engine {
       city=new City(room);stage=new Stage(room);resize()
       renderer.shadowMap.needsUpdate=true
       d.teleport('player.seat');room.update();city.render(renderer);stage.capture(renderer)
+      if(params.has('gpu'))gpu=profiler(renderer)
       d.input(canvas);d.teleport(params.get('shot')||'title')
       Object.assign(window,{__step:step})
       progress(1,'Ready')

@@ -289,6 +289,9 @@ export interface Ui {
   /** the breathing ring; resolves with how well they followed it, 0..1. onPhase fires as each breath starts */
   breathe(onPhase?: (phase: 'in' | 'out') => void): Promise<number>;
 
+  /** rubber stamp after an answer, with the one-line reason */
+  stamp(grade: Grade, why: string): void;
+
   notebook: {
     set(clues: Clue[], claims: Claim[]): void;
     write(item: Clue | Claim): void;

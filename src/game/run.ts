@@ -183,6 +183,7 @@ export class Run {
 
   private async react(v: Verdict, final: boolean) {
     const { cast, audio, ui } = this.p;
+    if (final) { ui.stamp(v.grade, v.why); audio.play('stamp'); }
     // The higher you go, the less a wobble is forgiven. Floor 40 is kind.
     const strict = this.opts.mode === 'climb' && this.floorIndex < 4 ? 1 + this.floorIndex * 0.16 : 1;
     this.suspicion = clamp(this.suspicion + (v.suspicion > 0 ? v.suspicion * strict : v.suspicion));

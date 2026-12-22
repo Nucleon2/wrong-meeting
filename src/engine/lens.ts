@@ -1,3 +1,4 @@
+import type {Profile} from './profile'
 import * as T from 'three'
 import type {Room} from './room'
 import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js'
@@ -98,12 +99,14 @@ export class Lens {
     this.glow.setSize(Math.max(2,w>>2),Math.max(2,h>>2))
     this.params.pixel.value.set(1/w,1/h);this.params.grade.value=quality
   }
-  render(renderer:T.WebGLRenderer,room:Room){
+  render(renderer:T.WebGLRenderer,room:Room,gpu?:Profile){
     const d=room.d,cam=d.camera,p=this.params
     p.time.value=d.clock;p.focus.value=d.distance;p.nerves.value=d.nerves;p.pulse.value=d.pulse
     p.planes.value.set(cam.near,cam.far)
     renderer.setRenderTarget(this.main);renderer.render(room.scene,cam)
+    gpu?.next()
     renderer.setRenderTarget(this.glow);this.extract.render(renderer)
+    gpu?.next()
     renderer.setRenderTarget(null);this.final.render(renderer)
   }
 }

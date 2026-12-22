@@ -10,6 +10,8 @@ export const MODELS = {
   speech: ['microsoft/mai-voice-2.1-flash', 'microsoft/mai-voice-2-flash', 'microsoft/mai-voice-2.1', 'microsoft/mai-voice-2'],
   listen: ['microsoft/mai-transcribe-2', 'microsoft/mai-transcribe-2.5', 'spacexai/grok-stt'],
 };
+/** Hosts of the first judge that answer in well under a second; its own maker takes two. Each has its own five a minute. */
+export const FAST = ['deepinfra', 'modal', 'callstack'];
 const DAY_CAP = 0.65;
 /** speech is most of the bill, so it stops first and the game falls back to murmurs */
 const SPEECH_CAP = 0.5;
