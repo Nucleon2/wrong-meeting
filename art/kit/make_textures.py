@@ -49,9 +49,20 @@ def slab(size=1024, seed=9):
     y = np.mgrid[0:size, 0:size][0]/size; w = noise(2.2, 1, 1, 12)*.022+noise(1.6, 2, 6, 60)*.0035; t = (y+w) % 1
     prof = rs.randn(size); F = np.fft.fft(prof); k1 = np.abs(f); k1[0] = 1; strata = np.fft.ifft(F*k1**-.55*((k1 >= 5) & (k1 < 170))).real; strata = (strata-strata.mean())/strata.std(); S = strata[(t*size).astype(int) % size]
     fine = noise(.8, 3, 20, 400); cloud = noise(1.8, 1.5, 2, 30); pit = np.clip(noise(.7, 3.2, 22, 160)*.8+S*-.55-1.9, 0, 1)
-    warm = (.52+.20*S+.10*cloud+.05*fine).clip(0, 1)[..., None]; col = hexl('#8C7654')*(1-warm)+hexl('#CDBD9B')*warm; col *= (1+.035*fine)[..., None]*(1-.70*pit[..., None])
+    warm = (.52+.20*S+.10*cloud+.05*fine).clip(0, 1)[..., None]; col = hexl('#8A7A55')*(1-warm)+hexl('#CBBF99')*warm; col *= (1+.035*fine)[..., None]*(1-.70*pit[..., None])
     save(srgb(col), 'stone_slab_c'); h = -pit*2.4+.05*fine+.10*S; gx = (np.roll(h, -1, 1)-np.roll(h, 1, 1))*1.1; gy = (np.roll(h, -1, 0)-np.roll(h, 1, 0))*1.1; n = np.stack([-gx, gy, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True); save(n*.5+.5, 'stone_slab_n', 88)
     r = .55+.04*fine-.05*S+.3*pit; save(np.repeat(np.asarray(Image.fromarray((r*255).clip(0, 255).astype('uint8')).resize((512, 512)))[..., None]/255, 3, -1), 'stone_slab_r')
+def deco(size=1024, n=3):
+    """Woven boardroom carpet: tone on tone art deco fans over the green loop pile. Tileable, n fans per tile."""
+    base = lin(np.asarray(Image.open(os.path.join(T, 'carpet_green_c.jpg')), float)/255); y, x = np.mgrid[0:size, 0:size]/size*n; out = np.zeros((size, size)); done = np.zeros((size, size), bool)
+    rs = np.random.RandomState(1); j = np.asarray(Image.fromarray((rs.rand(256, 256)*255).astype('uint8')).resize((size, size), Image.NEAREST), float)/255*.02
+    for row in range(-1, 2*n+3):   # upper rows are covered by lower ones
+        r = 2*n+1-row; cy = r*.5; off = .5*(r % 2)
+        cx = np.floor(x-off+.5)+off; d = np.hypot(x-cx, y-cy)+j; m = (d <= .5) & (y <= cy+.001) & ~done
+        k = (d/.5); ring = np.exp(-((((k*2.0) % 1)-.5)/.10)**2); a = np.arctan2(cy-y, x-cx); ray = np.exp(-((((a/np.pi*8) % 1)-.5)/.07)**2)*(k > .36)*.5
+        rim = np.exp(-((k-.965)/.035)**2); out[m] = np.maximum(np.maximum(ring*.55, ray), rim*1.0)[m]; done |= m
+    v = out[..., None]; col = base*(1-.10*(1-v))*(1+.0*v); col = col*(1-v*.62)+(base*1.6+hexl('#9A8450')*.42)*v*.62; save(srgb(col), 'carpet_deco_c')
+    for s in ('n', 'r'): Image.open(os.path.join(T, f'carpet_green_{s}.jpg')).save(os.path.join(T, f'carpet_deco_{s}.jpg'), quality=90)
 def marble(size=1024, seed=4):
     """Verde marble: warped veins on deep green, tileable."""
     rs = np.random.RandomState(seed); f = np.fft.fftfreq(size)*size; k = np.hypot(f[:, None], f[None]); k[0, 0] = 1
@@ -63,10 +74,10 @@ def marble(size=1024, seed=4):
     v = (v*np.clip(.55+.5*noise(1.8, 1, 8), .05, 1.2))[..., None].clip(0, 1); base = hexl('#16302A')*(1+cloud)[..., None].clip(.4, 1.8)
     save(srgb(base*(1-v)+hexl('#B9C4AE')*v), 'marble_green_c'); flat = np.zeros((64, 64, 3)); flat[...] = (.5, .5, 1); save(flat, 'marble_green_n'); flat[...] = .16; save(flat, 'marble_green_r')
 if __name__ == '__main__':
-    grade('smoked_walnut_veneer', 'walnut_table', '#6A4A2D', 2048, 1.15, .22, .3, dark='#2C190E', rough=(.16, .30), nstr=.5)
-    grade('walnut_veneer', 'walnut', '#6E4A2C', 1024, 1.1, .3, .4, rot=True, dark='#30190D', rough=(.32, .52), nstr=.8)
+    grade('smoked_walnut_veneer', 'walnut_table', '#664A2B', 2048, 1.15, .22, .3, dark='#2C190E', rough=(.16, .30), nstr=.5)
+    grade('walnut_veneer', 'walnut', '#6A4C2D', 1024, 1.1, .3, .4, rot=True, dark='#30190D', rough=(.32, .52), nstr=.8)
     grade('walnut_veneer_02', 'walnut_dark', '#4E331F', 1024, 1.1, .25, .4, dark='#22120A', rough=(.34, .55), nstr=.8)
-    grade('leather_white', 'leather_green', '#2A4B3D', 1024, 1.4, .1, .8, rough=(.34, .58), nstr=1.3)
+    grade('leather_white', 'leather_green', '#2B483B', 1024, 1.4, .1, .8, rough=(.34, .58), nstr=1.3)
     grade('leather_white', 'leather_tan', '#6E4527', 1024, 1.6, .15, .8, rough=(.36, .6), nstr=1.3)
     grade('marble_01', 'stone', '#A8977A', 1024, 1.2, .5, .5, rough=(.38, .62), nstr=.8)
     grade('granite_tile', 'stone_dark', '#2A3330', 1024, 1.0, .2, .4, rough=(.2, .4), nstr=.6)
@@ -75,7 +86,7 @@ if __name__ == '__main__':
     grade('caban', 'wool_green', '#2A4F40', 1024, 1.0, .1, .9, rough=(.85, 1.), nstr=1.4, flat=.7)
     grade('caban', 'wool_grey', '#55565A', 1024, 1.0, .1, .9, rough=(.85, 1.), nstr=1.4, flat=.7)
     grade('plastered_wall', 'plaster', '#E4D7BC', 1024, .6, .2, .5, rough=(.7, .9), nstr=.6, flat=.8)
-    marble(); slab()
+    marble(); slab(); deco()
     # wool felt / paper fibres reuse caban at low contrast
     grade('caban', 'felt', '#2C5141', 512, .7, .1, .7, rough=(.9, 1.), nstr=.8, flat=.8)
     names = sorted({f.rsplit('_', 1)[0] for f in os.listdir(T) if f.endswith('_c.jpg')})

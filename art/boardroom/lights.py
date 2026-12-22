@@ -3,13 +3,13 @@ import math
 from math import sin, cos, pi
 import kit as K
 from mathutils import Vector
-SCR = Vector((-2.95, 7.9, 1.75)); ANG = 22.0; PROJ = Vector((1.9, 3.2, 2.78)); PEND = (3.05, 4.6, 6.15); RIM = 2.16
+SCR = Vector((-2.95, 7.9, 1.75)); ANG = 22.0; PROJ = Vector((1.9, 3.2, 2.78)); PEND = (2.92, 4.6, 6.28); RIM = 2.27
 sn = (sin(math.radians(ANG)), -cos(math.radians(ANG)), 0)   # screen normal
 # name: (position, target, vertical fov) in Blender coords
 VIEWS = {'hero': ((-.62, .12, 1.62), (.12, 6.2, 1.10), 44), 'player': ((0, 1.35, 1.28), (0, 7.7, 1.22), 50), 'door': ((0, -3.2, 1.6), (0, 6, 1.35), 40),
          'table': ((.62, 2.55, 1.06), (-.12, 4.9, .74), 38), 'seat': ((2.9, 1.3, 1.5), (-1.6, 6.6, 1.1), 48), 'side': ((-3.4, 1.0, 1.55), (3.9, 7.3, 1.2), 50), 'right': ((-1.0, 5.4, 1.5), (4.4, 7.3, 1.4), 45), 'title': ((1.9, .35, 1.15), (-.55, 6.6, 1.35), 46)}
 def build(c):
-    screen(c); projector(c); sky(c); pendant(c); fill(c); anchors(c)
+    screen(c); projector(c); sky(c); pendant(c); fill(c); outside(c); anchors(c)
 def pendant(c):
     add = c.add; zb = 2.70; y0, y1 = PEND[0]-.42, PEND[-1]+.42
     add(K.tube('pend.bar', [(0, y0, zb), (0, y1, zb)], .016, 'brass', 14))
@@ -22,16 +22,19 @@ def pendant(c):
         add(K.lathe(f'pend.shade{i}', out, (0, y, RIM), 'enamel.green', 56, caps=False)); add(K.lathe(f'pend.in{i}', [(.281, 0)]+inn+[(.001, .215)], (0, y, RIM), 'emit.shade', 56, caps=False)); flip(c.S[-1])
         add(K.lathe(f'pend.lip{i}', [(.279, -.004), (.287, -.005), (.290, .002), (.286, .010)], (0, y, RIM), 'brass', 56, caps=False)); add(K.lathe(f'pend.cap{i}', [(.066, .205), (.070, .212), (.060, .232), (.036, .250), (.022, .285), (.012, .292)], (0, y, RIM), 'brass', 28, caps=False))
         b = K.lathe(f'pend.bulb{i}', [(.0005, 0), (.02, .004), (.034, .018), (.040, .038), (.034, .060), (.02, .085), (.016, .11)], (0, y, RIM+.055), 'emit.bulb', 20, caps=False); add(b)
-        K.light(f'pend{i}', 'POINT', (0, y, RIM+.045), 92, '#FFDFB4', 'warm', .035)
+        K.light(f'pend{i}', 'POINT', (0, y, RIM+.045), 112, '#FFDFB4', 'warm', .035)
 def flip(o):
     o.data.flip_normals()
 def coves(c):
-    K.mat('emit.cove', emit='#FFCE94', strength=64); K.mat('emit.shade', emit='#96795A', strength=3)
-    b = K.mat('emit.bulb', emit='#FFDDB0', strength=4); K.mat('emit.sconce', emit='#FFD29E', strength=3); K.mat('emit.spot', emit='#FFE0B4', strength=5); K.mat('emit.led', emit='#7CFFB0', strength=4); K.mat('emit.projector', emit='#DCEBFF', strength=12)
+    K.mat('emit.cove', emit='#FFCE94', strength=64); K.mat('emit.shade', emit='#6F5438', strength=3)
+    b = K.mat('emit.bulb', emit='#FFDDB0', strength=4); K.mat('emit.sconce', emit='#CF9860', strength=3); K.mat('emit.spot', emit='#FFE0B4', strength=5); K.mat('emit.led', emit='#7CFFB0', strength=4); K.mat('emit.projector', emit='#DCEBFF', strength=12)
 def fill(c):
     """Room bounce: big soft sources nobody sees. Lifts the darkest third without flattening the pools."""
     for n, p, w, aim, sx, sy in (('fill.down', (0, 4.5, 2.95), 34, (0, 4.5, 0), 8, 8), ('fill.up', (0, 4.6, 1.15), 24, (0, 4.6, 3), 7.5, 7.5), ('fill.left', (-1.6, 4.3, 1.5), 16, (-4.5, 4.3, 1.4), 7, 1.6), ('fill.right', (1.6, 5.2, 1.5), 17, (4.5, 5.2, 1.5), 7, 1.6), ('fill.back', (1.6, 7.2, 1.3), 13, (1.8, 9, 1.0), 5, 1.4)):
         o = K.light(n, 'AREA', p, w, '#FFE2C0', 'warm', sx, aim, size_y=sy); hide(o)
+def outside(c):
+    """A little office light on the corridor side of the doors."""
+    for n, p, w in (('out.l', (-2.4, -1.7, 2.75), 16), ('out.r', (2.4, -1.7, 2.75), 16), ('out.c', (0, -1.3, 2.85), 12)): hide(K.light(n, 'AREA', p, w, '#FFDDB0', 'warm', .7, (p[0]*.7, 0, 1.5)))
 def screen(c):
     rot = (0, 0, ANG); at = lambda x, y, z: (SCR.x+x*cos(math.radians(ANG))-y*sin(math.radians(ANG)), SCR.y+x*sin(math.radians(ANG))+y*cos(math.radians(ANG)), z)
     s = K.quad('screen.slide', 3.2, 1.8, tuple(SCR), 'screen.slide', rot); K.pivot(s, tuple(SCR)); c.SEP['screen.slide'] = s

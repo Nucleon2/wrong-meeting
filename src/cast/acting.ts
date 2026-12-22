@@ -10,6 +10,8 @@ interface FaceSet { up: number; dn: number; bi: number; bo: number; asym?: numbe
 export interface Style {
   /** table edge distance and height from the hip point, metres */
   edge: number; table: number; hs: number; energy: number; still: number; hands: [string, string]; lean: number; face: Partial<FaceSet>; talkHands: number; mouthScale: number; blink: number; head: number;
+  /** where the cheek is from the eye line, and how far the brows travel */
+  cheek: V3; brow: number;
 }
 
 const flat: V3 = [0.12, 0.14, 0.2];
@@ -29,7 +31,7 @@ function handPose(name: string, st: Style, side: 1 | -1, t: number, k: number): 
     case 'calc': return { p: [0.13 + 0.012 * Math.sin(t * 2.3), y + 0.032 + 0.012 * Math.max(0, Math.sin(t * 9)), e + 0.03], r: [-14, 12, 4], curl: [0.28 + 0.2 * Math.max(0, Math.sin(t * 9)), 0.6, 0.75], thumb: 0.4, space: 0 };
     case 'drum': { const w = (i: number) => 0.22 + 0.32 * Math.max(0, Math.sin(t * 9 - i * 0.9)); return { p: [0.16, y + 0.008, e + 0.08], r: [-18, 8, 0], curl: [w(2), w(1), w(0)], thumb: 0.15, space: 0 }; }
     case 'chin': return { p: [0.018, -0.168, 0.145], r: [-72, -78, 24], curl: [0.75, 0.8, 0.85], thumb: 0.15, space: 2, out: 0.3 };
-    case 'cheek': return { p: [0.098, -0.205, 0.075], r: [-10, -92, -18], curl: [1, 1, 1], thumb: 0.8, space: 2, out: 0.7 };
+    case 'cheek': return { p: st.cheek, r: [-10, -92, -18], curl: [1, 1, 1], thumb: 0.8, space: 2, out: 0.7 };
     case 'point': return { p: [0.13, y + 0.16, e + 0.05], r: [4, -14, -40], curl: [0.02, 0.95, 1], thumb: 0.7, space: 0, out: 0.8 };
     case 'open': return { p: [0.21, y + 0.10 + 0.02 * k, e - 0.03], r: [22, -22, -118], curl: [0.18, 0.22, 0.3], thumb: 0.05, space: 0, out: 0.8 };
     case 'chop': return { p: [0.14, y + 0.09 - 0.05 * k, e + 0.02], r: [-6, -6, -78], curl: [0.08, 0.08, 0.1], thumb: 0.1, space: 0, out: 0.8 };
@@ -56,10 +58,10 @@ const moods: Record<Mood, FaceSet> = {
 };
 
 export const styles: Record<ExecId, Style> = {
-  marjorie: { edge: 0.45, table: 0.275, hs: 0.92, energy: 0.55, still: 0.35, hands: ['clasp', 'clasp'], lean: 3, face: {}, talkHands: 0.35, mouthScale: 0.85, blink: 1.5, head: 1.13 },
-  dale: { edge: 0.41, table: 0.275, hs: 1.36, energy: 1.3, still: 1.15, hands: ['flat', 'fist'], lean: 5, face: {}, talkHands: 1.2, mouthScale: 1.05, blink: 0.9, head: 1.06 },
-  anika: { edge: 0.41, table: 0.275, hs: 0.86, energy: 0.95, still: 0.7, hands: ['fold', 'fold'], lean: 2, face: {}, talkHands: 0.9, mouthScale: 1, blink: 1, head: 1.12 },
-  colin: { edge: 0.41, table: 0.275, hs: 0.95, energy: 0.65, still: 0.9, hands: ['edge', 'calc'], lean: 5, face: {}, talkHands: 0.5, mouthScale: 0.9, blink: 0.75, head: 1.1 },
+  marjorie: { edge: 0.45, table: 0.275, hs: 0.92, energy: 0.55, still: 0.35, hands: ['clasp', 'clasp'], lean: 3, face: {}, talkHands: 0.35, mouthScale: 0.85, blink: 1.5, head: 1.13, cheek: [0.07, -0.2, 0.09], brow: 1.1 },
+  dale: { edge: 0.41, table: 0.275, hs: 1.36, energy: 1.3, still: 1.15, hands: ['flat', 'fist'], lean: 5, face: {}, talkHands: 1.2, mouthScale: 1.05, blink: 0.9, head: 1.06, cheek: [0.098, -0.205, 0.075], brow: 1.1 },
+  anika: { edge: 0.41, table: 0.275, hs: 0.86, energy: 0.95, still: 0.7, hands: ['fold', 'fold'], lean: 2, face: {}, talkHands: 0.9, mouthScale: 1, blink: 1, head: 1.12, cheek: [0.05, -0.165, 0.075], brow: 1.15 },
+  colin: { edge: 0.41, table: 0.275, hs: 0.95, energy: 0.65, still: 0.9, hands: ['edge', 'calc'], lean: 5, face: {}, talkHands: 0.5, mouthScale: 0.9, blink: 0.75, head: 1.1, cheek: [0.052, -0.18, 0.08], brow: 1.7 },
 };
 /** how each of them carries the same mood */
 const accents: Record<ExecId, Partial<Record<Mood, Partial<FaceSet>>>> = {
@@ -224,7 +226,7 @@ export class Actor {
     this.aimYaw = T.MathUtils.radToDeg(Math.atan2(loc.x, loc.z));
     this.aimPitch = T.MathUtils.radToDeg(-Math.atan2(loc.y, Math.hypot(loc.x, loc.z)));
     const eyesOnly = this.mood === 'suspicious' ? 0.72 : this.mood === 'bored' ? 0.6 : 0.9;
-    const yaw = T.MathUtils.clamp(this.aimYaw * eyesOnly, -82, 82), pit = T.MathUtils.clamp(this.aimPitch * 0.72, -25, 38);
+    const yaw = T.MathUtils.clamp(this.aimYaw * eyesOnly, -82, 82), pit = T.MathUtils.clamp(this.aimPitch * 0.6, -25, 25);
 
     const S = this.shiftV, k = st.still;
     const set = (n: string, v: number, fr: number, z: number) => { const s = C.get(n, v, fr, z); s.to = v; s.f = fr; s.z = z; };
@@ -294,8 +296,8 @@ export class Actor {
     P.lids('L', up * (1 + as * 0.22), dn, -bi * 5 + bo * 3, ep); P.lids('R', up * (1 - as * 0.12), dn, -bi * 5 + bo * 3, ep);
     for (const [n, s] of [['L', 1], ['R', -1]] as const) {
       const lift = s > 0 ? as * 1.1 : -as * 0.25;
-      const i = (bi * 1.05 + lift * 0.75) * 0.01, o = (bo * 1.05 + lift) * 0.01;
-      P.shift('browI' + n, bi < 0 ? s * bi * 0.0028 : 0, i, -Math.max(0, i) * 0.32); P.shift('browO' + n, 0, o, -Math.max(0, o) * 0.4);
+      const w = st.brow, i = (bi * w + lift * 0.75) * 0.01, o = (bo * w + lift) * 0.01;
+      P.shift('browI' + n, bi < 0 ? s * bi * 0.0028 * w : 0, i, -Math.max(0, i) * 0.32); P.shift('browO' + n, 0, o, -Math.max(0, o) * 0.4);
     }
     // mouth
     const m: Record<string, number> = {};

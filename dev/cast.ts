@@ -86,6 +86,11 @@ if (q.has('room')) {
   if (q.has('g')) for (const id of who) cast.gesture(id, q.get('g') as Gesture);
   if (q.has('say')) for (const id of who) cast.speak(id, { text: line, durationMs: 4600 });
   const n = Math.round(at * 60); for (let i = 0; i < n; i++) e.step(1 / 60);
+  if (view === 'hand') {   // ?view=hand&side=R&yaw=&up=  close on one hand
+    const h = a.pup.bones['hand' + (q.get('side') ?? 'R')]; h.updateWorldMatrix(true, false);
+    const c = h.localToWorld(new T.Vector3(0, 0, 0.07));
+    cam.position.copy(c).addScaledVector(v, 0.62); cam.position.y += Number(q.get('up') ?? 0.2); cam.fov = 30; cam.lookAt(c); cam.updateProjectionMatrix();
+  }
   if (q.has('nob')) for (const id of who) (cast.actors[id] as any).blinkT = -9;
   cast.freeze(e.now()); if (q.has('nob')) e.step(0.0001);
   engine.renderer.render(engine.scene, cam);

@@ -80,6 +80,8 @@ class Puppet:
                     buried = d < -.15
                 occ += w * np.clip((dist - d) / dist, 0, 1.25)
             a = np.where(buried, .62, np.clip(1 - occ, .16, 1)).astype(F)
+            if p['mat'] == 'face':  # no dirty line along the hair edge
+                a = np.maximum(a, .66 * step(1.5, 4, v[:, 1] - F(s.H[1])))
             if p['mat'] in ('face', 'skin', 'hair'):  # even out what thin triangles pick up
                 t = p['t']
                 e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
@@ -323,7 +325,7 @@ def sleeve(p, mat, S, E, W, r, paint, tris=3600, end=1.0, h=.3, folds=1.0, th=.5
         m3 = step(5, 9, a) * step(-.4, .6, wob(P, .2, 1))
         d = d + F(.34 * folds) * m3 * crease(a * .55 - side * .35 + w * 1.7 + 1)
         d = smax(d, a - F(np.linalg.norm(Z - E)), th * .7)
-        return smax(d, -rcone(P, Z - f_ * 5, Z + f_ * 4, rz - th - .1, rz - th), th * .5)
+        return smax(d, -rcone(P, Z - f_ * 2.2, Z + f_ * 4, rz - th - .7, rz - th), th * .5)
     pts = np.stack([S, M, E, G, Z])
     R = max(r) + 1.5 + puff
 

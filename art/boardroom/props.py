@@ -91,7 +91,7 @@ def tabletop(c):
     H.pad('pad.blank', -.02, .17, 0); H.pen(.10, .18, 68); H.card('card.harlow', -.01, .42, 0); H.glass(.25, .30, .85); H.sheet('agenda', -.235, .19, 5)
     E = Table(c, -.79, 3.72, -90); E.card('card.gone', .02, .30, 17, flat=True); E.sheet('agenda', .04, .13, -3)
     # shared middle: jug on a brass tray, pastries, conference phone
-    jug(c, (.02, 5.02, T)); pastries(c, (.33, 4.55, T)); phone(c, (-.04, 4.02, T))
+    jug(c, (-.33, 4.76, T)); pastries(c, (.33, 4.55, T)); phone(c, (-.04, 4.02, T))
 def bell(c, p):
     a = c.add; a(K.lathe('bell.base', [(.036, 0), (.038, .002), (.038, .008), (.035, .011), (.0005, .012)], p, 'black.metal', 36, caps=False), 1.5); a(K.lathe('bell.dome', [(.0335, .013), (.0345, .0145), (.034, .018), (.0325, .028), (.027, .0385), (.018, .0455), (.008, .0485), (.0005, .049)], p, 'brass', 40, caps=False), 1.5); a(K.lathe('bell.btn', [(.0028, .048), (.0028, .056), (.006, .057), (.0068, .0595), (.0045, .062), (.0005, .0626)], p, 'brass', 16, caps=False))
 def jug(c, p):
@@ -129,7 +129,7 @@ def phone(c, p):
         for i in range(5): m = Vector((p[0], p[1], T+.0345))+d*(.088+.0085*i); w = .024-.0035*abs(i-1); a(K.tube(f'ph.s{k}{i}', [m-s*w, m+s*w], .0018, 'black.rubber', 6), .5)
     c.add(K.lathe('ph.led', [(.0032, 0), (.0025, .002), (.0005, .003)], (p[0]+.041, p[1]-.045, T+.038), 'emit.led', 12, caps=False))
     # the cord nobody has ever untangled
-    r = K.rnd('cord'); base = [(-.10, .04), (-.19, .10), (-.27, .02), (-.20, -.07), (-.30, -.10), (-.37, .02), (-.28, .09), (-.33, -.02), (-.42, -.09), (-.45, .04), (-.53, .06), (-.61, -.02), (-.70, .03), (-.775, .02)]; pts = [Vector((p[0]+x, p[1]+y, T+.0075+(.006 if i in (4, 6, 7) else 0))) for i, (x, y) in enumerate(base)]
+    r = K.rnd('cord'); base = [(-.10, .04), (-.19, .10), (-.27, .02), (-.20, -.07), (-.30, -.10), (-.37, .02), (-.28, .09), (-.33, -.02), (-.42, -.09), (-.45, .04), (-.53, .06), (-.61, -.02), (-.70, .03), (-.775, .02)]; pts = [Vector((p[0]+x, p[1]+y, T+.0090+(.008 if i in (4, 6, 7) else 0))) for i, (x, y) in enumerate(base)]
     fine = []
     for i in range(len(pts)-1):
         g = lambda k: pts[max(0, min(len(pts)-1, k))]; q0, q1, q2, q3 = g(i-1), g(i), g(i+1), g(i+2)
@@ -137,8 +137,8 @@ def phone(c, p):
     coil = []; ang = 0
     for i in range(len(fine)-1):
         d = (fine[i+1]-fine[i]); L = d.length; d = d.normalized(); s = Vector((-d.y, d.x, 0)); m = max(2, int(L/.0011))
-        for j in range(m): ang += L/m/.0056*2*pi; coil.append(fine[i]+(fine[i+1]-fine[i])*j/m+(s*cos(ang)+Vector((0, 0, 1))*sin(ang))*.0052)
-    a(K.tube('ph.coil', coil, .0016, 'black.rubber', 5), .35)
+        for j in range(m): ang += L/m/.0076*2*pi; coil.append(fine[i]+(fine[i+1]-fine[i])*j/m+(s*cos(ang)+Vector((0, 0, 1))*sin(ang))*.0062)
+    a(K.tube('ph.coil', coil, .0025, 'black.rubber', 6), .35)
     e = fine[-1]; a(K.tube('ph.drop', [e, e+Vector((-.05, 0, .002)), e+Vector((-.085, 0, -.02)), e+Vector((-.088, .01, -.25)), e+Vector((-.05, .05, -.60)), e+Vector((.1, .12, -.745)), e+Vector((.5, .1, -.752))], .0032, 'black.rubber', 8, smooth_path=10), .6)
 def folders(c, p, rot):
     for i, (m, t) in enumerate((('felt.green', 0), ('card', 5), ('leather.tan', -3))): c.add(K.rbox(f'folder{i}', (.17, .235, .009), (p[0], p[1], T+.005+i*.0098), m, .002, 2, (0, 0, rot+t)), 1.3)
@@ -227,14 +227,14 @@ def portrait(c):
     for s in (-1, 1): a(K.tube(f'pl.arm{s}', [(x-.0, y+s*.10, zt-.02), (x-.10, y+s*.10, zt+.045), (x-.20, y+s*.10, zt+.03)], .007, 'brass', 10, smooth_path=6))
     g = lambda u, v, r=.030: (x-.20+r*cos(pi*v*1.15-.35), y+(u-.5)*2*L, zt+.012+r*sin(pi*v*1.15-.35)); a(K.grid('pl.sh', g, 2, 14, 'brass')); a(K.grid('pl.shi', lambda u, v: g(1-u, v, .028), 2, 14, 'enamel.cream'))
     for s in (0, 1): a(K.lathe(f'pl.cap{s}', [(.031, 0), (.028, .006), (.0005, .009)], (0, 0, 0), 'brass', 20, caps=False)); K.place(c.S[-1], (x-.20, y+(s-.5)*2*L, zt+.012), (90*(1 if s == 0 else -1), 0, 0))
-    a(K.tube('pl.bulb', [(x-.20, y-L*.85, zt+.012), (x-.20, y+L*.85, zt+.012)], .009, 'emit.bulb', 10)); K.light('picture', 'AREA', (x-.200, y, zt+.004), 52, '#FFE2BC', 'warm', .46, (x-.05, y, z-.25), size_y=.03)
+    a(K.tube('pl.bulb', [(x-.20, y-L*.85, zt+.012), (x-.20, y+L*.85, zt+.012)], .009, 'emit.bulb', 10)); K.light('picture', 'AREA', (x-.200, y, zt+.004), 30, '#FFE2BC', 'warm', .46, (x-.05, y, z-.25), size_y=.03)
 def sconces(c):
     import room
     for i, y in enumerate((2.45, 4.7, 6.95)):
         x = -4.5+.115; z = 1.96; a = c.add; a(K.rbox(f'sc.pl{i}', (.014, .085, .30), (x+.004, y, z), 'brass', .005, 3)); a(K.screws(f'sc.sc{i}', [(x+.011, y, z+s*.128) for s in (-1, 1)], .006, (1, 0, 0)), .5)
         a(K.tube(f'sc.arm{i}', [(x, y, z-.05), (x+.05, y, z-.075), (x+.095, y, z-.045)], .008, 'brass', 10, smooth_path=5)); P = (x+.095, y, z-.05)
         a(K.lathe(f'sc.cup{i}', [(.006, -.02), (.018, -.012), (.03, .0), (.047, .02), (.050, .034), (.046, .034), (.03, .012), (.0005, .006)], P, 'brass', 28, caps=False)); a(K.lathe(f'sc.gl{i}', [(.043, .025), (.047, .06), (.052, .13), (.054, .165), (.0525, .165), (.046, .06), (.040, .03)], P, 'emit.sconce', 48, None, .004, 16, caps=False))
-        K.light(f'sc{i}', 'POINT', (P[0], y, z+.16), 30, '#FFD39C', 'warm', .035); K.light(f'scd{i}', 'POINT', (P[0]+.02, y, z-.11), 9, '#FFD39C', 'warm', .03)
+        K.light(f'sc{i}', 'POINT', (P[0], y, z+.16), 20, '#FFD39C', 'warm', .035); K.light(f'scd{i}', 'POINT', (P[0]+.02, y, z-.11), 5, '#FFD39C', 'warm', .03)
 def downlights(c):
     for i, (x, y, w) in enumerate(((-3.98, 1.32, 1), (-3.98, 3.57, 1), (-3.98, 5.82, .8), (3.98, 1.5, 1), (3.98, 3.75, 1), (3.98, 5.6, .9), (3.62, 8.12, .9))):
         a = c.add; z = 3.10; a(K.lathe(f'dl{i}', [(.052, -.005), (.052, .001), (.046, .012), (.0005, .013)][::-1] if 0 else [(.036, -.004), (.050, -.006), (.054, -.002), (.054, .004)], (x, y, z), 'brass', 28, caps=False)); a(K.lathe(f'dl.e{i}', [(.0005, 0), (.036, 0)], (x, y, z-.0025), 'emit.spot', 20, caps=False))

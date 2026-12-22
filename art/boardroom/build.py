@@ -51,6 +51,9 @@ if 'export' in STEPS or 'bake' in STEPS:
         if o.get('collider') or o.data and getattr(o.data, 'materials', None) and o.data.materials[0] and o.data.materials[0].name.startswith('screen'):
             for l in list(o.data.uv_layers):
                 if l.name == K.UV1: o.data.uv_layers.remove(l)
+    for k, v in (('cove', 2.5), ('bulb', 3), ('spot', 3), ('sconce', 3), ('shade', 3), ('projector', 6), ('led', 3)):
+        m = bpy.data.materials.get('emit.'+k)
+        if m: m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = v
     parts = K.by_material(room_ob, 'bd'); g = K.by_material(glass_ob, 'bd') if glass_ob else []
     anchors = [o for o in bpy.data.objects if o.type == 'EMPTY']; cols = [o for o in bpy.data.objects if o.get('collider')]
     K.export_glb(os.path.join(K.WORLD, 'boardroom.glb'), parts+g+seps+anchors+cols, pack=os.path.join(HERE, 'pack.mjs'))

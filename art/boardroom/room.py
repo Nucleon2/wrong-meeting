@@ -20,7 +20,7 @@ def floor(c):
         o = w*(i+.5); row(False, -X+o, 0, Y, f'l{i}'); row(False, X-o, 0, Y, f'r{i}'); row(True, o, -X+B, X-B, f'f{i}'); row(True, Y-o, -X+B, X-B, f'b{i}')
     W, D = 2*(X-B)+.03, Y-2*B+.03; cy = Y/2
     def ro(d): return K.rrect(0, cy, W-2*d, D-2*d, max(.02, .06-d*.1), 5)
-    z = .012; seq = [(0, .16, 'carpet.green'), (.16, .20, 'carpet.cream'), (.20, .27, 'carpet.dark'), (.27, .285, 'carpet.cream'), (.285, None, 'carpet.dark')]
+    z = .012; seq = [(0, .16, 'carpet.green'), (.16, .20, 'carpet.cream'), (.20, .27, 'carpet.dark'), (.27, .285, 'carpet.cream'), (.285, None, 'carpet.deco')]
     K.mat('carpet.dark', like='carpet.green') if 'carpet.dark' not in K.MATS else None
     K.MATS.setdefault('carpet.dark', K.MATS['carpet.green'])
     add(K.weld([K.flat(f'carpet.{a}', [ro(a), ro(b)] if b else [ro(a)], z, m) for a, b, m in seq], 'carpet'), .9)
@@ -82,7 +82,7 @@ def windows(c):
         m = (a+b)/2; L = b-a-.16
         add(K.cut(K.rbox(f'win.gr.fr{m:.1f}', (L, .02, .3), (m, y-.29, .25), 'walnut', .006, 2, grain='x'), '+y'))
         n = int(L/.034)
-        for i in range(n): add(K.cut(K.rbox(f'win.gr{m:.1f}.{i}', (.012, .012, .23), (m-L/2+.03+(L-.06)*i/(n-1), y-.302, .25), 'brass', .004, 1), '+y'), .5)
+        for i in range(n): add(K.cut(K.rbox(f'win.gr{m:.1f}.{i}', (.012, .012, .23), (m-L/2+.03+(L-.06)*i/(n-1), y-.302, .25), 'brass', .004, 1), '+y'), 1.4)
     # posts with stepped deco faces
     for i, p in enumerate(posts):
         big = abs(p) > 4
@@ -114,7 +114,8 @@ def front(c):
     add = c.add; y = 0; T = .09; posts = [-4.44, -3.27, -2.1, -.97, .97, 2.1, 3.27, 4.44]; zt = 2.46
     for i, p in enumerate(posts): add(K.rbox(f'fr.post{i}', (.11 if abs(p) < 4 else .12, T+.02, H), (p, y, H/2), 'walnut', .008, 2, grain='z'), .8)
     add(K.rbox('fr.head', (9, T, .16), (0, y, H-.12), 'walnut', .008, 2, grain='x')); add(K.rbox('fr.mid', (8.9, T+.03, .1), (0, y, zt+.05), 'walnut', .008, 2, grain='x'))
-    for s in (1, -1): add(K.cut(K.rbox(f'fr.mid.br{s}', (8.9, .008, .012), (0, y+s*(T/2+.018), zt+.05), 'brass', .002, 1), '+y' if s < 0 else '-y'))
+    for s in (1, -1):
+        for q in (-.040, .040): add(K.cut(K.rbox(f'fr.mid.br{s}{q}', (8.9, .008, .005), (0, y+s*(T/2+.016), zt+.05+q), 'brass', .001, 1), '+y' if s < 0 else '-y'))
     for a, b in zip(posts, posts[1:]):
         m = (a+b)/2; L = b-a-.1
         n = 1 if abs(m) > .1 else 2
@@ -126,7 +127,7 @@ def front(c):
         q = K.quad(f'fr.gl{m:.1f}', L, zt-.34, (m, y, (zt+.34)/2), 'glass.ribbed'); metres(q); add(q)
         for z in (1.02,): add(K.rbox(f'fr.bar{m:.1f}', (L, .035, .03), (m, y, z), 'brass.dark', .006, 2, grain='x'))
     # brass letters over the doors, read from the office
-    add(K.cut(K.text('fr.sign', 'BOARDROOM', .085, (0, y-T/2-.022, zt+.05), 'brass', depth=.008, font=c.CASLON), '+y'))
+    add(K.cut(K.text('fr.sign', 'BOARDROOM', .072, (0, y-T/2-.020, zt+.05), 'brass', depth=.008, font=c.CASLON), '+y'))
     for side, name in ((-1, 'door.L'), (1, 'door.R')):
         w, h, t = .902, zt-.012, .055; cx = side*(w/2+.002); ob = []
         for dx in (-1, 1): ob.append(K.rbox(f'{name}.st{dx}', (.1, t, h), (cx+dx*(w/2-.05), 0, h/2+.006), 'walnut', .008, 2, grain='z'))
@@ -151,8 +152,8 @@ def ceiling(c):
             cx, cy = (xs[i]+xs[i+1])/2, (ys[j]+ys[j+1])/2; w, d = xs[i+1]-xs[i]-.2, ys[j+1]-ys[j]-.18
             # inner moulding steps
             for k, (ins, z, m) in enumerate(((.0, 3.06, 'walnut.dark'),)):
-                o1 = K.rrect(cx, cy, w, d, .004, 1); o2 = K.rrect(cx, cy, w-.09, d-.09, .004, 1)
-                add(K.ledge(f'ceil.mo{i}{j}{k}', o1, o2, z, z+.035, m))
+                o1 = K.rrect(cx, cy, w-.003, d-.003, .004, 1); o2 = K.rrect(cx, cy, w-.09, d-.09, .004, 1)
+                add(K.ledge(f'ceil.mo{i}{j}{k}', o1, o2, z, z+.035, m), 2.5)
             mid = i == 1; pw, pd = w-.52, d-.52
             add(K.slab(f'ceil.pan{i}{j}', K.rrect(cx, cy, pw, pd, .05, 4), 3.10, 3.135, 'walnut' if mid else 'plaster.cream', .008, 2, grain='x'), 1)
             add(K.ledge(f'ceil.panb{i}{j}', K.rrect(cx, cy, pw-.12, pd-.12, .03, 4), K.rrect(cx, cy, pw-.136, pd-.136, .03, 4), 3.0965, 3.101, 'brass'))

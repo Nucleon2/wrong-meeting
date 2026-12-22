@@ -161,7 +161,7 @@ export class Room {
           float flute=(p.x+p.z)*197.;
           float fade=1.-smoothstep(.75,3.,fwidth(flute));
           float glint=pow(.5+.5*cos(flute),6.)*fade;
-          vec3 color=coolLight*.29+warmLight*(.1+.57*glint);
+          vec3 color=coolLight*.07+warmLight*(.28+.6*glint);
           gl_FragColor=vec4(color,.158+.21*glint);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -225,7 +225,7 @@ export class Room {
             coolLight*pow(texture2D(coolMap,vLightMapUv).rgb,vec3(decodeGamma)));
           // Keep enough indirect light in dark corners to read clues.
           float office=smoothstep(-.2,.5,p.z);
-          lighting+=warmLight*mix(.066,.133,office)+coolLight*mix(.045,.107,office);
+          lighting+=warmLight*mix(.066,.08,office)+coolLight*mix(.045,.06,office);
           lighting+=metalnessFactor*warmLight*.12;
         `:`
           vec3 source=p.z<0.?vec3(0.,2.68,clamp(floor((p.z+4.75)/2.05+.5),-1.,1.)*2.05-4.75):
@@ -287,12 +287,12 @@ export class Room {
     const surface=this.d.anchors.get('paper.'+id)
     if(surface instanceof T.Mesh){
       tex.flipY=false
-      const ink=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide})
+      const ink=new T.MeshBasicMaterial({map:tex,color:0xbfbab0,side:T.DoubleSide})
       this.mounted.set(id,{surface,blank:surface.material,ink});surface.material=ink
       return
     }
     const w=id==='whiteboard'?1.25:id==='directory'?.91:.27
-    const mesh=new T.Mesh(new T.PlaneGeometry(w,w*canvas.height/canvas.width),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}))
+    const mesh=new T.Mesh(new T.PlaneGeometry(w,w*canvas.height/canvas.width),new T.MeshBasicMaterial({map:tex,color:0xbfbab0,side:T.DoubleSide}))
     mesh.position.copy(this.d.point('hotspot.'+id))
     this.d.anchors.get('hotspot.'+id)?.getWorldQuaternion(mesh.quaternion)
     if(!this.d.anchors.get('hotspot.'+id)?.userData.fallback){
