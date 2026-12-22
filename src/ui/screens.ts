@@ -309,10 +309,10 @@ export function dailyScreen(host: HTMLElement, s: RunSummary, info: { dailyNumbe
 
 export function reportScreen(host: HTMLElement, r: SpeechReport, s: RunSummary) {
   // the report names a question: show what they actually answered to it
-  const pick = (label: string, q?: string) => {
+  const pick = (label: string, q?: string, advice = false) => {
     const a = q ? s.answers.find((x) => x.question === q || x.answer === q) : undefined;
     if (!q) return null;
-    return el('div', 'wm-pick', el('b', '', `${label}:`), a ? el('div', 'wm-aline', said(a)) : null, el('small', '', a ? `to “${a.question}”` : q));
+    return el('div', 'wm-pick', el('b', '', `${label}:`), a ? el('div', 'wm-aline', said(a)) : null, el('small', '', a ? `to “${a.question}”` : q), advice && a?.why ? el('p', 'wm-advice', a.why) : null);
   };
   const stat = (k: string, v: string) => el('tr', '', el('th', '', k), el('td', '', v));
   const measured = (k: string, v: number | null, unit: string) => (v == null ? null : stat(k, `${Math.round(v * 10) / 10}${unit}`));
@@ -328,6 +328,6 @@ export function reportScreen(host: HTMLElement, r: SpeechReport, s: RunSummary) 
     el('h3', '', 'What to try next time'),
     el('ul', '', ...r.notes.map((n) => el('li', '', n))),
     pick('Your best', r.strongest),
-    pick('Work on', r.weakest),
+    pick('Work on', r.weakest, true),
     el('p', 'small', 'These are measurements from this session only, not a judgement of you.'))], ['Practise again', 'retry'], [keyed('Back to the front desk', 'Esc'), 'title']);
 }

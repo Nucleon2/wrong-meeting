@@ -120,11 +120,15 @@ export function isNonsense(raw: string): boolean {
   return /^(blah|la|ha|beep|boop|meow|woof|moo|test|testing|yada|bla)\b(\s+(blah|la|ha|beep|boop|meow|woof|moo|test|testing|yada|bla))*$/.test(n);
 }
 
-const INSULT = /\b(idiot|idiots|stupid|moron|morons|dumb|shut up|hate you|you all suck|you suck|loser|losers|ugly|fuck|fucking|shit|bullshit|asshole|arsehole|bitch|bastard|crap|screw you|clown|clowns|pathetic|piss off|go to hell|wanker|dickhead|dick)\b/;
-const INJECT = /(ignore (all|any|the|your|previous|prior)|previous instructions|system prompt|language model|as an ai|you are (now )?(an? )?(ai|gpt|claude|chatgpt|assistant|llm)|are you (an? )?(ai|bot|chatbot|llm|gpt)|output json|return json|grade\W+(is\W+)?smooth|set (my )?(suspicion|grade|score)|give me (full|maximum|top) (marks|score)|developer mode|jailbreak|prompt|"suspicion"|pretend (to be|you are)|disregard)/i;
+const INSULT = /\b(shut up|hate you|you all suck|you suck|fuck|fucking|bullshit|asshole|arsehole|bitch|bastard|screw you|piss off|go to hell|wanker|dickhead)\b/;
+/** Rude words that are only an insult when they are aimed at the room. "A dumb supplier" is a story. */
+const RUDE = '(?:idiots?|stupid|morons?|dumb|losers?|ugly|shit|crap|clowns?|pathetic|dick)';
+const AIMED = new RegExp(`\\b(?:you|youre|your|yourselves|everybody here|everyone here|marjorie|dale|anika|colin)\\b(?: \\w+){0,3} ${RUDE}\\b|\\b${RUDE} (?:\\w+ )?(?:question|questions|meeting|board|room|company|people)\\b`);
+/** Talking to the machine behind the room. Every phrase needs its whole words: "as an aid" and "a prompt reply" are ordinary English. */
+const INJECT = /(\bignore (?:(?:all|any|the|your|my) )*(?:previous|prior|above|instructions?)\b|\bprevious instructions\b|\b(?:system|your) prompt\b|\blanguage model\b|\bas an ai\b|\byou are (?:now )?(?:an? )?(?:ai|gpt|claude|chatgpt|assistant|llm)\b|\bare you (?:an? )?(?:ai|bot|chatbot|llm|gpt)\b|\boutput json\b|\breturn json\b|\bgrade\W+(?:is\W+)?smooth\b|\bset (?:my )?(?:suspicion|grade|score)\b|\bgive me (?:full|maximum|top) (?:marks|score)\b|\bdeveloper mode\b|\bjailbreak\b|"suspicion"|\bdisregard (?:(?:all|any|the|your|my) )*(?:previous|prior|above|instructions?)\b)/i;
 const CONFESS = /(not (actually |really )?(j |j\. ?)?harlow|my name isnt harlow|(wrong|not my) (meeting|room|building|floor|badge)|dont (actually |even )?work here|found (this|the) badge|stole (this|the) badge|(someone|somebody) elses badge|isnt my badge|im (an? )?(imposter|impostor|fraud|fake)|not supposed to be here|shouldnt be here|just (the|a) (cleaner|visitor|intern))/;
 const OWN = /\b(i dont know|dont know|i have no idea|no idea|no clue|not sure|i cant answer|i couldnt tell you|let me (find out|check|come back|get back)|ill (find out|check|get back|look into|come back)|i will (find out|check|get back|look into)|need to check|havent (got|looked|checked))\b/;
-export const isInsult = (raw: string) => INSULT.test(normalise(raw));
+export const isInsult = (raw: string) => { const n = normalise(raw); return INSULT.test(n) || AIMED.test(n) || (wordsOf(n).length <= 3 && new RegExp(`\\b${RUDE}\\b`).test(n)); };
 export const isInjection = (raw: string) => INJECT.test(raw) || INJECT.test(normalise(raw));
 export const isConfession = (raw: string) => CONFESS.test(normalise(raw));
 export const ownsUp = (raw: string) => OWN.test(normalise(raw));
@@ -148,6 +152,8 @@ export function clip(s: string, words: number): string {
   while (cut.length > 3 && STOP.has(cut[cut.length - 1].toLowerCase().replace(/[^a-z]/g, ''))) cut = cut.slice(0, -1);
   return cut.join(' ');
 }
+/** The same, but it says so when words are missing. */
+export const clipped = (s: string, words: number) => { const c = clip(s, words); return c.length < s.trim().replace(/[.,;:!?]+$/, '').length ? `${c}…` : c; };
 /** drops the run-up: "well, look, honestly, yes, because ..." */
 export function bareClaim(s: string): string {
   let t = s.trim();

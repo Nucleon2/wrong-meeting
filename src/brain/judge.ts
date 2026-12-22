@@ -7,7 +7,7 @@ import { extractClaims, findContradiction, personIn, stillStands } from './claim
 import { addressed, doesNotKnow, offersToFind, praiseFor, saysWhen } from '../../api/_words.ts';
 import { AFTER } from './followup.ts';
 import {
-  buzzIn, capital, clip, concrete, find, hash, hedgesIn, isConfession, isInjection, isInsult, isNonsense, matchAny, normalise, numbersIn,
+  buzzIn, capital, clip, clipped, concrete, find, hash, hedgesIn, isConfession, isInjection, isInsult, isNonsense, matchAny, normalise, numbersIn,
   ownsUp, quotable, rng, similarity, vagueIn, whenIn, wordsOf,
 } from './text.ts';
 
@@ -135,10 +135,16 @@ export function judgeLocally(input: AnswerInput): Verdict {
 
   // floor 40 is kind to everybody
   if (floor === 40 && input.mode !== 'right') {
-    const list = !text ? notes.bad : isInsult(text) || isNonsense(text) ? notes.meh : vagueIn(n).length > 2 ? notes.meh : notes.ok;
+    const noise = !!text && (isInsult(text) || isNonsense(text));
+    // "Nor do I" only answers a no
+    const sureOfIt = notes.topic === 'know' && !/\b(no|nope|nah|not|dont|never|nobody|none|nothing|hardly|idea|clue|barely|sometimes|maybe)\b/.test(n) && !ownsUp(text);
+    const list = !text ? notes.bad : noise || sureOfIt || vagueIn(n).length > 2 ? notes.meh : notes.ok;
     const move = input.move === 'own' || ownsUp(text);
-    return done('smooth', pick(rand, move ? notes.ok : list), 'warm', -15, -15, !text ? 'You said nothing, and nobody minded.' : TRUE_THINGS[input.history.length % TRUE_THINGS.length], { claims: [] });
+    return done('smooth', pick(rand, move ? notes.ok : list), 'warm', -15, -15, !text ? 'You said nothing, and nobody minded.' : noise ? 'They let that one go. It has been a long night.' : sureOfIt ? 'Nobody quite believed it, and nobody minded.' : TRUE_THINGS[input.history.length % TRUE_THINGS.length], { claims: [] });
   }
+
+  // a row of elephants is not silence, but it is not an answer either
+  if (text && !/[\p{L}\p{N}]/u.test(text)) return pileOn(done('busted', pick(rand, L.NONSENSE[exec]), 'shocked', 19 * press, 12, 'You held up a picture. Somebody has to type these minutes.'), 0.45);
 
   if (!text && input.move !== 'own') {
     const before = input.history.filter((h) => !h.answer.trim()).length;
@@ -188,7 +194,7 @@ export function judgeLocally(input: AnswerInput): Verdict {
     const line = fill(pick(rand, options.filter((l) => size(l) <= Math.max(22, short))), words);
     const v = done(owns ? 'shaky' : 'busted', line, owns ? 'listening' : 'suspicious', (owns ? 9 : 27) * (press > 1 ? press : 1), owns ? 4 : 18,
       owns ? 'You changed your story, but you said so.' : `You said "${capital(clip(clash.claim.text, 9))}" before, and something else now.`,
-      { claims, usedClueIds, contradiction: { claimId: clash.claim.id, line: `Then: "${capital(clip(clash.was, 7))}". Now: "${capital(clip(clash.now, 7))}".` } });
+      { claims, usedClueIds, contradiction: { claimId: clash.claim.id, line: `Then: "${capital(clipped(clash.was, 12))}". Now: "${capital(clipped(clash.now, 12))}".` } });
     return pileOn(v, 0.6);
   }
 

@@ -1,6 +1,6 @@
 import type { AnswerInput, Claim } from '../contracts.ts';
 import type { QuestionNotes } from '../content/types.ts';
-import { bareClaim, capital, clauses, clip, concrete, normalise, numbersIn, quotable, whenIn, wordsOf } from './text.ts';
+import { bareClaim, capital, clauses, clip, clipped, concrete, normalise, numbersIn, quotable, whenIn, wordsOf } from './text.ts';
 
 const CITIES = 'zurich london paris berlin geneva tokyo dubai leeds bristol manchester glasgow edinburgh cardiff dublin belfast new york boston chicago toronto milan rome madrid lisbon oslo stockholm copenhagen helsinki vienna prague munich frankfurt amsterdam brussels singapore sydney melbourne mumbai delhi karachi lahore cairo lagos swindon slough croydon luton hull reading basingstoke'.split(' ');
 const NAMES = ['dale', 'colin', 'anika', 'marjorie', 'greg', 'lorraine', 'ravi', 'tom', 'gerald', 'deborah'];
@@ -121,6 +121,9 @@ function denies(old: Claim, n: string): boolean {
   return false;
 }
 
+/** The sentence that did the denying, not whatever came first. */
+const denial = (old: Claim, text: string) => clipped(text.split(/(?<=[.!?])\s+/).find((s) => denies(old, normalise(s))) ?? text, 12);
+
 /** "I have never worked in Zurich in my life", after the Zurich office. No judge has to agree with that one. */
 export function flatDenial(claims: Claim[], text: string): Claim | undefined {
   const n = normalise(text);
@@ -134,7 +137,7 @@ export function flatDenial(claims: Claim[], text: string): Claim | undefined {
 export function clashingPart(old: Claim, text: string, fresh: Claim[]): string | null {
   const n = normalise(text), o = normalise(`${old.text} ${old.value}`);
   if (!n) return null;
-  if (denies(old, n)) return clip(text, 9);
+  if (denies(old, n)) return denial(old, text);
   // saying a promise again is keeping it, unless the day moved
   const was = dateParts(o), now = dateParts(n), moved = (!!was.day && !!now.day && was.day !== now.day) || (!!was.month && !!now.month && was.month !== now.month) || (was.date !== undefined && now.date !== undefined && was.date !== now.date);
   if (old.kind === 'promise' && !moved && !/\b(cant|cannot|wont|will not|not going to|no plan|there is no|theres no|forget it|cancel\w*)\b/.test(n)) return null;
@@ -146,7 +149,7 @@ export function clashingPart(old: Claim, text: string, fresh: Claim[]): string |
     return sharesWord(o, c) || (cities.length > 0 && citiesIn(c).length > 0) || names.some((p) => new RegExp(`\\b${p}\\b`).test(c))
       || (moved && Object.values(dateParts(c)).some((x) => x !== undefined)) || (old.kind === 'number' && counted(c).some((x) => !x.of || counts.some((y) => !y.of || y.of === x.of)));
   });
-  return part ? clip(part, 12) : null;
+  return part ? clipped(part, 12) : null;
 }
 
 /** Everything that could be checked in the old claim turns up again in the new answer, so it is the same story. */
@@ -217,7 +220,7 @@ export function findContradiction(input: AnswerInput, fresh: Claim[], aboutClaim
   for (const old of input.claims) {
     if (old.status === 'contradicted' || stillStands(old, input.text)) continue;
     const about = aboutClaim === old.id;
-    if (denies(old, n) || (about && /\b(i never said|didnt say|never said|i lied|made (that|it) up|wasnt true|isnt true|not true|that was a lie)\b/.test(n))) return { claim: old, was: old.text, now: clip(input.text, 7) };
+    if (denies(old, n) || (about && /\b(i never said|didnt say|never said|i lied|made (that|it) up|wasnt true|isnt true|not true|that was a lie)\b/.test(n))) return { claim: old, was: old.text, now: denial(old, input.text) };
     const c = clashes(old, input, fresh, about);
     if (c) return { claim: old, ...c };
   }

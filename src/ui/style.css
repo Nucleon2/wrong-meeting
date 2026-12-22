@@ -50,7 +50,7 @@
 .wm-clock b{font:700 1.9em var(--type)}
 .wm-clock.high b{color:var(--red)}
 .wm-goal{padding:.3em .9em;font:700 .95em var(--type);text-align:center;border-top:2px solid var(--green)}
-.wm-floor{left:1.2em;bottom:.8em;padding:.4em .9em;border-left:.45em solid var(--brass);max-width:15em;display:flex;flex-direction:column}
+.wm-floor{left:1.2em;bottom:.8em;padding:.4em .9em;border-left:.45em solid var(--brass);max-width:24em;display:flex;flex-direction:column}
 .wm-floor b{font-family:var(--serif);font-weight:400;font-size:1.4em}
 .wm-floor span{font:400 .8em var(--type)}
 .wm-gear{position:absolute;right:1.2em;bottom:4.4em;pointer-events:auto;background:var(--paper);border:0;border-radius:2px;padding:.35em .7em;font:400 .8em var(--type)!important;box-shadow:0 .2em .5em rgba(0,0,0,.4)}
@@ -102,6 +102,7 @@
 .wm-copytext{font:400 .85em var(--type);background:#fffaf0;padding:.5em .8em;white-space:pre-wrap;user-select:text;-webkit-user-select:text;max-width:30em}
 .wm-pick{margin:.5em 0}
 .wm-pick small{display:block;font-size:.85em}
+.wm-pick .wm-advice{font:500 1.2em/1.25 var(--hand);color:#1d2c5c;margin:.15em 0 0}
 
 /* breathing */
 .wm-breathe{position:absolute;inset:0;display:grid;place-items:center;pointer-events:auto;background:rgba(8,12,14,.75);touch-action:none;user-select:none;-webkit-user-select:none;outline:0}

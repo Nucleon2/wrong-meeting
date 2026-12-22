@@ -16,6 +16,19 @@ AI lines and marks: `tests/AI-REVIEW.md`. Screenshots: `shots/play/`.
 | 6 | Fixed. The seated view is wider. |
 | 7 | On purpose. The first floor is there to teach. |
 
+## Third full review, 5:00 AM
+
+| Found | Now |
+|---|---|
+| The backup judge took "as an aid" and "a prompt reply" for talking to an AI, and "a dumb supplier" for an insult | Fixed, with 25 sentences in `tests/brain/check.ts` |
+| Floor 40 answered "Yes" with "Nor do I", and called nonsense honest | Fixed, with cases in `tests/brain/check.ts` |
+| The contradiction card stopped in the middle of a sentence | Fixed. It shows the sentence that clashes, and "…" if it is shortened. |
+| An answer of only emoji counted as silence | Fixed |
+| A dodge could be written down as a claim | Fixed |
+| Right Meeting: a missing comma, and a reply that gave your promise to somebody else | Fixed the comma. That kind of reply is switched off in this mode. |
+| The Right Meeting report left out the judge's best advice | Fixed |
+| Long job titles made the floor card touch the nerves card | Fixed |
+
 ## Second full review, 4:00 AM
 
 | Found | Now |

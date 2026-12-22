@@ -40,7 +40,8 @@ export function oneQuestion(raw: string, about: string): string {
       .replace(/\b(is|was|does|has) (?:he|she)\b/gi, (_, v: string) => `${keep(v, ({ is: 'are', was: 'were', does: 'do', has: 'have' } as Record<string, string>)[v.toLowerCase()])} they`)
       .replace(/\b(?:he|she)\b/gi, (m) => keep(m, 'they')).replace(/\bhim\b/gi, 'them').replace(/\b(?:his|her)\b(?= \w)/gi, (m) => keep(m, 'their')).replace(/\bher\b/gi, 'them');
   }
-  return s;
+  return s.replace(/^(sorry(?: to ask)?|okay|right) (?=(?:what|how|who|why|when|where|which|is|are|do|does|did|can|could|will|would|if)\b)/i, '$1, ')
+    .replace(/^((?:(?:so|and|okay|sorry),? )?if [^,?]{6,60}?) (?=(?:what|how|who|why|when|where|which)\b)/i, '$1, ');
 }
 
 /** checks what the model wrote and gives every part a stable id */

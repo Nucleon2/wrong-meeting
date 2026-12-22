@@ -7,7 +7,7 @@ import { followUp } from './followup.ts';
 import { judgeLocally, notesOf, promiseFrom, resetLines, steady } from './judge.ts';
 import { Mic } from './mic.ts';
 import { buildReport } from './report.ts';
-import { capital, clip, similarity } from './text.ts';
+import { capital, clipped, similarity } from './text.ts';
 
 const hasWords = (s: string) => /[\p{L}\p{N}]/u.test(s);
 /** the server gives up at 4.5 s; they are writing in their pads meanwhile */
@@ -35,7 +35,7 @@ export function settle(input: AnswerInput, live: Verdict, local: Verdict): Verdi
       const now = old && clashingPart(old, input.text, v.claims);
       // two things that have nothing to do with each other: their line would accuse you of it, so it goes as well
       if (!now) return local;
-      v.contradiction.line = `Then: "${capital(clip(old.text, 12))}". Now: "${capital(now)}".`;
+      v.contradiction.line = `Then: "${capital(clipped(old.text, 12))}". Now: "${capital(now)}".`;
     }
   }
   // a flat denial of something in the notebook is caught, even when the judge was too polite to mention it
@@ -44,7 +44,8 @@ export function settle(input: AnswerInput, live: Verdict, local: Verdict): Verdi
   if (v.grade === 'busted' && local.grade === 'smooth' && !v.contradiction) { v.grade = 'shaky'; v.suspicion = 8; v.nerves = 5; v.reactions[0].mood = 'neutral'; }
   if (input.move === 'own' && !input.ownUsed && !v.claims.some((c) => c.kind === 'promise')) v.claims = [promiseFrom(input, notesOf(input)), ...v.claims].slice(0, 2);
   // the local reading of the notebook is exact, so it fills in what the model leaves out
-  if (!v.claims.length && local.claims.length) v.claims = local.claims;
+  // (a dodge is not a claim: nobody should be quoted later for not answering)
+  if (!v.claims.length && local.claims.length && v.grade === 'smooth') v.claims = local.claims;
   if (old && v.grade === 'smooth' && about === old.id && !v.claims.some((c) => c.id === old.id)) v.claims = [...v.claims, { ...old, status: 'kept' }];
   v.usedClueIds = [...new Set([...v.usedClueIds, ...local.usedClueIds])];
   return v;
@@ -159,7 +160,7 @@ export function createBrain(): Brain {
       // The answer may have been sent while the microphone was still working out the last words.
       const late = (await mic.late()).trim();
       if (late && (!hasWords(input.text) || (late.length > input.text.length && similarity(late.slice(0, input.text.length), input.text) > 0.6))) input.text = late;
-      else if (!hasWords(input.text)) input.text = '';
+      else if (!hasWords(input.text) && !/\p{Extended_Pictographic}/u.test(input.text)) input.text = '';
       const v = await decide(input);
       grades.set(gradeKey(input), v.grade);
       sitting = input.deck;

@@ -105,7 +105,7 @@ export async function POST(req: Request): Promise<Response> {
   if (!parsed.success) return json({ error: 'bad request' }, 400);
   const refused = await gate(req, 'meeting');
   if (refused) return refused;
-  const r = parsed.data, shapes = freshShapes(r.shapes);
+  const r = parsed.data, shapes = freshShapes(r.mode === 'right' ? [...(r.shapes ?? []), 1] : r.shapes);
   const started = Date.now();
   const won = await firstUsable(req.signal, async (order, signal) => {
     const [model, ...models] = order;

@@ -79,13 +79,14 @@ Every answer is graded, and the grade moves two meters.
 | Grade | What earns it | Security's suspicion | Your nerves |
 |---|---|---|---|
 | **Smooth** | You answered the question with something specific, believable or not | down about 6 to 17 | down |
-| **Shaky** | You dodged it, hedged, or answered a different question | up about 5 to 15 | up |
-| **Busted** | You contradicted your own story, or gave them nothing | up about 18 to 31 | up a lot |
+| **Shaky** | You hedged, or answered a different question | up about 5 to 15 | up |
+| **Busted** | You contradicted your own story, dodged the question, or gave them nothing | up about 18 to 31 | up a lot |
 
 - Using a clue you found makes a smooth answer worth more. A wrong fact only counts against you if you had found the right one.
+- Floor 40 is written in advance and kind to everybody. Nothing you say up there can sink you.
 - Long silences raise both meters. If your nerves reach 100 you go blank and have to breathe before you can speak.
 - **Own it** works once per meeting. The second time they notice.
-- The higher the floor, the less sure of you they are before each question. At 100, security walks you out, and you can try that floor again. If your first three answers are all Busted, they don't wait for 100.
+- The higher the floor, the less sure of you they are before each question, and a bad answer counts for up to half as much again. At 100, security walks you out, and you can try that floor again. If your first three answers are all Busted, they don't wait for 100.
 
 ## How the meetings are made and checked
 

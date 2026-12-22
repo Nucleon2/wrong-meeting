@@ -45,7 +45,7 @@ export const SILENCE: Bank = {
 export const NONSENSE: Bank = {
   marjorie: ['Is... is Harlow all right?', 'Would somebody fetch Harlow some water. And a chair. A lower one.'],
   dale: ['Is that Swiss? Say something else in Swiss!', 'Same, buddy. Some days that\'s all that comes out.'],
-  anika: ['I believe that was a small stroke, or branding.', 'Let the record show a noise.'],
+  anika: ['I believe that was either a noise or a brand name.', 'Let the record show a noise.'],
   colin: ['I\'ll put that in the notes exactly as you said it. How are you spelling it?', 'I\'ve had emails like that. From payroll.'],
 };
 
