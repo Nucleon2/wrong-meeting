@@ -30,8 +30,8 @@ def per(shape, sy, sx, seed):           # periodic smooth noise
     z = np.random.default_rng(seed).normal(0, 1, shape); fy, fx = np.fft.fftfreq(shape[0])[:, None] * shape[0], np.fft.fftfreq(shape[1])[None] * shape[1]
     z = np.fft.ifft2(np.fft.fft2(z) * np.exp(-(fy / sy) ** 2 - (fx / sx) ** 2)).real; return (z - z.mean()) / z.std()
 band = .5 * np.sin(2 * np.pi * (v * 2 + .1)) + .55 * np.sin(2 * np.pi * (v * 5 + .4)) + .25 * np.sin(2 * np.pi * (v * 9 + .7)) + .12 * per((h_, w_), 9, 1.01, 2)
-m = np.exp(.50 * band + .06 * per((h_, w_), 230, 1.01, 5)); m /= m.mean()
-base, hot = lin('#98794A'), lin('#EEDDB6'); k = np.clip((m - 1.1) / 1.2, 0, 1)[..., None]
+m = np.exp(.17 * band + .085 * per((h_, w_), 230, 1.01, 5)); m /= m.mean()
+base, hot = lin('#987C40'), lin('#EAD494'); k = np.clip((m - 1.0) / .9, 0, 1)[..., None]
 c = base * m[..., None] * (1 - k * .5) + hot * k * .5
 Image.fromarray((np.clip(1.055 * np.clip(c, 0, 1) ** (1 / 2.4) - .055, 0, 1) * 255).astype('u1')).save(os.path.join(T, 'brass_c.jpg'), quality=93)
 # live paper pictures, stored square: uvs run 0..1 anyway, and Blender's uv packer stretches islands to match a picture that is not square

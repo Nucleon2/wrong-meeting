@@ -8,7 +8,7 @@ WINDOWS = []; MIRRORS = []
 # ---------------------------------------------------------------- office shell
 with zone('office'):
     with pri(.8):
-        grid_floor('floor.polished', -1.25, 1.25, 0, 11.2, 1.25, seed=3, joint='brass')
+        grid_floor('floor.polished', -1.25, 1.25, 0, 11.2, 1.25, seed=3, joint='brass', book=True)
         for sx in (-1, 1): box('brass', (sx * 1.262, -.045, 5.6), (.024, .1, 11.2), r=.002)
         box('carpet', (-4.637, -.046, 5.6), (6.726, .1, 11.2), r=0, grain='z')
         box('carpet', (2.88, -.046, 5.6), (3.212, .1, 11.2), r=0, grain='z')
@@ -374,12 +374,13 @@ with zone('office', 1.1):
 
 # ================================================================ lobby
 with zone('lobby'):
-    with pri(.9): grid_floor('floor.polished', -5, 5, 11.2, 17.2, 1.25, seed=8, joint='walnut_dark')
+    with pri(.9): grid_floor('floor.polished', -5, 5, 11.2, 17.2, 1.25, seed=8, joint='walnut_dark', book=True, centre=False)
+    box('brass', (0, -.0488, 12.42), (.01, .1, 2.44), r=0)       # a brass line from the monogram all the way to the boardroom doors
     for x in (-1.25, 1.25): box('brass', (x, -.0488, 14.1), (.024, .1, 6.2), r=0)
     for x in (-3.75, 3.75): box('brass', (x, -.0488, 14.1), (.014, .1, 6.2), r=0)
     for z in (12.4, 16.0): box('brass', (0, -.0487, z), (7.5, .1, .014), r=0)
-    for r_ in (.62, .54): tube('brass', arc((0, -.003, 14.1), r_, 0, 360, 48, 'xz')[:-1], .0065, 6, closed=True)     # monogram set into the stone
-    text('brass', 'V&P', (0, .0004, 14.1), .42, .002, rot=(-90, 0, 0), fnt=CASLON)
+    for r_ in (.56, .49): tube('brass', arc((0, -.003, 14.2), r_, 0, 360, 48, 'xz')[:-1], .0065, 6, closed=True)     # monogram set into the stone
+    text('brass', 'V&P', (0, .0004, 14.2), .38, .002, rot=(-90, 0, 0), fnt=CASLON)
     with pri(.4): box('ceiling', (0, LH + .05, 14.1), (10, .1, 6.2), r=0)
     with pri(.6):
         for sz in (11.5, 16.75): box('plaster', (0, LH - .06, sz), (10, .12, .5), r=.02)
@@ -528,7 +529,7 @@ with zone('lobby'):
 # ================================================================ lift cab
 CW, CZ0, CZ1, CH = 1.1, 17.24, 19.0, 2.55
 with zone('lift'):
-    grid_floor('floor.polished', -1.15, 1.15, 17.2, 19.05, 1.16, seed=5); box('brass', (0, -.049, 17.17), (1.36, .1, .09), r=.001)
+    grid_floor('floor.polished', -1.15, 1.15, 17.2, 19.05, 1.16, seed=5, book=True); box('brass', (0, -.049, 17.17), (1.36, .1, .09), r=.001)
     for r_ in (.42, .37): tube('brass', arc((0, -.003, 18.12), r_, 0, 360, 40, 'xz')[:-1], .005, 4, closed=True)
     box('ceiling', (0, CH + .05, 18.1), (2.3, .1, 1.9), r=0)
     box('emit.opal', (0, CH - .012, 18.12), (1.3, .02, .95), r=.004)        # opal ceiling panel in a brass grid

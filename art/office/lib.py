@@ -421,20 +421,25 @@ def cull(statics, movers, reach=.035, big=.12):
     print(f'[office] culled {gone} of {total} faces in {time.time() - t0:.1f}s')
 
 
-def grid_floor(material, x0, x1, z0, z1, size, y=0.0, seed=1, name='floor', joint=None):
-    """polished slabs: one connected surface, every slab with its own turn of the marble. joint = material for thin inlay lines"""
+def grid_floor(material, x0, x1, z0, z1, size, y=0.0, seed=1, name='floor', joint=None, book=False, centre=True):
+    """polished slabs: one connected surface, every slab with its own turn of the marble. joint = material for thin inlay lines, book = book-matched: slabs mirror each other about the centre line, centre = joint on that line too"""
     q = random.Random(seed); nx = max(1, round((x1 - x0) / size)); nz = max(1, round((z1 - z0) / size)); t = TILE.get(material, 1.3)
     bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap'); V_ = [[bm.verts.new((x0 + (x1 - x0) * i / nx, y, z0 + (z1 - z0) * j / nz)) for i in range(nx + 1)] for j in range(nz + 1)]
+    turn = {}
     for j in range(nz):
         for i in range(nx):
-            f = bm.faces.new((V_[j][i], V_[j + 1][i], V_[j + 1][i + 1], V_[j][i + 1])); r = q.randrange(4); ou, ov = q.random(), q.random(); c = f.calc_center_median()
+            f = bm.faces.new((V_[j][i], V_[j + 1][i], V_[j + 1][i + 1], V_[j][i + 1])); flip = book and i >= nx / 2; key = (j, nx - 1 - i if flip else i)
+            if key not in turn: turn[key] = (q.randrange(4), q.random(), q.random())
+            r, ou, ov = turn[key]; c = f.calc_center_median()
             for lo in f.loops:
-                a, b = lo.vert.co.x - c.x, lo.vert.co.z - c.z
+                a, b = (lo.vert.co.x - c.x) * (-1 if flip else 1), lo.vert.co.z - c.z
                 for _ in range(r): a, b = -b, a
                 lo[uvl].uv = (a / t + ou, b / t + ov)
     bm.normal_update(); o = finish(bm, name, material, keep_uv=True, sharp=30)
     if joint:
-        for i in range(1, nx): box(joint, (x0 + (x1 - x0) * i / nx, y - .0036, (z0 + z1) / 2), (.006, .01, z1 - z0), r=0)
+        for i in range(1, nx):
+            if not centre and i * 2 == nx: continue
+            box(joint, (x0 + (x1 - x0) * i / nx, y - .0036, (z0 + z1) / 2), (.006, .01, z1 - z0), r=0)
         for j in range(1, nz): box(joint, ((x0 + x1) / 2, y - .0037, z0 + (z1 - z0) * j / nz), (x1 - x0, .01, .006), r=0)
     return o
 

@@ -36,11 +36,11 @@ export async function record(scene, { fps = 60, width = 1920, height = 1080, qua
   await page.addInitScript({ path: path.join(root, 'video/lib/clock.js') });
 
   // NOAI=1: refuse AI posts so a dry run costs no credit (the local judge answers). Never for final footage.
-  if (process.env.NOAI) { await page.route('**/api/{meeting,speak,listen,deck}', (r) => (r.request().method() === 'POST' ? r.abort() : r.fallback())); log.noai = true; }
+  if (process.env.NOAI) { await page.route('**/api/{meeting,speak,listen,deck}', (r) => (r.request().method() === 'POST' ? r.abort() : r.fallback())); }
   const cdp = await context.newCDPSession(page);
   const dt = 1000 / fps;
   let ff = null, frames = 0, recording = false, from = null, to = null, stalls = 0;
-  const log = { name, fps, url: BASE, marks: [], sounds: [], errors };
+  const log = { name, fps, url: BASE, noai: !!process.env.NOAI, marks: [], sounds: [], errors };
 
   async function settle() {
     const t0 = Date.now();

@@ -160,7 +160,7 @@ export class Run {
         if (a.move === 'askback') { askUsed = true; await this.react(v, false); continue; }
         if (a.move === 'own') ownUsed = true;
         this.answers.push(input);
-        this.graded.push({ exec: q.exec, question: q.text, answer: a.text, grade: v.grade, why: v.why });
+        this.graded.push({ exec: q.exec, question: q.text, answer: input.text, grade: v.grade, why: v.why });
         await this.react(v, true);
         finished = true;
         if (this.suspicion >= 100 && this.opts.mode !== 'right') {
@@ -186,7 +186,8 @@ export class Run {
     if (final) { ui.stamp(v.grade, v.why); audio.play('stamp'); }
     // The higher you go, the less a wobble is forgiven. Floor 40 is kind.
     const strict = this.opts.mode === 'climb' && this.floorIndex < 4 ? 1 + this.floorIndex * 0.16 : 1;
-    this.suspicion = clamp(this.suspicion + (v.suspicion > 0 ? v.suspicion * strict : v.suspicion));
+    // Higher up they punish more and forgive less.
+    this.suspicion = clamp(this.suspicion + (v.suspicion > 0 ? v.suspicion * strict : v.suspicion * (2 - strict)));
     this.nerves = clamp(this.nerves + v.nerves);
     if (v.contradiction) {
       audio.play('sting.contradiction');
@@ -194,7 +195,11 @@ export class Run {
       if (c) c.status = 'contradicted';
       ui.notebook.contradict(v.contradiction.claimId);
     } else if (final) audio.play(v.grade === 'smooth' ? 'sting.smooth' : 'sting.shaky');
-    for (const c of v.claims) { if (!this.claims.some((x) => x.id === c.id)) { this.claims.push(c); ui.notebook.write(c); } }
+    for (const c of v.claims) {
+      const known = this.claims.find((x) => x.id === c.id);
+      if (!known) { this.claims.push(c); ui.notebook.write(c); }
+      else if (known.status !== 'contradicted') Object.assign(known, c);
+    }
     const mood = v.grade === 'smooth' ? 'pleased' : v.grade === 'shaky' ? 'neutral' : 'suspicious';
     for (const e of EXECS) if (!v.reactions.some((r) => r.exec === e)) { cast.setMood(e, mood); cast.look(e, v.grade === 'smooth' ? 'player' : pick(EXECS, this.r)); }
     if (v.reactions[1]) void this.talk.prepare(v.reactions[1].exec, v.reactions[1].line);

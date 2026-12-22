@@ -232,8 +232,8 @@ export class Room {
             coolLight*pow(texture2D(coolMap,vLightMapUv).rgb,vec3(decodeGamma)));
           // Keep enough indirect light in dark corners to read clues.
           float office=smoothstep(-.2,.5,p.z);
-          lighting+=warmLight*mix(.066,.08,office)+coolLight*mix(.045,.06,office);
-          lighting+=metalnessFactor*warmLight*.12;
+          lighting+=warmLight*mix(.066,.06,office)+coolLight*mix(.045,.045,office);
+          lighting+=metalnessFactor*warmLight*.16;
         `:`
           vec3 source=p.z<0.?vec3(0.,2.68,clamp(floor((p.z+4.75)/2.05+.5),-1.,1.)*2.05-4.75):
             p.z<11.?vec3(sign(p.x)*3.24,2.87,clamp(floor((p.z-1.65)/3.65+.5),0.,2.)*3.65+1.65):
@@ -248,7 +248,7 @@ export class Room {
         `}
         outgoingLight=diffuseColor.rgb*lighting*mix(.51,1.,getShadowMask())+totalEmissiveRadiance;
         vec3 h=normalize(eye+vec3(.13,.87,.47));
-        outgoingLight+=warmLight*pow(clamp(dot(n,h),0.,1.),32.)*(.011+.03*metalnessFactor);
+        outgoingLight+=warmLight*pow(clamp(dot(n,h),0.,1.),32.)*(.014+.085*metalnessFactor);
         outgoingLight+=diffuseColor.rgb*projector*power*${b?.screen?
           'decodeRange*pow(texture2D(screenMap,vLightMapUv).rgb,vec3(decodeGamma))':
           'pool(p,n,vec3(-2.4,1.8,-6.9))*2.8'};
@@ -333,7 +333,7 @@ export class Room {
     const pressure=T.MathUtils.smoothstep(d.suspicion,.47,1)
     u.warmLight.value.copy(this.layers[0]).multiplyScalar(power*(1-.24*d.panic))
     u.warmLight.value.g*=1+.11*d.panic;u.warmLight.value.b*=1+.4*d.panic
-    u.coolLight.value.copy(this.layers[1]).multiplyScalar(1+flash*5)
+    u.coolLight.value.copy(this.layers[1]).multiplyScalar(1+flash*5+(1-power)*.7)
     u.skyTop.value.copy(this.layers[2]);u.horizon.value.copy(this.layers[3]);u.haze.value.copy(this.layers[4])
     this.fill.color.copy(u.coolLight.value);this.fill.groundColor.copy(u.warmLight.value);this.fill.intensity=.83-.45*pressure
     this.rim.color.copy(u.coolLight.value);this.rim.intensity=1.82

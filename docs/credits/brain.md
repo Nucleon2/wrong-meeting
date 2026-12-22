@@ -11,8 +11,8 @@
 | Voices | Microsoft MAI-Voice 2.1 Flash and its siblings | Stock voices offered by Microsoft: Emily (Marjorie), Grant (Dale), Priya (Anika), Harry (Colin), Jasper (the real Harlow), Sage (narrator). No real person was cloned. |
 | Speech to text, only if the browser cannot do it | Microsoft MAI-Transcribe 2, then 2.5, then `spacexai/grok-stt` | |
 
-**Recordings.** The files in `public/audio/lines` were made with the same Microsoft voices by `tests/brain/record.ts`. `fish-audio/transcribe-2-pro` was used once, to find where each line starts and ends.
+**Recordings.** The files in `public/audio/lines` were made with the same Microsoft voices by `tests/brain/record.ts`. `fish-audio/transcribe-2-pro` was used to find where each line starts and ends, and to check the finished files.
 
 **Sound, pictures, code from others.** None in these folders. Libraries: `ai`, `zod`, `@vercel/functions`.
 
-**What happens to a player's words.** A typed or spoken answer goes to the models above to be judged, and is not stored by the game. With browser recognition, the browser's own maker does the listening (Chrome sends audio to Google). Otherwise the recording goes to `api/listen` and is dropped after the reply. Visitor limits use a one-way code of the address that changes every day.
+**What happens to a player's words.** A typed or spoken answer goes to the models above to be judged, and is not stored by the game. The speech made for an improvised reaction is kept for up to a week so the same line is not paid for twice; it holds the executive's words, which may quote the player. With browser recognition, the browser's own maker does the listening (Chrome sends audio to Google). Otherwise the recording goes to `api/listen` and is dropped after the reply. Visitor limits use a one-way code of the address that changes every day.
