@@ -24,6 +24,7 @@ AI lines and marks: `tests/AI-REVIEW.md`. Screenshots: `shots/play/`.
 | Floor 40 answered "Yes" with "Nor do I", and called nonsense honest | Fixed, with cases in `tests/brain/check.ts` |
 | The contradiction card stopped in the middle of a sentence | Fixed. It shows the sentence that clashes, and "…" if it is shortened. |
 | An answer of only emoji counted as silence | Fixed |
+| "We never paid forty pounds" passed as the same story as "We paid forty pounds" | Fixed, with eight cases in `tests/brain/check.ts` |
 | A dodge could be written down as a claim | Fixed |
 | Right Meeting: a missing comma, and a reply that gave your promise to somebody else | Fixed the comma. That kind of reply is switched off in this mode. |
 | The Right Meeting report left out the judge's best advice | Fixed |
