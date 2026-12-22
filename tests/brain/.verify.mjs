@@ -25,7 +25,7 @@ for (let i = from; i < Math.min(to, files.length); i += 40) {
     const [w, t] = text[f.slice(0, -4)] ?? ['?', '(no such line any more)'];
     const a = normalise(t).split(/[^a-z0-9]+/).filter(Boolean), b = new Set(normalise(heard).split(/[^a-z0-9]+/));
     const hit = a.filter((x) => b.has(x)).length / a.length, extra = Math.max(0, b.size - a.length);
-    if (hit < 0.75 || extra > 3 || !b.has(a.at(-1)) || !b.has(a[0])) worst.push(`${hit.toFixed(2)} +${extra} ${w} ${f} [${t}] heard [${heard}]`);
+    if (hit < 0.75 || extra > 3 || [...b].filter(Boolean)[0] !== a[0] || normalise(heard).split(/[^a-z0-9]+/).filter(Boolean).at(-1) !== a.at(-1)) worst.push(`${hit.toFixed(2)} +${extra} ${w} ${f} [${t}] heard [${heard}]`);
   });
 }
 console.log(files.length, 'files', Object.keys(VOICES).length, 'in map;', worst.length, 'to look at'); console.log(worst.join('\n'));

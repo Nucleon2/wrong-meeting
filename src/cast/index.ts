@@ -44,6 +44,8 @@ export function createCast(): Cast & { actors: Partial<Record<ExecId, Actor>>; f
           return c.z > 0.4 ? eyeLine.clone() : c;
         }
         case 'slide': return new T.Vector3(-2.95, 1.75, -7.9);
+        // whoever has just walked in behind the player
+        case 'door': return new T.Vector3(0.55, 1.62, 0.7);
         case 'window': return new T.Vector3(1.6, 1.9, -9);
         case 'notes': return from.pup.root.localToWorld(new T.Vector3(from.st.pad[0], from.st.table, from.st.pad[1]));
         case 'away': return from.pup.root.localToWorld(new T.Vector3(from.id === 'dale' ? -2 : 2, 1.25, 1.4));

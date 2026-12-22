@@ -116,6 +116,7 @@ export class Lens {
   private final=new FullScreenQuad(new T.ShaderMaterial({uniforms:this.params,vertexShader,fragmentShader:finish,depthTest:false,depthWrite:false}))
   private lastCamera=new T.PerspectiveCamera()
   private clip=new T.Matrix4()
+  private motion=new T.Vector3()
   private pose=-1
   private lastTime=-10
   canReuse(room:Room,pose:number){
@@ -124,7 +125,12 @@ export class Lens {
     if(q===2||pose!==this.pose||d.clock<=this.lastTime||room.uniforms.flash.value>.01||
       d.mode==='cinematic'||d.zone==='lift'||d.animating||d.focus)return false
     const low=q===0
-    return cam.position.distanceToSquared(last.position)<(low?.0026:.000006)&&
+    // Between puppet poses a small forward step is safe to reproject. Keep
+    // fresh depth on medium for strafing past a desk or turning a corner.
+    const delta=this.motion.copy(cam.position).applyMatrix4(last.matrixWorldInverse)
+    const forward=d.mode==='walk'&&delta.z<0&&delta.x**2+delta.y**2<.000144
+    const limit=forward&&low?.103:(low||forward?.051:.00245)
+    return delta.lengthSq()<limit*limit&&
       cam.quaternion.angleTo(last.quaternion)<(low?.012:.003)&&Math.abs(cam.fov-last.fov)<(low?.5:.12)
   }
   resize(w:number,h:number,quality:number){

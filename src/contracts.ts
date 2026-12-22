@@ -17,7 +17,7 @@ export type HotspotId =
   | 'phone' | 'directory' | 'deskphoto' | 'trophy' | 'coffee' | 'watercooler';
 export type SpotId = 'spawn.lift' | 'player.seat' | 'title' | 'lobby' | 'office' | 'door' | (string & {});
 export type Mood = 'neutral' | 'listening' | 'notes' | 'suspicious' | 'pleased' | 'amused' | 'shocked' | 'bored' | 'warm';
-export type Look = ExecId | 'player' | 'slide' | 'notes' | 'window' | 'away';
+export type Look = ExecId | 'door' | 'player' | 'slide' | 'notes' | 'window' | 'away';
 export type Gesture = 'nod' | 'shake' | 'lean' | 'leanback' | 'write' | 'point' | 'clap' | 'sip' | 'laugh' | 'glance';
 
 export interface Theme {
@@ -337,7 +337,7 @@ export interface AudioDirector {
   play(id: SoundId, opts?: { at?: [number, number, number]; gain?: number; rate?: number }): void;
   music(cue: 'none' | 'title' | 'explore' | 'meeting' | 'caught' | 'promoted' | 'ending'): void;
   /** resolves its duration before playing so the mouth can match */
-  speak(exec: ExecId, opts: { text: string; src?: Blob | string | null }): Promise<{ durationMs: number; level(): number; done: Promise<void>; stop(): void }>;
+  speak(exec: Speaker, opts: { text: string; src?: Blob | string | null }): Promise<{ durationMs: number; level(): number; done: Promise<void>; stop(): void }>;
   listener(position: [number, number, number], forward: [number, number, number]): void;
   setVolumes(v: { volume: number; music: number; voices: boolean }): void;
 }

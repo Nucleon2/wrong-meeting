@@ -2,6 +2,7 @@
  * Records the written lines once, in the same voices the live game uses.
  *   node --env-file=.env.local tests/brain/record.ts --chars 6000
  * Several lines go into one request (the account allows five a minute), then they are cut apart by word times.
+ *   ... --only 1gw9i73i8z records one file again
  * Safe to stop and start: lines that already have a file are skipped.
  */
 import { spawnSync } from 'node:child_process';
@@ -39,7 +40,10 @@ for (const q of climb) { add(q.exec, q.wrong); for (const l of q.hit) add(q.exec
 for (const q of rest) { add(q.exec, q.give); for (const l of [...q.bad, ...q.hit]) add(q.exec, l); }
 
 const done = new Set(readdirSync(DIR).filter((f) => f.endsWith('.mp3')).map((f) => f.slice(0, -4)));
-const todo = list.filter((l) => !done.has(lineKey(l.who, l.text)));
+// --only key,key records those lines again, each alone
+const only = arg('only', '').split(',').filter(Boolean);
+const todo = list.filter((l) => (only.length ? only.includes(lineKey(l.who, l.text)) : !done.has(lineKey(l.who, l.text))));
+for (const l of only.length ? todo : []) alone.add(l.text);
 console.log(`${list.length} lines, ${done.size} recorded, ${todo.length} to go, ${todo.reduce((n, l) => n + l.text.length, 0)} characters`);
 
 const save = () => {

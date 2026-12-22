@@ -1,4 +1,4 @@
-import type { AudioDirector, Brain, Cast, Engine, ExecId, Mood, Ui } from '../contracts';
+import type { AudioDirector, Brain, Cast, Engine, ExecId, Mood, Speaker, Ui } from '../contracts';
 
 export interface Parts { engine: Engine; cast: Cast; ui: Ui; brain: Brain; audio: AudioDirector }
 export const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -39,6 +39,16 @@ export class Talk {
     this.skip = null;
     voice?.stop(); mouth.stop();
     if (!opts.hold) { await wait(260); ui.caption(null, ''); }
+  }
+  /** Somebody without a puppet: the narrator, or Harlow in the doorway behind you. */
+  async offstage(speaker: Speaker, text: string, recorded?: string) {
+    const { ui, audio } = this.p;
+    ui.caption(speaker, text);
+    const voice = recorded && ui.settings().voices ? await audio.speak(speaker, { text, src: recorded }).catch(() => null) : null;
+    const ms = Math.max(voice?.durationMs ?? 0, 1100 + text.length * 48);
+    await Promise.race([wait(ms), new Promise<void>((r) => setTimeout(() => (this.skip = r), 350))]);
+    this.skip = null; voice?.stop();
+    ui.caption(null, ''); await wait(250);
   }
   async narrate(text: string, ms = 900 + text.length * 48) {
     this.p.ui.caption('narrator', text);

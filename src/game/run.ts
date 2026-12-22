@@ -311,10 +311,13 @@ export class Run {
     const { engine, cast, audio, ui } = this.p;
     audio.music('ending');
     this.nerves = 10; this.suspicion = 0;
+    let arrived = false;
     for (const l of ENDING) {
       if (l.speaker === 'harlow' || l.speaker === 'narrator' || l.speaker === 'you') {
-        if (l.speaker === 'harlow') { audio.play('door'); void engine.openBoardroom(true); EXECS.forEach((e) => cast.look(e, 'away')); }
-        ui.caption(l.speaker, l.text); await wait(1200 + l.text.length * 50); ui.caption(null, '');
+        // Harlow turns up in the doorway behind you, so four faces look past your shoulder.
+        if (l.speaker === 'harlow') { if (!arrived) { arrived = true; audio.play('door'); void engine.openBoardroom(true); await wait(500); } EXECS.forEach((e) => cast.look(e, 'door')); engine.lookAt(null, 1.2); }
+        if (l.speaker === 'narrator') { engine.lookAt('window', 3); await wait(900); }
+        await this.talk.offstage(l.speaker, l.text, l.audio);
       } else await this.talk.say(l.speaker, l.text, l.mood ?? 'warm', { recorded: l.audio });
     }
     EXECS.forEach((e) => { cast.setMood(e, 'warm'); cast.gesture(e, 'laugh'); });

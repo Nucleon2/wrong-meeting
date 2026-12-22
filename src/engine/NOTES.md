@@ -60,3 +60,21 @@ Panic tested in the real meeting with engine nerves and suspicion both forced to
 Live game exit checks use the cast and world from port 5180, starting on Marjorie. The camera jolts out of the chair, dips at the threshold and settles into the lift before the doors meet. See exit-910, exit-2050, exit-3860 and exit-4522 in shots/engine. The outer faces disappear behind the doorframe as the boardroom recedes. The live title uses a new position for landscape with the menu at left. Portrait uses the center strip above its bottom menu. Checked at 1600×900 and 390×844.
 
 Preload compiles for the linear HDR target, uploads material and baked textures with initTexture, compiles actor programs against the room, then draws all visible geometry into a tiny target in start() under the loader. Clues and slide canvases become available later and upload when supplied. The live service lacks KHR_parallel_shader_compile, so it uses compile on this path. The port 5180 cold tour at 1080p high held 69 programs, 108 textures and 229 geometries across spawn.lift, lobby, office, printer, axis and player.seat. CPU submission from __step was 1.4–2.6 ms for those first visits. This does not measure display latency. The full run also reached floor 36's meeting.
+
+## Final retest
+
+The title screen dims the projector behind the menu and holds focus across both rows of faces. Added five more stepped towers at the far edge of town and raised the visibility of their obstruction lights to give the higher floors a horizon.
+
+Fresh 1920×1080 live profiling after the camera, lens, skyline and preload work, same GPU and 72-frame method as above. Mean timings are below budget. Individual frames on low still exceed 1.2 ms. Rounded component sums may differ from totals.
+
+| View | Quality | City / reflection / main / bloom / lens (ms) | Mean | p90 |
+| --- | --- | --- | ---: | ---: |
+| Title | high | .080/.351/1.370/.087/.120 | 2.008 | 2.755 |
+| | medium | .005/.055/.205/.004/.216 | .486 | 1.707 |
+| | low | .002/.033/.243/.030/.167 | .475 | 1.744 |
+| Office | high | .021/.086/1.487/.018/.057 | 1.669 | 2.002 |
+| | medium | .004/.059/.365/.005/.047 | .481 | 1.481 |
+| | low | .002/0/.450/.143/.045 | .640 | 1.549 |
+| Meeting | high | .078/.127/.895/.024/.108 | 1.231 | 1.480 |
+| | medium | .006/.078/.180/.167/.156 | .586 | 1.389 |
+| | low | .054/.038/.129/.151/.277 | .649 | 2.502 |

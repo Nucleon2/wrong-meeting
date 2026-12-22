@@ -19,10 +19,11 @@ export function createEngine():Engine {
   let renderer:T.WebGLRenderer, started=false, fixed=params.has('fixed')||params.has('shot'),last=0
   const callbacks=new Set<(dt:number,t:number)=>void>()
   let quality=2,city:City,stage:Stage,shadowPose=-1
-  let automatic=true, sampleTime=0, frames=0, settle=.38
+  let automatic=true, sampleTime=0, frames=0, settle=.38, calibration=0
   // A single direction per session avoids alternating resolutions near a threshold.
   function adapt(dt:number){
-    if(!automatic||fixed||document.hidden||dt<=0||!quality)return
+    if(!automatic||fixed||document.hidden||dt<=0||!quality||calibration>=2.8)return
+    calibration+=dt
     if(settle>0){settle-=dt;return}
     sampleTime+=dt;frames++
     if(sampleTime<.86)return
@@ -134,7 +135,7 @@ export function createEngine():Engine {
       if(automatic&&forced===undefined&&city)return
       automatic=forced===undefined
       quality=forced??(innerWidth<760?1:2)
-      settle=.38;sampleTime=frames=0
+      settle=.38;calibration=sampleTime=frames=0
       if(renderer)resize()
     }
   }

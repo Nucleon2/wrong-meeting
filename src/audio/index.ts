@@ -1,4 +1,4 @@
-import type { AudioDirector, ExecId, SoundId, Theme, Zone } from '../contracts';
+import type { AudioDirector, ExecId, Speaker, SoundId, Theme, Zone } from '../contracts';
 import { MANIFEST } from './manifest';
 import { murmur, murmurDuration } from './murmur';
 
@@ -7,7 +7,9 @@ type Weather = Theme['weather'];
 type Vec3 = [number, number, number];
 type Bed = keyof typeof MANIFEST.beds;
 
-const SEATS: Record<ExecId, Vec3> = {
+const SEATS: Record<Speaker, Vec3> = {
+  // Harlow is always behind you, at the door
+  harlow: [0.3, 1.6, 0.4], narrator: [0, 1.4, -2.2], you: [0, 1.3, -1.4],
   marjorie: [0, 1.2, -7.75], anika: [-1.45, 1.2, -5.7], dale: [1.45, 1.2, -5.7], colin: [1.45, 1.2, -3.7],
 };
 const ZONES: Record<Zone, Record<Bed, number>> = {
@@ -92,7 +94,7 @@ export function createAudio(): AudioDirector & { debug(): { ctx: AudioContext; o
 
   let speaking = 0, stinging = 0;
   let nextBeat = 0, nextTick = 0, tickN = 0, nextCreak = 0, nextThunder = 0, coughed = false;
-  const voices = new Map<ExecId, () => void>();
+  const voices = new Map<Speaker, () => void>();
 
   // ------------------------------------------------------------ loading
   function load(file: string): Promise<AudioBuffer | null> {
@@ -386,6 +388,7 @@ export function createAudio(): AudioDirector & { debug(): { ctx: AudioContext; o
       ramp(g.voice.gain, volumes.voices ? VOICE_GAIN : 0, 0.1, g.ctx);
     },
     async speak(exec, { text, src }) {
+      const shape: ExecId = exec === 'harlow' || exec === 'narrator' || exec === 'you' ? 'colin' : exec;
       voices.get(exec)?.();
       const audible = g && g.ctx.state === 'running' ? g : null;
       let buf: AudioBuffer | null = null;
@@ -403,8 +406,8 @@ export function createAudio(): AudioDirector & { debug(): { ctx: AudioContext; o
         }
       }
       const recorded = !!buf;
-      if (audible && !buf) buf = murmur(audible.ctx, exec, text);
-      const seconds = buf ? buf.duration : murmurDuration(exec, text);
+      if (audible && !buf) buf = murmur(audible.ctx, shape, text);
+      const seconds = buf ? buf.duration : murmurDuration(shape, text);
 
       let finished = false;
       let finish!: () => void;
