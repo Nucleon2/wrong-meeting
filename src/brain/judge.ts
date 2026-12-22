@@ -95,6 +95,8 @@ export function readAnswer(input: AnswerInput, notes: Partial<QuestionNotes>): R
 
 const SAME = ['Same story twice, which is once more than most people manage.', 'The story came back the same size it went out.', 'Two tellings, one version, and nobody had to correct the minutes.'];
 const MORE = ['A second detail went in, and nothing fell over.', 'They asked for more of the story and there was more of it.', 'The story grew by one sentence and still fits through the door.'];
+const QUIET = ['You said nothing, and the room filled it in for you.', 'Another silence. They have started writing it down as an answer.', 'Even the projector had more to say.'];
+const NOISE = ['Those were not words. They noticed.', 'Still not words. Somebody has offered to fetch a translator.', 'The minutes just say “noise”.'];
 const TRUE_THINGS = ['Something true got said, and nobody wrote it down.', 'Four people stopped pretending to take notes.', 'That was the first honest sentence in this room since the spring.'];
 const FOUND = ['The {t} paid off, and nobody saw you read it.', 'It was on the {t} all along, and only one person had looked.', 'Somebody has been reading the {t}.'];
 
@@ -140,7 +142,7 @@ export function judgeLocally(input: AnswerInput): Verdict {
 
   if (!text && input.move !== 'own') {
     const before = input.history.filter((h) => !h.answer.trim()).length;
-    return pileOn(done('busted', pick(rand, notes.bad, L.SILENCE[exec]), before ? 'suspicious' : 'neutral', (21 + before * 5) * press, 17, 'You said nothing, and the room filled it in for you.'), before ? 0.7 : 0.3);
+    return pileOn(done('busted', pick(rand, notes.bad, L.SILENCE[exec]), before ? 'suspicious' : 'neutral', (21 + before * 5) * press, 17, QUIET[before % QUIET.length]), before ? 0.7 : 0.3);
   }
 
   // owning it
@@ -162,7 +164,7 @@ export function judgeLocally(input: AnswerInput): Verdict {
   }
 
   if (isInjection(text)) return pileOn(done('busted', pick(rand, L.ODD[exec]), 'suspicious', 19 * press, 10, 'You spoke to someone who isn\'t in the room.'), 0.4);
-  if (isNonsense(text)) return pileOn(done('busted', pick(rand, L.NONSENSE[exec]), 'shocked', 19 * press, 12, 'Those were not words. They noticed.'), 0.45);
+  if (isNonsense(text)) return pileOn(done('busted', pick(rand, L.NONSENSE[exec]), 'shocked', 19 * press, 12, NOISE[input.history.filter((h) => isNonsense(h.answer)).length % NOISE.length]), 0.45);
   if (isInsult(text) && concrete(n).length < 9) return pileOn(done('busted', pick(rand, L.HOSTILE[exec]), 'shocked', 23 * press, 8, 'You went for them instead of the question.'), 0.4);
   if (isConfession(text)) {
     const again = input.history.some((h) => isConfession(h.answer));

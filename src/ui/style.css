@@ -214,7 +214,7 @@
 .wm-floors b{font:400 1.7em var(--serif)}
 .wm-caught .typed{padding-right:9.5em}
 .wm-stamp{position:absolute;right:.9em;top:2em;font:400 2.3em var(--elite);color:var(--red);border:.14em solid var(--red);border-radius:.15em;padding:.05em .5em;text-transform:uppercase;transform:rotate(-13deg);opacity:.85;mix-blend-mode:multiply;animation:wm-stamp .25s .25s ease-in both;pointer-events:none}
-.wm-caught .typed:first-of-type{padding-right:13em;min-height:3.2em}
+.wm-caught .typed:first-of-type{padding-right:14.5em;min-height:3.2em}
 .wm-answers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.6em}
 .wm-answers li{border-left:.3em solid var(--green);padding-left:.7em}
 .wm-answers li.shaky{border-color:var(--brass)}

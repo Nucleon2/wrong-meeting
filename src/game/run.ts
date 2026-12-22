@@ -192,6 +192,8 @@ export class Run {
         if (a.move === 'own') ownUsed = true;
         this.answers.push(input);
         this.graded.push({ exec: q.exec, question: q.text, answer: input.text, grade: v.grade, why: v.why });
+        // Even the kindest floor calls security when not one answer out of three made sense.
+        if (this.graded.length >= 3 && this.graded.every((g) => g.grade === 'busted')) v.suspicion = 100;
         await this.react(v, true);
         finished = true;
         if (this.suspicion >= 100 && this.opts.mode !== 'right') {
