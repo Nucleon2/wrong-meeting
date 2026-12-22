@@ -1,5 +1,7 @@
 # AI review: what the executives actually said on the live site
 
+> This is the 2:30 AM review, kept as it was. The judge was changed because of it: see `BUGS.md` for where each point stands.
+
 Live run, 2:19 to 2:30 AM, muse-ember on 22 of 23 replies. Typed answers by the test script (plus one spoken through a fake mic). Raw exchanges: `tests/out/ai-log.jsonl`.
 
 ## Verdict

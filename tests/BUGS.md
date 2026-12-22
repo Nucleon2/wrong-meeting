@@ -4,7 +4,19 @@ Last run 2:35 AM against https://wrong-meeting.vercel.app (real GPU Chromium). A
 Full runs: `WM_URL=<url> node tests/play.mjs [names]` (`NOAI=1` spends no credit), `node tests/perf.mjs`.
 AI lines and marks: `tests/AI-REVIEW.md`. Screenshots: `shots/play/`.
 
-## Open
+## Where these stand now (3:55 AM)
+
+| # | Now |
+|---|---|
+| 1 | Fixed. Backup judges start after 1.4 s, Right Meeting has longer, and three failures in a row rest it for eight seconds at most. A full Right Meeting on live at 3:36: 5 of 5 answers judged by the AI. |
+| 2 | Fixed. The notebook checks every contradiction against the exact earlier words. |
+| 3 | Better, not gone: about 19 MB before the title (17 s at 10 Mbit/s, about 3 s on a fast line). The wait now shows the room. |
+| 4 | Fixed. `tests/brain/check.ts` and `strict.ts` cover both cases. |
+| 5 | Better. The prompt varies the shape and recent cards aren't repeated. |
+| 6 | Fixed. The seated view is wider. |
+| 7 | On purpose. The first floor is there to teach. |
+
+## As found at 2:35 AM
 
 1. **Judge calls time out and Right Meeting can end up with no AI at all.** (brain) Live: 3 of 26 judge calls failed
    (server gave up at 2.7 s / client at 3.4 s; one surfaced as HTTP 502). In the Right Meeting run both of the first
