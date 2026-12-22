@@ -5,7 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
 const root = path.resolve(import.meta.dirname, '..');
-const args = ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-features=Vulkan', '--mute-audio'];
+const args = ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'];
 // Use a Chromium already on this machine; full build so the real GPU works headless.
 import os from 'node:os';
 const exe = process.env.CHROMIUM ?? path.join(os.homedir(), '.cache/ms-playwright/chromium-1248/' + (fs.existsSync(path.join(os.homedir(), '.cache/ms-playwright/chromium-1248/chrome-linux64')) ? 'chrome-linux64' : 'chrome-linux') + '/chrome');
