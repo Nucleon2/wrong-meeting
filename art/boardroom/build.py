@@ -17,6 +17,7 @@ def add(o, k=None):
 sys.path.insert(0, HERE)
 import room, table, chairs, props, lights
 ctx = sys.modules[__name__]
+lights.coves(ctx)
 for m in (room, table, chairs, props, lights): m.build(ctx)
 print('[bd] pieces', len(S), 'separate', len(SEP), 'polys', sum(len(o.data.polygons) for o in S))
 # ---------------------------------------------------------------- finish
@@ -36,9 +37,12 @@ if 'bake' in STEPS:
     for o in hidden: o.hide_render = False
 K.set_layer({'warm', 'cool', 'screen'})
 VIEWS = lights.VIEWS
+sl = SEP['screen.slide']; keep = sl.data.materials[0]
+if any(v in STEPS for v in VIEWS): sl.data.materials[0] = K.image_mat('slide.proof', os.path.join(IMG, 'slide.png'), emit=1.25)
 for v, (loc, tgt, fov) in VIEWS.items():
     if v in STEPS:
         w = int(OPT.get('w', 1600)); K.render(K.camera(v, loc, tgt, fov), os.path.join(OUT, f'{v}.png'), w, w*9//16, int(OPT.get('samples', 96)), float(OPT.get('ev', 0)))
+sl.data.materials[0] = keep
 if 'save' in STEPS: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'boardroom.blend'))
 if 'export' in STEPS or 'bake' in STEPS:
     parts = K.by_material(room_ob, 'bd'); g = K.by_material(glass_ob, 'bd') if glass_ob else []

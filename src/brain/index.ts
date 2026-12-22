@@ -1,0 +1,148 @@
+import type { AnswerInput, Brain, Claim, Deck, ExecId, Verdict } from '../contracts.ts';
+import { cloneDeck } from '../content/index.ts';
+import { VOICES as files } from '../content/voices.ts';
+import { writtenDeck, type DeckRequest } from './decks.ts';
+import { judgeLocally, notesOf, promiseFrom, resetLines } from './judge.ts';
+import { Mic } from './mic.ts';
+import { buildReport } from './report.ts';
+import { hash } from './text.ts';
+
+export const lineKey = (exec: ExecId, text: string) => hash(`${exec}|${text.trim()}`).toString(36);
+const fileFor = (exec: ExecId, text: string): string | null => (files[lineKey(exec, text)] ? `/audio/lines/${files[lineKey(exec, text)]}` : null);
+
+const JUDGE_MS = 3400;
+const DECK_MS = 14000;
+const VOICE_MS = 3200;
+
+/** adds the recorded voice to every question that has one */
+function withVoices(deck: Deck): Deck {
+  for (const q of deck.questions) {
+    const f = fileFor(q.exec, q.text);
+    if (f) q.audio = f; else delete q.audio;
+  }
+  return deck;
+}
+
+export function createBrain(): Brain {
+  const mic = new Mic();
+  let ai = false, voices = false;
+  let failures = 0, restUntil = 0;
+  const decks = new Map<string, Promise<Deck>>();
+  const spoken = new Map<string, Promise<Blob | string | null>>();
+  const aiUp = () => ai && Date.now() > restUntil;
+  const failed = () => { if (++failures >= 2) { restUntil = Date.now() + 45000; failures = 0; } };
+
+  async function post<T>(path: string, body: unknown, ms: number): Promise<T | null> {
+    try {
+      const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
+      if (!res.ok) {
+        // out of budget or too many requests: stop asking for a while
+        if (res.status === 429 || res.status === 503) restUntil = Date.now() + 120000;
+        else failed();
+        return null;
+      }
+      failures = 0;
+      return (await res.json()) as T;
+    } catch { failed(); return null; }
+  }
+
+  function speakLine(exec: ExecId, text: string): Promise<Blob | string | null> {
+    const file = fileFor(exec, text);
+    if (file) return Promise.resolve(file);
+    if (!voices || !text.trim()) return Promise.resolve(null);
+    const key = lineKey(exec, text);
+    let job = spoken.get(key);
+    if (!job) {
+      job = (async () => {
+        try {
+          const res = await fetch('/api/speak', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ exec, text }), signal: AbortSignal.timeout(VOICE_MS) });
+          if (!res.ok) { if (res.status === 429 || res.status === 503) voices = false; return null; }
+          const blob = await res.blob();
+          return blob.size > 400 ? blob : null;
+        } catch { return null; }
+      })();
+      spoken.set(key, job);
+      void job.then((b) => { if (!b) spoken.delete(key); });
+      if (spoken.size > 80) spoken.delete(spoken.keys().next().value!);
+    }
+    return job;
+  }
+
+  return {
+    async init() {
+      resetLines();
+      try {
+        const res = await fetch('/api/meeting', { signal: AbortSignal.timeout(2500) });
+        const type = res.headers.get('content-type') ?? '';
+        if (res.ok && type.includes('json')) {
+          const s = (await res.json()) as { ai?: boolean; voices?: boolean; listen?: boolean };
+          ai = !!s.ai; voices = !!s.voices; mic.serverListens = !!s.listen;
+        }
+      } catch { /* offline is fine */ }
+      return { ai, voices, mic: mic.mode };
+    },
+
+    getDeck(req: DeckRequest) {
+      // Asking twice for the same floor gives the same meeting, so the game can ask early.
+      const key = `${req.mode}|${req.floor}|${req.seed}|${req.topic ?? ''}|${req.usedDeckIds.join(',')}`;
+      const known = decks.get(key);
+      if (known) return known.then(cloneDeck);
+      const job = (async (): Promise<Deck> => {
+        const written = writtenDeck(req);
+        if (req.mode !== 'right' || !aiUp()) return withVoices(written);
+        const made = await post<{ deck: Deck }>('/api/deck', { mode: req.mode, floor: req.floor, topic: (req.topic ?? '').slice(0, 1500) }, DECK_MS);
+        return withVoices(made?.deck?.questions?.length ? made.deck : written);
+      })().catch(() => withVoices(writtenDeck(req)));
+      decks.set(key, job);
+      return job.then(cloneDeck);
+    },
+
+    async judge(input: AnswerInput): Promise<Verdict> {
+      let local: Verdict;
+      try { local = judgeLocally(input); } catch { local = { grade: 'shaky', reactions: [{ exec: input.question.exec, line: 'I see. Go on.', mood: 'listening' }], suspicion: 6, nerves: 4, claims: [], usedClueIds: [], why: 'They weren\'t sure what to make of that.', source: 'script' }; }
+      const quiet = !input.text.trim();
+      // silence, the last floor and a plain "own it" or "ask back" already have the right words written down
+      const written = quiet || (input.floor >= 40 && input.mode !== 'right') || (input.move === 'askback' && !!notesOf(input).give);
+      if (written || !aiUp()) return local;
+      const res = await post<{ verdict: Verdict }>('/api/meeting', slim(input), JUDGE_MS);
+      const v = res?.verdict;
+      if (!v?.reactions?.length) return local;
+      if (input.move === 'own' && !input.ownUsed && !v.claims.some((c) => c.kind === 'promise')) v.claims = [promiseFrom(input, notesOf(input)), ...v.claims].slice(0, 2);
+      // the local reading of the notebook is exact, so it fills in what the model leaves out
+      if (!v.claims.length && local.claims.length) v.claims = local.claims;
+      v.usedClueIds = [...new Set([...v.usedClueIds, ...local.usedClueIds])];
+      void speakLine(v.reactions[0].exec, v.reactions[0].line);
+      return v;
+    },
+
+    voice(exec, text, file) {
+      if (file) return Promise.resolve(file);
+      return speakLine(exec, text).catch(() => null);
+    },
+
+    mic: {
+      get available() { return mic.available; },
+      start: (cb) => mic.start(cb),
+      stop: () => mic.stop().catch(() => ''),
+      level: () => mic.level(),
+    },
+
+    async report(answers) { return buildReport(answers, (a) => mic.measured(a.text)); },
+  };
+}
+
+/** Only what the judge needs travels to the server. */
+export function slim(input: AnswerInput): unknown {
+  const n = notesOf(input);
+  const claim = (c: Claim) => ({ id: c.id, text: c.text.slice(0, 140), topic: c.topic.slice(0, 60), value: c.value.slice(0, 60), kind: c.kind, floor: c.floor });
+  return {
+    mode: input.mode, floor: input.floor, move: input.move, ownUsed: input.ownUsed,
+    deck: { title: input.deck.title.slice(0, 120), youAre: input.deck.youAre.slice(0, 120), premise: input.deck.premise.slice(0, 200) },
+    slide: JSON.stringify(input.deck.slides[input.question.slide] ?? {}).slice(0, 420),
+    question: { id: input.question.id, exec: input.question.exec, text: input.question.text.slice(0, 320), looksFor: input.question.looksFor.slice(0, 320), heat: input.question.heat, topic: n.topic, kind: n.kind },
+    text: input.text.slice(0, 700), secondsToStart: Math.round(input.secondsToStart), secondsTotal: Math.round(input.secondsTotal),
+    claims: input.claims.filter((c) => c.status !== 'contradicted').slice(-10).map(claim),
+    clues: input.clues.slice(0, 5).map((c) => ({ id: c.id, note: c.note.slice(0, 160) })),
+    needsClue: input.question.clueId, history: input.history.slice(-3).map((h) => ({ q: h.question.slice(0, 140), a: h.answer.slice(0, 160), g: h.grade })),
+  };
+}

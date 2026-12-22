@@ -68,7 +68,7 @@ def right(c):
     for k in range(rows):
         for j in range(cols):
             h = hs[k]; r = K.rnd(f's{j}{k}'); d = .03+r.uniform(-.002, .003)
-            o = K.rbox(f'slab{j}.{k}', (d, w-.007, h-.007), (x-d/2, (j+.5)*w, z+h/2), 'stone.slab', .004, 2, grain='z' if (j+k) % 2 else 'y'); add(K.cut(o, '+x'))
+            o = K.rbox(f'slab{j}.{k}', (d, w-.007, h-.007), (x-d/2, (j+.5)*w, z+h/2), 'stone.slab', .004, 2, grain='y'); add(K.cut(o, '+x'))
         z += hs[k]
         if k < 2: add(K.cut(K.rbox(f'right.br{k}', (.012, Y, .005), (x-.012, Y/2, z), 'brass', 0), '+x'))
     add(K.cut(K.rbox('right.skirt', (.045, Y, .14), (x-.0225, Y/2, .07), 'marble.green', .008, 2, grain='y'), '+x-z'))

@@ -114,6 +114,7 @@ export class Director {
   }
   setMode(mode:Mode){
     this.mode=mode;this.target=null;this.steer.set(0,0);this.keys.clear()
+    if(mode==='walk'&&this.zone==='lift')this.pitch=-.04
     if(mode==='seated')this.teleport('player.seat')
     if(mode==='title')this.teleport('title')
   }
@@ -130,7 +131,7 @@ export class Director {
     let yaw=0,pitch=-.057,field=58
     if(name==='title'){yaw=.04;pitch=.025;field=49}
     else if(name==='player.seat'){pitch=-.024;field=56}
-    else if(name==='spawn.lift'){pitch=.073;field=61}
+    else if(name==='spawn.lift'){pos.y=a?.userData.eye??1.6;pitch=.166;field=68}
     if((a as T.Camera)?.isCamera || a?.userData.camera){
       const euler=new T.Euler().setFromQuaternion(a!.getWorldQuaternion(new T.Quaternion()),'YXZ')
       yaw=euler.y;pitch=euler.x;field=(a as T.PerspectiveCamera).fov||a!.userData.fov||field
@@ -140,8 +141,11 @@ export class Director {
       const v=(name==='slide'?this.point('light.screen'):this.point('seat.'+name).setY(1.27)).sub(pos)
       yaw=Math.atan2(-v.x,-v.z);pitch=Math.asin(v.y/v.length());field=40
     }
-    if(name in spots){
+    if(name in spots&&!a?.userData.camera){
       const p=this.point('hotspot.'+name), d=new V(0,0,1).applyQuaternion(this.anchors.get('hotspot.'+name)!.getWorldQuaternion(new T.Quaternion()))
+      if(p.x>7.15)d.set(-1,0,0)
+      if(name==='watercooler'&&p.z>10)d.set(0,0,-1)
+      if(name==='bin')d.set(-.8,0,.6)
       pos=p.clone().addScaledVector(d,1.6); pos.y=1.6; yaw=Math.atan2(d.x,d.z);pitch=Math.atan2(p.y-1.6,1.6)
     }
     return {pos,yaw,pitch,field}
@@ -150,8 +154,9 @@ export class Director {
     this.cancel('camera');this.sliding=false
     const p=this.pose(name)
     this.pos.copy(p.pos);this.yaw=p.yaw;this.pitch=p.pitch;this.field=p.field
-    this.lean.set(0,0,0);this.target=null
+    this.lean.set(0,0,0);this.target=null;this.bob=0
     this.aim.setFromEuler(new T.Euler(this.pitch,this.yaw,0,'YXZ'))
+    this.distance=({lift:1.46,'spawn.lift':1.26,harlow:1.28,printer:1.82,table:2.9,seat:3.4,right:2.68} as Record<string,number>)[name]??(name in spots?1.6:5)
     this.camera.position.copy(this.pos);this.camera.quaternion.copy(this.aim)
     this.camera.fov=this.field;this.camera.updateProjectionMatrix();this.camera.updateMatrixWorld()
     this.updateZone()
@@ -201,6 +206,7 @@ export class Director {
   }
   rideLift(from:number,to:number,seconds=4){
     this.doors(true,false,0)
+    this.floor=from
     return this.tween('ride',seconds,t=>{
       this.floor=Math.round(lerp(from,to,smooth(t)))
       this.ride=Math.sin(t*Math.PI)*(.018*Math.sin(t*43)+.077*Math.cos(2*t*Math.PI))
@@ -264,13 +270,17 @@ export class Director {
     this.clock=t
     for(const [id,v] of this.tweens) if(v.advance(t)){this.tweens.delete(id);v.resolve()}
     this.bob*=Math.exp(-dt*10)
-    if(this.mode==='walk'&&this.enabled&&!this.sliding)this.move(dt)
+    if(this.mode==='walk'&&this.enabled&&!this.sliding){
+      const n=Math.ceil(dt/.05)
+      for(let i=0;i<n;i++)this.move(dt/n)
+    }
     this.updateZone()
     const seated=this.mode==='seated',title=this.mode==='title',n=this.nerves
     this.heart=(this.heart+dt*(1.03+1.48*n))%1
     this.pulse=Math.exp(-this.heart*17)+.46*Math.exp(-Math.abs(this.heart-.19)*32)
     let yaw=this.yaw,pitch=this.pitch,field=this.field,dist=seated||title?5:this.zone==='lift'?1.5:5.5
     const offset=new V(),target=this.target
+    if(this.focus)dist=this.point('hotspot.'+this.focus).distanceTo(this.pos)
     if(target){
       const spot=target in spots
       const p=spot?this.point('hotspot.'+target):target in seats?this.point('seat.'+target).setY(1.29):

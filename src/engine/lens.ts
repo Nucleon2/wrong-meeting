@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Room} from './room'
-import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js'
+import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js'
 
 const vertexShader=`varying vec2 st;
 void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`
@@ -12,6 +12,8 @@ uniform sampler2D image;
 uniform vec2 pixel;
 vec3 extract(vec2 offset){
   vec3 rgb=texture2D(image,st+offset*pixel).rgb;
+  if(any(isnan(rgb))||any(isinf(rgb)))return vec3(0.);
+  rgb=clamp(rgb,0.,9.);
   return rgb*smoothstep(1.12,2.25,max(max(rgb.r,rgb.g),rgb.b));
 }
 void main(){

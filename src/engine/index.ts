@@ -14,11 +14,27 @@ export function createEngine():Engine {
   let renderer:T.WebGLRenderer, started=false, fixed=params.has('fixed')||params.has('shot'),last=0
   const callbacks=new Set<(dt:number,t:number)=>void>()
   let quality=2,city:City,stage:Stage
+  let automatic=true, sampleTime=0, frames=0, fastSeconds=0, settle=2
+  // Measure several seconds at a time, and wait longer before increasing cost.
+  function adapt(dt:number){
+    if(!automatic||fixed||document.hidden||dt<=0)return
+    if(settle>0){settle-=dt;return}
+    sampleTime+=dt;frames++
+    if(sampleTime<2)return
+    const fps=frames/sampleTime
+    fastSeconds=fps>57?fastSeconds+sampleTime:0
+    const next=quality+(fps<51&&quality>0?-1:fastSeconds>14&&quality<2?1:0)
+    if(next!==quality){
+      quality=next;settle=3;fastSeconds=0;resize()
+    }
+    sampleTime=frames=0
+  }
   function resize(){
     const canvas=renderer.domElement, w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight
     camera.aspect=w/h;camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,1920/w)*[.65,.82,1][quality])
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,1920/Math.max(w,h))*[.65,.82,1][quality])
     renderer.setSize(w,h,false)
+    renderer.domElement.dataset.quality=['low','medium','high'][quality]
     lens.resize(renderer.domElement.width,renderer.domElement.height,quality)
     reflection.resize(renderer.domElement.width,renderer.domElement.height,quality)
     city?.resize(renderer.domElement.width,renderer.domElement.height,quality)
@@ -30,18 +46,23 @@ export function createEngine():Engine {
     city.render(renderer)
     reflection.render(renderer)
     lens.render(renderer,room)
+    adapt(dt)
   }
   function tick(ms:number){
     if(fixed)return
     frame(last?Math.min(.08,(ms-last)*.001):0)
     last=ms;requestAnimationFrame(tick)
   }
-  function step(ms:number){fixed=true;frame(ms*.001)}
+  function step(ms:number){
+    fixed=true
+    if(!Number.isFinite(ms)||ms<0)return
+    frame(ms*.001)
+  }
   const engine:Engine={
     scene,camera,get renderer(){return renderer},
     async init(canvas,progress){
       progress(.02,'Switching on the lights')
-      renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+      renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
       renderer.shadowMap.enabled=true
       renderer.shadowMap.type=T.PCFShadowMap
       renderer.toneMapping=T.ACESFilmicToneMapping
@@ -79,7 +100,10 @@ export function createEngine():Engine {
     dragOut:()=>d.drag(),
     on:d.on.bind(d),
     setQuality(q){
-      quality=({low:0,medium:1,high:2} as Record<string,number>)[params.get('q')||q]??2
+      const forced=({low:0,medium:1,high:2} as Record<string,number>)[params.get('q')||q]
+      automatic=forced===undefined
+      quality=forced??(innerWidth<760?1:2)
+      settle=2;fastSeconds=sampleTime=frames=0
       if(renderer)resize()
     }
   }

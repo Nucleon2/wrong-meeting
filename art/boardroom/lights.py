@@ -9,7 +9,7 @@ sn = (sin(math.radians(ANG)), -cos(math.radians(ANG)), 0)   # screen normal
 VIEWS = {'hero': ((-.62, .12, 1.62), (.12, 6.2, 1.10), 44), 'player': ((0, 1.35, 1.28), (0, 7.7, 1.22), 50), 'door': ((0, -3.2, 1.6), (0, 6, 1.35), 40),
          'table': ((.62, 2.55, 1.06), (-.12, 4.9, .74), 38), 'seat': ((2.9, 1.3, 1.5), (-1.6, 6.6, 1.1), 48), 'side': ((-3.4, 1.0, 1.55), (3.9, 7.3, 1.2), 50), 'right': ((-1.2, 5.6, 1.5), (4.4, 7.0, 1.35), 45), 'title': ((1.9, .35, 1.15), (-.55, 6.6, 1.35), 46)}
 def build(c):
-    pendant(c); screen(c); projector(c); sky(c); coves(c); anchors(c)
+    screen(c); projector(c); sky(c); pendant(c); anchors(c)
 def pendant(c):
     add = c.add; zb = 2.70; y0, y1 = PEND[0]-.42, PEND[-1]+.42
     add(K.tube('pend.bar', [(0, y0, zb), (0, y1, zb)], .016, 'brass', 14))
@@ -26,7 +26,8 @@ def pendant(c):
 def flip(o):
     o.data.flip_normals()
 def coves(c):
-    pass
+    K.mat('emit.cove', emit='#FFB566', strength=60)
+    b = K.mat('emit.bulb', emit='#FFD29A', strength=14); K.mat('emit.sconce', emit='#FFC27C', strength=5); K.mat('emit.spot', emit='#FFD6A0', strength=12); K.mat('emit.led', emit='#7CFFB0', strength=4); K.mat('emit.projector', emit='#DCEBFF', strength=30)
 def screen(c):
     rot = (0, 0, ANG); at = lambda x, y, z: (SCR.x+x*cos(math.radians(ANG))-y*sin(math.radians(ANG)), SCR.y+x*sin(math.radians(ANG))+y*cos(math.radians(ANG)), z)
     s = K.quad('screen.slide', 3.2, 1.8, tuple(SCR), 'screen.slide', rot); K.pivot(s, tuple(SCR)); c.SEP['screen.slide'] = s
@@ -45,9 +46,14 @@ def projector(c):
     add(K.cyl('proj.pole', .018, 3.26-p.z-.05, R(0, 0, .05), 'brass', 16)); add(K.cyl('proj.rose', .06, .02, R(0, 0, 3.24-p.z), 'brass', 24))
     for i in range(7): add(K.rbox(f'proj.v{i}', (.003, .1, .05), R(.151, -.12+i*.018, .02), 'plastic.black', .001, 1, (0, 0, yaw)))
     K.empty('light.projector', R(.06, .28, 0), tuple(d), 'seat')
+def hide(o):
+    o.visible_camera = o.visible_transmission = o.visible_glossy = False
 def sky(c):
     """Blue hour for bakes and stills. Not exported."""
-    for i, (x, w) in enumerate(((-3.55, 1.4), (-2.0, 1.4), (0, 2.3), (2.0, 1.4), (3.2, .9))): K.light(f'sky{i}', 'AREA', (x, 9.12, 1.75), 26*w/1.4, '#4E7BD0', 'cool', w, (x*.8, 5, .7), size_y=2.1)
+    for i, (x, w) in enumerate(((-3.55, 1.4), (-2.0, 1.4), (0, 2.3), (2.0, 1.4), (3.2, .9))): o = K.light(f'sky{i}', 'AREA', (x, 9.12, 1.75), 21*w/1.4, '#4E7BD0', 'cool', w, (x*.8, 5, .1), size_y=2.1); hide(o)
+    import os
+    m = K.image_mat('backdrop', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'img', 'city.png'), emit=1.1); m['layer'] = 'cool'; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Specular IOR Level'].default_value = 0; m.node_tree.links.remove(b.inputs['Base Color'].links[0]); b.inputs['Base Color'].default_value = (0, 0, 0, 1)
+    q = K.quad('backdrop', 46, 18, (0, 30, 2.6), 'backdrop'); q['nobake'] = 1; q.visible_diffuse = False
 def anchors(c):
     for v, (p, t, f) in VIEWS.items(): K.empty('cam.'+v, p, Vector(t)-Vector(p), fov=f)
     K.empty('player.seat', (0, 1.35, 1.28), (0, 1, 0)); K.empty('hotspot.seat', (0, 1.5, .9), (0, 1, 0))

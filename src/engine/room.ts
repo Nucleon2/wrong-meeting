@@ -1,11 +1,12 @@
+import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {anchorDefaults, canvasMap, greybox, spots} from './greybox'
 import type {Director} from './director'
 import type {HotspotId, Theme} from '../contracts'
 
-type Entry={glb:string,warm?:string,cool?:string,range?:number,gamma?:number,meshes?:string[]}
-type Bakes={warm:T.Texture,cool:T.Texture,range:number,gamma:number}
+type Entry={glb:string,warm?:string,cool?:string,screen?:string,range?:number,gamma?:number,meshes?:string[]}
+type Bakes={warm:T.Texture,cool:T.Texture,screen?:T.Texture,range:number,gamma:number}
 const C=T.Color, V=T.Vector3
 const uniform=<A>(value:A)=>({value})
 export const blueHour:Theme={id:'night',label:'Blue hour',warm:1,cool:.9,warmTint:'#ffd9a8',coolTint:'#8fb4e8',sky:{top:'#0d1a33',horizon:'#4a6a94',fog:'#2c4466'},weather:'rain',daylight:.12}
@@ -30,6 +31,7 @@ export class Room {
   private flipSlide=true
   private slide=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide})
   private papers=new Map<HotspotId,T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>>()
+  private mounted=new Map<HotspotId,{surface:T.Mesh,blank:T.Material,ink:T.MeshBasicMaterial}>()
   private counter=canvasMap(256,96,()=>{})
   private lastNumber=-1
   private glow:T.Sprite
@@ -61,16 +63,29 @@ export class Room {
     })
   }
   async load(progress:(n:number,msg:string)=>void){
-    const assets=(file:string)=>file.startsWith('/')?file:'/world/'+file.replace(/^(\.\/)?world\//,'')
+    const assets=(file:string)=>/^(\/|data:image\/|blob:)/.test(file)?file:'/world/'+file.replace(/^(\.\/)?world\//,'')
     let zones:Record<string,Entry>={}
     try {
       const r=await fetch('/world/manifest.json')
       if(!location.search.includes('greybox')&&r.ok&&r.headers.get('Content-Type')?.includes('json'))zones=(await r.json()).zones||{}
     } catch { /* standalone greybox */ }
-    const gltf=new GLTFLoader(), textures=new T.TextureLoader()
-    const add=(root:T.Group,bakes?:Bakes)=>{
+    const gltf=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), textures=new T.TextureLoader()
+    const bakes=new Map<string,Bakes>()
+    const meshZones=new Map<string,string>()
+    const loadBakes=async (id:string,entry:Entry)=>{
+      entry.meshes?.forEach(name=>meshZones.set(name,id))
+      if(!entry.warm||!entry.cool)return
+      try{
+        const [warm,cool]=await Promise.all([entry.warm,entry.cool].map(path=>textures.loadAsync(assets(path))))
+        for(const m of [warm,cool]){m.flipY=false;m.channel=1;m.colorSpace=T.NoColorSpace}
+        const screen=entry.screen?await textures.loadAsync(assets(entry.screen)).catch(()=>undefined):undefined
+        if(screen){screen.flipY=false;screen.channel=1;screen.colorSpace=T.NoColorSpace}
+        bakes.set(id,{warm,cool,screen,range:entry.range??8,gamma:entry.gamma??2.2})
+      }catch{console.warn('Using procedural lighting for',id)}
+    }
+    const add=(root:T.Group,zone='')=>{
       this.scene.add(root);root.updateMatrixWorld(true)
-      const mats=new Map<T.Material,T.Material>()
+      const mats=new Map<string,T.Material>()
       root.traverse(o=>{
         const name=o.userData.name||o.name
         if(name)this.d.anchors.set(name,o)
@@ -85,10 +100,15 @@ export class Room {
         }
         if(!(o instanceof T.Mesh))return
         o.receiveShadow=true
+        const parentName=o.parent?.userData.name
+        const id=meshZones.get(name)??meshZones.get(parentName)??o.userData.zone??o.parent?.userData.zone??zone
+        const b=o.geometry.hasAttribute('uv1')?bakes.get(id):undefined
         const prep=(m:T.MeshStandardMaterial)=>{
-          if(mats.has(m))return mats.get(m)!
-          const mat=this.material(m,o.geometry.hasAttribute('uv1')?bakes:undefined)
-          mats.set(m,mat);return mat
+          const key=m.uuid+(b?id:'')
+          if(mats.has(key))return mats.get(key)!
+          // Shared GLB materials may have different atlases, even inside one scene.
+          const mat=this.material(zone?m.clone():m,b)
+          mats.set(key,mat);return mat
         }
         o.material=Array.isArray(o.material)?o.material.map(prep):prep(o.material)
       })
@@ -98,19 +118,21 @@ export class Room {
       progress(zone==='boardroom'?.12:.52,zone==='boardroom'?'Waxing the table':'Opening the office')
       const entry=zones[zone]
       if(entry?.glb)try{
-        const {scene}=await gltf.loadAsync(assets(entry.glb))
-        let maps:Bakes|undefined
-        if(entry.warm&&entry.cool)try{
-          const [warm,cool]=await Promise.all([entry.warm,entry.cool].map(path=>textures.loadAsync(assets(path))))
-          for(const m of [warm,cool]){m.flipY=false;m.channel=1;m.colorSpace=T.NoColorSpace}
-          maps={warm,cool,range:entry.range??8,gamma:entry.gamma??2.2}
-        }catch{console.warn('Using procedural lighting for',zone)}
-        add(scene,maps);continue
+        const siblings=Object.entries(zones).filter(([,e])=>e.glb===entry.glb)
+        const [{scene}]=await Promise.all([gltf.loadAsync(assets(entry.glb)),...siblings.map(([id,e])=>loadBakes(id,e))])
+        add(scene,zone);continue
       }catch(e){console.warn('Using fallback for',zone,e)}
       add(greybox(zone))
     }
-    const counter=new T.Mesh(new T.PlaneGeometry(.46,.17),new T.MeshBasicMaterial({map:this.counter}))
-    counter.position.set(0,2.31,17.126);this.scene.add(counter)
+    const counter=new T.Mesh(new T.PlaneGeometry(.38,.14),new T.MeshBasicMaterial({map:this.counter}))
+    const indicator=this.d.anchors.get('lift.indicator')
+    if(indicator){
+      const bb=new T.Box3().setFromObject(indicator)
+      if(bb.isEmpty())indicator.getWorldPosition(counter.position)
+      else{bb.getCenter(counter.position);counter.position.z=bb.max.z}
+      counter.position.z+=.002
+    }else counter.position.set(0,2.31,17.16)
+    this.scene.add(counter)
     this.floor(12,blueHour,0)
   }
   private material(m:T.MeshStandardMaterial,b?:Bakes):T.Material{
@@ -120,9 +142,24 @@ export class Room {
       this.slide.map!.flipY=this.flipSlide
       return this.slide
     }
-    if(name.startsWith('glass.')){
-      const rib=name.includes('ribbed')
-      return new T.MeshBasicMaterial({name,color:rib?0x98b0ac:0x92bbc8,transparent:true,opacity:rib?.23:.056,depthWrite:false})
+    if(name==='glass.ribbed'){
+      return new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
+        uniforms:this.uniforms,
+        vertexShader:`varying vec3 p;
+        void main(){vec4 v=modelMatrix*vec4(position,1.);p=v.xyz;gl_Position=projectionMatrix*viewMatrix*v;}`,
+        fragmentShader:`varying vec3 p;uniform vec3 warmLight,coolLight;
+        void main(){
+          float flute=(p.x+p.z)*197.;
+          float fade=1.-smoothstep(.75,3.,fwidth(flute));
+          float glint=pow(.5+.5*cos(flute),6.)*fade;
+          vec3 color=coolLight*.29+warmLight*(.1+.57*glint);
+          gl_FragColor=vec4(color,.158+.21*glint);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`})
+    }
+    if(name==='glass.clear'||name==='glass.window'||name==='glass.water'){
+      return new T.MeshBasicMaterial({name,color:0x92bbc8,transparent:true,opacity:name==='glass.water'?.23:.056,depthWrite:false})
     }
     if(!m.isMeshStandardMaterial)return m
     if(name.startsWith('emit.')){
@@ -131,10 +168,10 @@ export class Room {
     }
     if(b)m.lightMap=b.warm
     const table=name.startsWith('top.table')?1:name.startsWith('floor.polished')?2:name==='mirror'?3:0
-    m.customProgramCacheKey=()=>[!!b,table].join(',')
+    m.customProgramCacheKey=()=>[!!b,!!b?.screen,table].join(',')
     m.onBeforeCompile=s=>{
       Object.assign(s.uniforms,this.uniforms)
-      if(b)Object.assign(s.uniforms,{coolMap:uniform(b.cool),decodeRange:uniform(b.range),decodeGamma:uniform(b.gamma)})
+      if(b)Object.assign(s.uniforms,{coolMap:uniform(b.cool),screenMap:uniform(b.screen),decodeRange:uniform(b.range),decodeGamma:uniform(b.gamma)})
       s.vertexShader='varying vec3 worldP;\n'+s.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
         worldP=(modelMatrix*vec4(transformed,1.)).xyz;
@@ -142,7 +179,7 @@ export class Room {
       s.fragmentShader=`
         varying vec3 worldP;
         uniform vec3 warmLight,coolLight,focusPoint,projector;
-        uniform sampler2D coolMap,reflection;
+        uniform sampler2D coolMap,screenMap,reflection;
         uniform mat4 reflectMatrix;
         uniform float power,decodeRange,decodeGamma,reflectMix;
         float pool(vec3 p,vec3 n,vec3 src){
@@ -150,6 +187,7 @@ export class Room {
           return (.15+max(0.,dot(n,normalize(ray))))/(.36+dot(ray,ray));
         }
       `+s.fragmentShader.replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>').replace('#include <lights_fragment_maps>','').replace('#include <opaque_fragment>',`
+        {
         vec3 p=worldP;
         vec3 n=inverseTransformDirection(normal,viewMatrix);
         vec3 eye=normalize(cameraPosition-p);
@@ -171,7 +209,9 @@ export class Room {
           lighting+=warmLight*spec*(.25+metalnessFactor*2.);
         `}
         outgoingLight=diffuseColor.rgb*lighting*mix(.51,1.,getShadowMask())+totalEmissiveRadiance+totalSpecular*.07;
-        outgoingLight+=diffuseColor.rgb*projector*power*pool(p,n,vec3(-2.4,1.8,-6.9))*2.8;
+        outgoingLight+=diffuseColor.rgb*projector*power*${b?.screen?
+          'decodeRange*pow(texture2D(screenMap,vLightMapUv).rgb,vec3(decodeGamma))':
+          'pool(p,n,vec3(-2.4,1.8,-6.9))*2.8'};
         float r=length(p-focusPoint);
         outgoingLight+=vec3(1.,.74,.29)*(1.-smoothstep(.12,.73,r))*(.17+pow(grazing,2.));
         ${table?`
@@ -188,6 +228,7 @@ export class Room {
             float weight=${table===1?'.114+.59*pow(grazing,3.)':table===2?'.076+.16*pow(grazing,3.)':'.85'};
             outgoingLight=mix(outgoingLight,refl/2.14,weight);
           }` : ''}
+        }
         #include <opaque_fragment>
       `)
     }
@@ -196,19 +237,37 @@ export class Room {
   setSlide(canvas:HTMLCanvasElement){
     const map=new T.CanvasTexture(canvas);map.flipY=this.flipSlide;map.anisotropy=4;map.colorSpace=T.SRGBColorSpace
     this.slide.map?.dispose();this.slide.map=map
-    const thumb=document.createElement('canvas');thumb.width=thumb.height=1
-    const c=thumb.getContext('2d')!;c.drawImage(canvas,0,0,1,1)
-    const [r,g,b]=c.getImageData(0,0,1,1).data
-    this.uniforms.projector.value.setRGB(r/255,g/255,b/255,T.SRGBColorSpace)
+    const thumb=document.createElement('canvas');thumb.width=16;thumb.height=9
+    const c=thumb.getContext('2d')!;c.drawImage(canvas,0,0,16,9)
+    const data=c.getImageData(0,0,16,9).data, avg=this.uniforms.projector.value.setRGB(0,0,0)
+    for(let i=0;i<data.length;i+=4)avg.add(new C().setRGB(data[i]/255,data[i+1]/255,data[i+2]/255,T.SRGBColorSpace))
+    avg.multiplyScalar(4/data.length)
   }
   paper(id:HotspotId,canvas:HTMLCanvasElement|null){
+    const live=this.mounted.get(id)
+    if(live){
+      live.surface.material=live.blank;live.ink.map?.dispose();live.ink.dispose()
+      this.mounted.delete(id)
+    }
     const old=this.papers.get(id)
     if(old){old.removeFromParent();old.material.map?.dispose();old.geometry.dispose();old.material.dispose();this.papers.delete(id)}
     if(!canvas)return
     const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
-    const mesh=new T.Mesh(new T.PlaneGeometry(.38,.38*canvas.height/canvas.width),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}))
+    const surface=this.d.anchors.get('paper.'+id)
+    if(surface instanceof T.Mesh){
+      tex.flipY=false
+      const ink=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide})
+      this.mounted.set(id,{surface,blank:surface.material,ink});surface.material=ink
+      return
+    }
+    const w=id==='whiteboard'?1.25:id==='directory'?.91:.27
+    const mesh=new T.Mesh(new T.PlaneGeometry(w,w*canvas.height/canvas.width),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}))
     mesh.position.copy(this.d.point('hotspot.'+id))
     this.d.anchors.get('hotspot.'+id)?.getWorldQuaternion(mesh.quaternion)
+    if(!this.d.anchors.get('hotspot.'+id)?.userData.fallback){
+      if(id==='trophy'||id==='coffee')mesh.rotation.y=-Math.PI/2
+      if(id==='phone'||id==='bin')mesh.rotation.x=-.58
+    }
     mesh.translateZ(.026);this.scene.add(mesh);this.papers.set(id,mesh)
   }
   floor(floor:number,theme:Theme,seconds:number){
@@ -243,6 +302,10 @@ export class Room {
       this.glow.position.copy(u.focusPoint.value).lerp(d.camera.position,.14)
       this.glow.scale.setScalar(.82);this.glow.material.opacity=.23+.05*Math.sin(t*5)
     }else u.focusPoint.value.setScalar(99)
+    this.mounted.forEach(({surface,ink,blank},id)=>{
+      surface.material=d.active.includes(id)?ink:blank
+      ink.color.setScalar(.38+.5*power)
+    })
     this.papers.forEach((m,id)=>m.visible=d.active.includes(id))
     if(this.lastNumber!==d.floor){
       const c=(this.counter.image as HTMLCanvasElement).getContext('2d')!

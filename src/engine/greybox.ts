@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type {HotspotId} from '../contracts'
 
 type XYZ = [number,number,number]
@@ -25,6 +25,27 @@ export function anchorDefaults() {
   add('cam.title',[.26,1.08,-1.88],Math.PI)
   add('cam.lobby',[.6,1.6,16.3],Math.PI); add('cam.office',[0,1.6,10.42],Math.PI)
   add('cam.door',[0,1.6,2.4],Math.PI)
+  const views:Record<string,[XYZ,XYZ,number]>={
+    hero:[[-.62,1.62,-.12],[0,1.2,-5.2],44],
+    player:[[0,1.28,-1.35],[0,1.23,-7],50],
+    table:[[.62,1.06,-2.55],[-.12,.74,-4.92],38],
+    seat:[[2.9,1.5,-1.3],[0,1.3,-4.6],48],
+    side:[[-3.4,1.55,-1],[.6,1.42,-4.4],50],
+    right:[[-1.2,1.5,-5.6],[1.45,1.31,-5.7],45],
+    lift:[[0,1.56,18.62],[0,1.67,17],54],
+    kitchen:[[4.55,1.6,7.35],[6,1.24,10.18],56],
+    axis:[[0,1.5,11.6],[0,1.4,-6],46],
+    harlow:[[-2.6,1.58,7.25],[-3.63,1.04,5.1],45],
+    printer:[[5.7,1.5,2.6],[7.18,1.02,1.45],50],
+    back:[[0,1.55,11.9],[0,1.55,17],52],
+    lobby2:[[-1.6,1.6,16.6],[2.4,1.4,11.4],52],
+    windows:[[.4,1.6,6.6],[-7.9,1.4,4.2],56],
+  }
+  for(const [name,[eye,target,fov]] of Object.entries(views)){
+    const a=new T.PerspectiveCamera(fov)
+    a.position.set(...eye);a.lookAt(...target);a.name='cam.'+name;a.userData.fallback=true
+    group.add(a)
+  }
   return group
 }
 export function canvasMap(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void) {
@@ -101,6 +122,13 @@ export function greybox(zone:'office'|'boardroom') {
       if(!lift) {
         for(const y of [.14,2.35]) box(wood,0,y,0,width,.22,.085)
         for(const i of [-1,1]) cyl(brass,-s*.32,1.2,i*.088,.023,.52)
+      }else{
+        box(wood,0,1.19,0,.55,2.27,.078,.011)
+        for(const i of [-1,1]){
+          box(brass,.225*i,1.185,0,.011,2.127,.091,.004)
+          box(brass,0,1.185+1.058*i,0,.464,.011,.091,.004)
+        }
+        for(let j=-2;j<=2;j++)box(brass,.061*j,1.31,0,.012,1.15-Math.abs(j)*.18,.091,.003)
       }
       parent=root
     }
@@ -201,13 +229,23 @@ export function greybox(zone:'office'|'boardroom') {
     box(green,0,3.17,11,10,.34,.12)
     for(const x of [-3.4,0,3.4]) pendant(x,2.99,14,.59)
     box(wood,0,2.887,17,1.4,.88,.17)
+    box(oak,0,2.399,17.084,1.56,.408,.069)
+    for(const s of [-1,1]){
+      box(brass,s*.682,1.13,17.092,.064,2.26,.06)
+      box(wood,s*.883,1.29,17.088,.32,2.6,.064)
+      box(brass,0,2.382+s*.165,17.12,1.41,.014,.021)
+      box(light,s*.896,1.81,17.13,.046,.787,.044)
+      for(let i=0;i<3;i++) box(brass,.442*s,2.31+(i-1)*.031,17.134,.24-i*.044,.01,.013)
+    }
+    box(ink,.832,1.192,17.148,.161,.527,.041,.02)
+    for(let i=0;i<5;i++)for(const s of [-1,1])piece(i===3&&s<0?light:brass,new T.SphereGeometry(.024,10,7),.832+s*.035,1.06+i*.068,17.17)
     wall(mat('#bbbbbb','mirror'),0,19,2.2,.1,2.65)
     box(oak,0,-.05,18,2.22,.1,2,0); box(wood,0,2.7,18,2.2,.1,2,0)
     box(light,0,2.625,18,1.75,.044,1.5)
     for(const s of [-1,1]) box(brass,s*.97,.897,18,.05,.069,1.94)
     doors(true)
-    parent=new T.Group(); parent.name='lift.indicator'; parent.position.set(0,2.31,17.089);root.add(parent)
-    box(ink,0,0,0,.52,.22,.06);parent=root
+    parent=new T.Group(); parent.name='lift.indicator'; parent.position.set(0,2.31,17.121);root.add(parent)
+    box(ink,0,0,0,.52,.22,.07);parent=root
     for(const [x,z] of [[-4.5,5],[4.2,3.4]]){
       box(wood,x,.738,z,3.9,.082,1.56); col(x,z,3.9,1.56)
       for(const s of [-1,1]){
@@ -223,6 +261,7 @@ export function greybox(zone:'office'|'boardroom') {
         }
       }
     }
+    box(green,-3.92,1.41,.07,4.91,1.91,.083)
     box(oak,-4.6,1.5,.07,3.07,1.54,.1); box(cream,-4.6,1.5,.131,2.96,1.43,.02)
     for(let j=0;j<8;j++) box(j%3?green:brass,-5.76+.32*j,1.42,.15,.21,.18,.012,0)
     sign('QUARTERLY REVIEW',-4.63,1.95,.152,2.12,.3)

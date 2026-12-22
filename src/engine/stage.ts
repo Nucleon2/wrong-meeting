@@ -7,26 +7,27 @@ export function projector(room:Room){
   const source=room.d.point('light.projector'), screen=room.d.point('light.screen')
   const rand=random(4616),vertices:number[]=[],uv:number[]=[]
   const corner=(x:number,y:number,f:number)=>source.clone().lerp(screen.clone().add(new T.Vector3(1.6*x*.927,.9*y,-.599*x)),f)
-  for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+  for(let i=0;i<12;i++){
+    const y=(i+.5)/6-1
     for(const [side,f] of [[0,.022],[1,.022],[1,1],[0,.022],[1,1],[0,1]]){
-      vertices.push(...corner(side?-y:x,side?x:y,f).toArray());uv.push(side,f)
+      vertices.push(...corner(side?1:-1,y,f).toArray());uv.push((side-.5)*f,f,y)
     }
   }
   const shape=new T.BufferGeometry()
   shape.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  shape.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  shape.setAttribute('beam',new T.Float32BufferAttribute(uv,3))
   const options={uniforms:room.uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending}
   const shell=new T.Mesh(shape,new T.ShaderMaterial({
     ...options, side:T.DoubleSide,
-    vertexShader:`varying vec2 v;
-      void main(){v=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+    vertexShader:`attribute vec3 beam;varying vec3 v;
+      void main(){v=beam;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
     fragmentShader:`
-      varying vec2 v;
+      varying vec3 v;
       uniform vec3 projector;
       uniform float power;
       void main(){
-        float glow=.038/(.055+v.y);
-        float edge=smoothstep(0.,.18,min(v.x,1.-v.x));
+        float glow=.0075/(.095+v.y);
+        float edge=(1.-smoothstep(.18,.5,abs(v.x/v.y)))*(1.-v.z*v.z);
         gl_FragColor=vec4(mix(vec3(.23,.42,.79),projector,.65),power*edge*glow*(1.-smoothstep(.82,1.,v.y)));
       }`
   }))
@@ -72,8 +73,8 @@ export class Stage {
       l.position.x*=.53;l.position.y=2.22;l.position.z+=.41
       this.keys.push(l);room.scene.add(l)
     }
-    room.scene.traverse(o=>{
-      if(o instanceof T.Mesh&&!o.name.startsWith('col.')&&/^(printer\.tray|prop\.|movable\.)/.test(o.name)){
+    room.d.anchors.forEach((o,name)=>{
+      if(/^(printer\.tray|prop\.|movable\.)/.test(name)){
         const bb=new T.Box3().setFromObject(o), sz=bb.getSize(new T.Vector3())
         if(sz.length()<1.7)this.shadow(o,sz.x*1.9,sz.z*1.9,bb.min.y)
       }
@@ -98,24 +99,25 @@ export class Stage {
   }
   add(o:T.Object3D,seat:string){
     if(!o.parent)this.room.scene.add(o)
-    this.actors.push(o)
-    this.shadow(o,1.36,1.28,0)
-    o.traverse(n=>{
-      if(!(n instanceof T.Mesh))return
-      n.castShadow=n.receiveShadow=true
-      for(const m of Array.isArray(n.material)?n.material:[n.material]){
-        if(m.isMeshStandardMaterial&&this.probe&&!m.envMap){
-          m.envMap=this.probe.texture;m.envMapIntensity=.43;m.needsUpdate=true
-        }
-      }
-    })
     const anchor=this.room.d.anchors.get(seat)??this.room.d.anchors.get('seat.'+seat)
     if(anchor&&o.position.lengthSq()===0&&o.parent===this.room.scene){
       anchor.getWorldPosition(o.position);anchor.getWorldQuaternion(o.quaternion)
     }
+    this.actors.push(o)
+    this.shadow(o,1.36,1.28,0)
+    o.traverse(n=>{
+      if(!(n instanceof T.Mesh))return
+      if(!Array.isArray(n.material)&&/^(puppet\.)?(lens|lash)$/.test(n.material.name))return
+      n.castShadow=n.receiveShadow=true
+      for(const m of Array.isArray(n.material)?n.material:[n.material]){
+        if(m.isMeshStandardMaterial&&this.probe&&!m.envMap){
+          m.envMap=this.probe.texture;m.envMapIntensity*=.48;m.needsUpdate=true
+        }
+      }
+    })
   }
   capture(renderer:T.WebGLRenderer){
-    const target=new T.WebGLCubeRenderTarget(96,{type:T.HalfFloatType})
+    const target=new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType})
     const cube=new T.CubeCamera(.12,35,target)
     cube.position.set(0,1.52,-4.6)
     cube.update(renderer,this.room.scene)

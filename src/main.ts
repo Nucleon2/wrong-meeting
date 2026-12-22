@@ -1,3 +1,4 @@
+import './game/guard';
 import { createAudio } from './audio';
 import { createBrain } from './brain';
 import { createCast } from './cast';

@@ -7,3 +7,7 @@ Working createEngine(), dev/engine.html, per-zone GLTF load and UV1 warm/cool de
 city.ts and reflection.ts active. Skyline is an instanced, height-adjusted city pass projected onto glass.window. Table and lobby floor use an oblique clipped planar render with blurred mip taps. Checked title and player.seat as PNGs, opened sky in central sightline.
 
 stage.ts contains visible projection volume/dust, puppet-only shadow casters, seat lights, contact planes and a room PMREM cube. Dev ?standins uses simple test shapes. New public/world/boardroom.glb without bakes loaded with greybox office. Adapted slide orientation, hinged doors, cam.* transforms/fov and .485 m seat anchor heights to that GLB. ?greybox forces both fallbacks. Lens and wet glass next.
+
+lens.ts adds HDR, bloom threshold, depth-aware focus, nerves, grain and edge filtering. City window pass now includes refracting beads, trails and snow. Dev server is responding on 5181.
+
+Tested all 12 original named views, W/E and focus/use for each hotspot. Auto quality active, q overrides. The screenshot GPU measured ~60 fps at 1920x1080 with stand-ins. Office GLB has appeared. Fixed spawn.lift floor-level anchor via extras.eye. Next inspect new cameras and adapt to paper.* and separate lobby/lift bakes.

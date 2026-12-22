@@ -166,19 +166,59 @@ export class City {
     fragmentShader:skyUniforms+`
       varying vec3 worldP;
       uniform mat4 cityProject;
+      uniform float rain,snow,wetQuality;
+      // A running bead and its wavering trail share the same column seed.
+      vec4 drops(vec2 p,float scale,float travel){
+        vec2 grid=p*scale;
+        float lane=hash(vec2(floor(grid.x),scale));
+        grid.y=grid.y*mix(1.,.14,travel)+lane*53.+time*travel*(.11+lane*.56)*(.65+rain*.48);
+        vec2 id=floor(grid),q=fract(grid)-.5;
+        float key=hash(id);
+        q.x+=mix((key-.5)*.69,.09*sin(21.*p.y+lane*62.)+.055*sin(p.y*58.),travel);
+        q.y+=(hash(id+.54)-.5)*.44*(1.-travel);
+        float size=(.042+key*key*.116)*(1.+travel*.24);
+        vec2 local=q*vec2(1.,mix(.9,4.5,travel))/size;
+        float d=length(local);
+        float mask=(1.-smoothstep(.65,1.14,d))*smoothstep(.18,.52,key);
+        float trail=travel*smoothstep(.015,.08,q.y)*(1.-smoothstep(.18,.46,q.y))*(1.-smoothstep(.01,.08,abs(q.x)));
+        vec2 slope=local*mask+vec2(q.x*6.,.01)*trail;
+        float light=pow(max(0.,1.-length(local-vec2(-.2,-.49))),3.)*mask;
+        return vec4(slope,light+.036*trail,mask+trail);
+      }
+      float flakes(vec2 p,float scale){
+        vec2 grid=p*scale;
+        grid.y+=time*1.07;
+        grid.x+=.39*sin(grid.y*.65+time*.59)+time*.28;
+        vec2 id=floor(grid),q=fract(grid)-.5;
+        float r=hash(id);
+        q+=vec2(r-.5,hash(id+.7)-.5)*.61;
+        return (1.-smoothstep(.015,.09+.055*r,length(q)))*step(.55,r);
+      }
       uniform sampler2D cityImage;
       void main(){
         vec3 ray=worldP-cameraPosition;
         vec4 clip=cityProject*vec4(ray,0.);
         vec2 uv=(clip.xy/clip.w)*.5+.5;
-        vec3 col=textureLod(cityImage,uv,.7).rgb;
+        vec2 glass=vec2(worldP.x< -7.7?worldP.z:worldP.x,worldP.y);
+        vec4 water=vec4(0.);
+        if(rain>.01){
+          water=drops(glass,7.7,0.)+drops(glass,4.2,1.);
+          if(wetQuality>.5)water+=drops(glass+.34,15.,0.)*.64;
+          if(wetQuality>1.5)water+=drops(glass-.53,9.1,1.)*.54;
+          water*=min(1.3,rain);
+        }
+        vec2 bend=water.xy*.054;
+        vec3 col=textureLod(cityImage,uv+bend,max(.12,.31+rain*.64-water.w*.76)).rgb;
+        col+=water.z*vec3(.42,.53,.66)+water.w*vec3(.009,.017,.028);
+        if(snow>.01)col+=snow*(flakes(glass,3.2)*.45+flakes(glass+1.,6.4)*.3+flakes(glass,12.)*.18);
+        col+=vec3(.009,.013,.018)*pow(1.-abs(normalize(ray)[worldP.x< -7.7?0:2]),2.);
         gl_FragColor=vec4(col+vec3(.002,.005,.008),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   })
   resize(w:number,h:number,q:number){
-    this.quality=q
+    this.quality=q;this.room.uniforms.wetQuality.value=q
     const k=[.48,.65,.85][q]
     this.buffer.setSize(Math.floor(w*k),Math.floor(h*k))
   }
