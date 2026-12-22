@@ -55,11 +55,12 @@ export async function POST(req: Request): Promise<Response> {
   const prompt = mode === 'right'
     ? `THE PLAYER'S REAL SUBJECT, as they pasted it:\n<<<\n${(topic ?? '').replace(/<<<|>>>/g, '')}\n>>>`
     : `Floor ${floor} of 40.\n${claims?.length ? `EARLIER CLAIMS BY THE PLAYER:\n${claims.map((c) => `floor ${c.floor}: "${c.text}"`).join('\n')}` : 'No earlier claims.'}`;
+  const [model, ...models] = MODELS.deck;
   try {
     const { output } = await generateText({
-      model: MODELS.deck, instructions: mode === 'right' ? DECK_RIGHT : DECK_CLIMB, prompt, output: Output.object({ schema: MadeDeck }),
+      model, instructions: mode === 'right' ? DECK_RIGHT : DECK_CLIMB, prompt, output: Output.object({ schema: MadeDeck }),
       reasoning: 'none', maxOutputTokens: 3200, maxRetries: 0, abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(13_500)]),
-      providerOptions: { gateway: { models: [MODELS.judgeBackup], tags: ['wrong-meeting', 'deck'] } },
+      providerOptions: { gateway: { models, tags: ['wrong-meeting', 'deck'] } },
     });
     const deck = deckFrom(output, floor, `ai.${Date.now().toString(36)}`);
     return deck ? json({ deck }) : json({ error: 'unusable' }, 502);

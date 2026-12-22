@@ -282,7 +282,7 @@ export class Director {
     const seated=this.mode==='seated',title=this.mode==='title',n=this.nerves
     this.heart=(this.heart+dt*(1.03+1.48*n))%1
     this.pulse=Math.exp(-this.heart*17)+.46*Math.exp(-Math.abs(this.heart-.19)*32)
-    let yaw=this.yaw,pitch=this.pitch,field=this.field,dist=seated||title?5:this.zone==='lift'?1.5:5.5
+    let yaw=this.yaw,pitch=this.pitch,field=this.field,dist=seated||title?5:this.zone==='lift'?1.5+5*this.lift:5.5
     const offset=new V(),target=this.target
     if(this.focus)dist=this.point('hotspot.'+this.focus).distanceTo(this.pos)
     if(target){

@@ -46,6 +46,11 @@ for v, (loc, tgt, fov) in VIEWS.items():
 sl.data.materials[0] = keep
 if 'save' in STEPS: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'boardroom.blend'))
 if 'export' in STEPS or 'bake' in STEPS:
+    for l in [l for l in (glass_ob.data.uv_layers if glass_ob else []) if l.name == K.UV1]: glass_ob.data.uv_layers.remove(l)
+    for o in bpy.data.objects:
+        if o.get('collider') or o.data and getattr(o.data, 'materials', None) and o.data.materials[0] and o.data.materials[0].name.startswith('screen'):
+            for l in list(o.data.uv_layers):
+                if l.name == K.UV1: o.data.uv_layers.remove(l)
     parts = K.by_material(room_ob, 'bd'); g = K.by_material(glass_ob, 'bd') if glass_ob else []
     anchors = [o for o in bpy.data.objects if o.type == 'EMPTY']; cols = [o for o in bpy.data.objects if o.get('collider')]
     K.export_glb(os.path.join(K.WORLD, 'boardroom.glb'), parts+g+seps+anchors+cols, pack=os.path.join(HERE, 'pack.mjs'))

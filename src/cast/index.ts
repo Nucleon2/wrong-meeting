@@ -5,6 +5,8 @@ import { EXECS, type Cast, type Engine, type ExecId, type Look } from '../contra
 import { Actor, styles, type World } from './acting';
 import { clay, shared } from './materials';
 import { Puppet } from './puppet';
+import { Night } from './night';
+import { calculator, cup, pen } from './props';
 
 /** hip points and the way each chair faces, used when the room has no anchors yet. yaw 0 faces +z */
 const seats: Record<ExecId, { p: [number, number, number]; yaw: number; turn: number; forward: number }> = {
@@ -13,6 +15,13 @@ const seats: Record<ExecId, { p: [number, number, number]; yaw: number; turn: nu
   dale: { p: [1.45, 0.485, -5.7], yaw: -90, turn: 24, forward: 0.1 },
   colin: { p: [1.45, 0.485, -3.7], yaw: -90, turn: 18, forward: 0.1 },
 };
+/** hip points at the two occupied desks in the office */
+const nightDesks = {
+  desk1: { p: [-3.73, 0.5, 3.98], yaw: 4, scale: 1.02 },
+  desk2: { p: [3.4, 0.5, 4.42], yaw: 180, scale: 1.02 },
+} as const;
+const cups: Record<ExecId, string> = { marjorie: '#efe6d2', dale: '#2f6b52', anika: '#efe6d2', colin: '#e2d6bd' };
+const pens: Record<ExecId, string> = { marjorie: '#14181c', dale: '#c8602f', anika: '#1d5a57', colin: '#23467a' };
 const FPS = 12;
 /** the whole cast is built a little over life size so faces read down a long table */
 const SCALE = 1.14;
@@ -20,6 +29,7 @@ const SCALE = 1.14;
 export function createCast(): Cast & { actors: Partial<Record<ExecId, Actor>>; freeze(t: number): void } {
   const actors: Partial<Record<ExecId, Actor>> = {};
   let engine: Engine | null = null, frame = -1, clock = 0;
+  const night: Night[] = [];
   const eyeLine = new T.Vector3(0, 1.28, -1.35);
   const world: World = {
     speaker: null,
@@ -61,11 +71,30 @@ export function createCast(): Cast & { actors: Partial<Record<ExecId, Actor>>; f
         pup.bones.head.scale.setScalar(st.head);
         const act = new Actor(id, pup, st, world);
         actors[id] = act;
+        // hand props hang from the right hand and only show while in use
+        const hand = pup.bones.handR, h = st.hs, pn = pen(pens[id]), cp = cup(cups[id]);
+        pn.position.set(0.020 * h, -0.046 * h, 0.118 * h); pn.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(0.30, 0.86, -0.42).normalize());
+        cp.position.set(-0.022, -0.043 * h - 0.012, 0.082 * h); cp.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(1, 0, 0));
+        pn.visible = cp.visible = false;
+        hand.add(pn, cp);
+        act.props = { pen: pn, cup: cp };
+        if (id === 'colin') { const c = calculator(); c.position.set(-0.165, st.table, st.edge + 0.115); c.rotation.y = 0.18 + Math.PI * 0; pup.root.add(c); }
         e.addPuppet(pup.root, 'seat.' + id);
         if (!pup.root.parent) e.scene.add(pup.root);
         pup.root.updateMatrixWorld(true);
         pup.bones.head.getWorldPosition(act.headWorld);
       })]);
+      // the night shift is a bonus: never hold up the meeting for it
+      const wanted = !('noNight' in e);
+      if (wanted) await Promise.all((['desk1', 'desk2'] as const).map(async (id) => {
+        try {
+          const g = await loader.loadAsync(`/cast/${id}.glb`), pup = new Puppet(id, g.scene), d = nightDesks[id];
+          pup.root.position.fromArray(d.p as unknown as number[]); pup.root.rotation.y = d.yaw * Math.PI / 180; pup.root.scale.setScalar(d.scale);
+          e.addPuppet(pup.root, 'night.' + id);
+          if (!pup.root.parent) e.scene.add(pup.root);
+          const n = new Night(pup, id, e); n.pose(0); night.push(n);
+        } catch (err) { console.warn('cast: no ' + id, err); }
+      }));
       for (let i = 0; i < 90; i++) for (const id of EXECS) actors[id]!.update(1 / 30, i / 30 - 3);
       frame = -1;
     },
@@ -81,6 +110,7 @@ export function createCast(): Cast & { actors: Partial<Record<ExecId, Actor>>; f
       }
       if (snap) {
         frame = f;
+        for (const n of night) n.pose(f / FPS);
         // fingerprints crawl a little between poses, as they do on real clay
         const k = f % 5;
         shared.boil.value.set(k * 0.0011, (k * 2 % 5) * 0.0009, 0);

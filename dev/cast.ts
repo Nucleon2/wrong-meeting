@@ -35,6 +35,7 @@ if (q.has('room')) {
   const cbs = new Set<(dt: number, t: number) => void>(); let t = 0;
   engine = { scene, camera, renderer, now: () => t, onFrame: (f: any) => { cbs.add(f); return () => cbs.delete(f); }, start() {}, anchor: () => null,
     addPuppet(o: T.Object3D) { scene.add(o); },
+      noNight: true,
   } as unknown as Engine;
   (engine as any).step = (dt: number) => { t += dt; cbs.forEach((f) => f(dt, t)); };
   (engine as any).lights = { proj, lamp };

@@ -1,7 +1,7 @@
-import { generateText, Output } from 'ai';
+import { generateText } from 'ai';
 import type { Claim, ExecId, Mood, Verdict } from '../src/contracts.ts';
 import { budget, gate, json, MODELS, oneLine, readJson, spoken } from './_lib.js';
-import { Judgement, meetingPrompt, MeetingIn, SYSTEM, type Judged, type MeetingRequest } from './_prompt.js';
+import { meetingPrompt, MeetingIn, readJudgement, SYSTEM, type Judged, type MeetingRequest } from './_prompt.js';
 
 export const config = { maxDuration: 15 };
 
@@ -28,9 +28,9 @@ export function verdictFrom(o: Judged, r: MeetingRequest): Verdict | null {
   const exec = r.question.exec;
   const line = spoken(o.line);
   if (!line) return null;
-  const known = new Set(r.claims.map((c) => c.id));
-  const clash = o.contradicts && known.has(o.contradicts) ? r.claims.find((c) => c.id === o.contradicts) : undefined;
   let grade = o.grade;
+  // a contradiction the judge was not bothered by is not one
+  const clash = o.contradicts && grade !== 'smooth' && !r.move ? r.claims.find((c) => c.id === o.contradicts) : undefined;
   const usedClueIds = [...new Set(o.used.filter((u) => r.clues.some((c) => c.id === u)))];
   if (r.move === 'askback') grade = 'smooth';
   if (r.move === 'own') grade = r.ownUsed ? 'shaky' : 'smooth';
@@ -53,7 +53,7 @@ export function verdictFrom(o: Judged, r: MeetingRequest): Verdict | null {
     .map((c, i) => ({ id: `c${r.floor}.${r.question.id}.${i + 1}`, text: oneLine(c.text, 90).replace(/[.!]$/, ''), topic: c.kind === 'promise' ? `promise:${r.question.id}` : oneLine(c.topic, 40).toLowerCase(), value: oneLine(c.value, 50), kind: c.kind, floor: r.floor, status: 'standing' }));
 
   return {
-    grade, reactions, suspicion: Math.round(Math.max(-20, Math.min(35, suspicion))), nerves, claims, usedClueIds, why: oneLine(o.why, 130), source: 'ai',
+    grade, reactions, suspicion: Math.round(Math.max(-20, Math.min(35, suspicion))), nerves, claims, usedClueIds, why: oneLine(o.why.split(/(?<=[.!?])\s/)[0] ?? '', 120), source: 'ai',
     ...(clash ? { contradiction: { claimId: clash.id, line: `Then: "${oneLine(clash.text, 60)}". Now: "${oneLine(claims[0]?.text ?? r.text, 60)}".` } } : {}),
   };
 }
@@ -66,14 +66,15 @@ export async function POST(req: Request): Promise<Response> {
   const r = parsed.data;
   const started = Date.now();
   try {
+    const [model, ...models] = MODELS.judge;
     const result = await generateText({
-      model: MODELS.judge, instructions: SYSTEM, prompt: meetingPrompt(r), output: Output.object({ schema: Judgement }),
-      reasoning: 'none', maxOutputTokens: 700, maxRetries: 0, abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(3200)]),
-      providerOptions: { gateway: { models: [MODELS.judgeBackup], tags: ['wrong-meeting', 'judge'] } },
+      model, instructions: SYSTEM, prompt: meetingPrompt(r), reasoning: 'none', temperature: 0.9, maxOutputTokens: 700, maxRetries: 0,
+      abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(3200)]), providerOptions: { gateway: { models, tags: ['wrong-meeting', 'judge'] } },
     });
-    const verdict = verdictFrom(result.output, r);
-    if (!verdict) return json({ error: 'unusable' }, 502);
-    return json({ verdict }, 200, { 'x-ms': String(Date.now() - started) });
+    const judged = readJudgement(result.text);
+    const verdict = judged && verdictFrom(judged, r);
+    if (!verdict) { console.warn('meeting unusable', result.response.modelId, result.text.slice(0, 120)); return json({ error: 'unusable' }, 502); }
+    return json({ verdict }, 200, { 'x-ms': String(Date.now() - started), 'x-by': String((result.providerMetadata?.gateway as { routing?: { canonicalSlug?: string } } | undefined)?.routing?.canonicalSlug ?? result.response.modelId) });
   } catch (e) {
     console.warn('meeting', (e as Error).name, String((e as Error).message).slice(0, 160));
     return json({ error: 'no answer' }, 502);

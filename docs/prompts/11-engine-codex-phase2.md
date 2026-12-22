@@ -1,0 +1,14 @@
+# Engine and look, phase 2 (Codex, gpt-6.3-astra)
+Your phase 1 engine is running live in the real game with the real rooms, puppets, sound and AI, and it looks superb. The full game runs at http://127.0.0.1:5180/?mode=climb&noexplore=1&seed=9 (reaches the meeting by itself in about 20 s; add &floor=21, 30, 36 or 40 for the other themes; `window.__wm.engine` is your engine). Look at shots/int/f21.png, f36.png, f40.png and packed.png first. Same rules as before: only src/engine/** and dev/engine.*, no git commands.
+
+Do these in order, and check each in the real game, not only on your test page:
+
+1. **Speed first.** Most players have a mid-range laptop, not this RTX 4080. Measure real GPU cost per pass (EXT_disjoint_timer_query_webgl2, or uncapped frame rate with `--disable-frame-rate-limit --disable-gpu-vsync`) at 1920x1080 in the meeting, the office walk and the title. Target: high under 5 ms on this card, medium under 2.5 ms, low under 1.2 ms. Merge or instance what can be merged, avoid double scene renders where possible (the table reflection should draw a reduced set at lower resolution), cap transmission, limit shadow updates to 12 per second to match the puppets, freeze matrices on static meshes, cull rooms you cannot see. `auto` quality must settle within 3 seconds and never visibly flicker between levels. Report before and after numbers.
+2. **Faces.** In seated mode, when someone speaks, ease in on them (about 1.5 s, gentle, eased both ways): field of view from the wide view down to roughly 30 to 34 degrees with the speaker's face on an upper-third line, others still partly in frame. When it is the player's turn to answer, ease back to a medium view where all four faces are visible and staring. The lowest 26% of the screen is covered by the answer box, so frame for the area above it. Mouse look stays gentle.
+3. **Panic.** At nerves 0.7 to 1.0 it must feel like panic in a single still: edges fall away to dark, the room stretches slightly away (a slow dolly zoom), depth of field breathes, warm light drains a little, a pulse at heart rate. Still readable. `setSuspicion` near 1 makes the light harder and more overhead.
+4. **Being walked out.** `dragOut()` is the most replayed moment: pulled backwards past the doors, down the whole axis, four faces shrinking, into the lift, doors close. About 4.5 s, with real weight: a jerk, a stumble, a slight roll. Make it funny and grand.
+5. **Title shot.** The menu sits on the left 42% of the screen. Compose the title camera so all four executives look at you from the right 58%, large, with skyline and the table edge, at 16:9 and also at 390x844. This frame is the thumbnail of the whole game.
+6. **No hitches.** Compile shaders and upload textures before the loading screen ends (compileAsync, initTexture). First entry into each room must not stutter.
+7. Then your own choice of what most improves a single still.
+
+Keep src/engine/NOTES.md current.

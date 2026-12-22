@@ -79,7 +79,15 @@ class Puppet:
                 if dist < .4:
                     buried = d < -.15
                 occ += w * np.clip((dist - d) / dist, 0, 1.25)
-            p['ao'] = np.where(buried, .62, np.clip(1 - occ, .16, 1)).astype(F)
+            a = np.where(buried, .62, np.clip(1 - occ, .16, 1)).astype(F)
+            if p['mat'] in ('face', 'skin', 'hair'):  # even out what thin triangles pick up
+                t = p['t']
+                e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
+                n_ = np.bincount(e.ravel(), minlength=len(v)) + 1e-6
+                for _ in range(4 if p['mat'] == 'face' else 2):
+                    m = np.bincount(e[:, 0], a[e[:, 1]], len(v)) + np.bincount(e[:, 1], a[e[:, 0]], len(v))
+                    a = a * .4 + .6 * m / n_
+            p['ao'] = a.astype(F)
         s.log('ao')
 
     # -------------------------------------------------------------- glb
@@ -266,6 +274,9 @@ def handskin(p, v):
         w['handL'] = w['handL'] * (1 - ta)
         w[f'f{i}aL'] = ta * (1 - tb)
         w[f'f{i}bL'] = ta * tb
+    k = step(-3.4, 1.4, v[:, 2] - F(W[2]))
+    w['foreL'] = w['handL'] * (1 - k)
+    w['handL'] = w['handL'] * k
     return w
 
 

@@ -23,8 +23,8 @@ function handPose(name: string, st: Style, side: 1 | -1, t: number, k: number): 
     case 'steeple': return { p: [0.064, y + 0.075, e + 0.05], r: [-24, -52, -62], curl: [0.14, 0.12, 0.14], thumb: 0.1, space: 0, out: 0.5 };
     case 'fist': return { p: [0.17, y + 0.012, e + 0.06], r: [-24, 0, -30], curl: [1, 1, 1], thumb: 0.9, space: 0 };
     case 'fold': return side > 0
-      ? { p: [-0.045, 0.262, 0.222], r: [-98, 4, -52], curl: [0.35, 0.35, 0.4], thumb: 0.2, space: 1, out: 0.55 }
-      : { p: [-0.03, 0.215, 0.215], r: [-92, 0, -60], curl: [0.3, 0.32, 0.35], thumb: 0.3, space: 1, out: 0.55 };
+      ? { p: [-0.062, 0.272, 0.216], r: [-100, -6, -62], curl: [0.3, 0.32, 0.38], thumb: 0.15, space: 1, out: 0.62 }
+      : { p: [-0.045, 0.206, 0.172], r: [-96, 4, -70], curl: [0.2, 0.2, 0.25], thumb: 0.1, space: 1, out: 0.62 };
     case 'write': return { p: [0.075 + 0.02 * Math.sin(t * 1.1) + 0.006 * Math.sin(t * 17), y + 0.026 + 0.004 * Math.sin(t * 23), e + 0.055 + 0.005 * Math.cos(t * 19)], r: [-34, 14, 38], curl: [0.62, 0.72, 0.85], thumb: 0.75, space: 0 };
     case 'calc': return { p: [0.13 + 0.012 * Math.sin(t * 2.3), y + 0.032 + 0.012 * Math.max(0, Math.sin(t * 9)), e + 0.03], r: [-14, 12, 4], curl: [0.28 + 0.2 * Math.max(0, Math.sin(t * 9)), 0.6, 0.75], thumb: 0.4, space: 0 };
     case 'drum': { const w = (i: number) => 0.22 + 0.32 * Math.max(0, Math.sin(t * 9 - i * 0.9)); return { p: [0.16, y + 0.008, e + 0.08], r: [-18, 8, 0], curl: [w(2), w(1), w(0)], thumb: 0.15, space: 0 }; }
@@ -37,7 +37,7 @@ function handPose(name: string, st: Style, side: 1 | -1, t: number, k: number): 
     case 'sip': return { p: [0.052, -0.135, 0.185], r: [-52, -8, -70], curl: [0.62, 0.62, 0.62], thumb: 0.55, space: 2, out: 1.2 };
     case 'cup': return { p: [0.16, y + 0.05, e + 0.07], r: [-20, 0, -80], curl: [0.62, 0.62, 0.62], thumb: 0.55, space: 0 };
     case 'clap': { const g = 0.028 + 0.055 * Math.abs(Math.sin(t * 9.5)); return { p: [g, y + 0.17, e - 0.05], r: [-8, -34, -84], curl: [0.05, 0.05, 0.08], thumb: 0.05, space: 0, out: 0.8 }; }
-    case 'heart': return { p: [-0.01, 0.31, 0.19], r: [-96, -18, -68], curl: [0.12, 0.12, 0.16], thumb: 0.1, space: 1, out: 0.6 };
+    case 'heart': return { p: [-0.005, 0.335, 0.185], r: [-92, -26, -74], curl: [0.12, 0.12, 0.16], thumb: 0.1, space: 1, out: 0.6 };
     case 'glasses': return { p: [0.075, -0.115, 0.165], r: [-34, -82, 10], curl: [0.12, 0.7, 0.8], thumb: 0.4, space: 2, out: 0.8 };
     default: return { p: [0.15, y, e + 0.08], r: [-20, 0, 0], curl: flat, thumb: 0.1, space: 0 };
   }
@@ -47,7 +47,7 @@ const moods: Record<Mood, FaceSet> = {
   neutral: { up: 1, dn: 1, bi: 0, bo: 0, mouth: {}, lean: 0 },
   listening: { up: 1.1, dn: 1, bi: 0.25, bo: 0.3, mouth: { smile: 0.12 }, roll: 5, lean: 4, pitch: -1 },
   notes: { up: 1, dn: 1, bi: -0.15, bo: 0.05, mouth: { press: 0.4 }, lean: 6, pitch: 4, L: 'edge', R: 'write' },
-  suspicious: { up: 0.66, dn: 0.42, bi: -0.85, bo: -0.05, asym: 0.95, mouth: { press: 0.55, frown: 0.55 }, pitch: 5, roll: -6, lean: 7 },
+  suspicious: { up: 0.66, dn: 0.42, bi: -1.05, bo: 0.05, asym: 1.15, mouth: { press: 0.55, frown: 0.55 }, pitch: 5, roll: -6, lean: 7 },
   pleased: { up: 0.95, dn: 0.72, bi: 0.35, bo: 0.3, mouth: { smile: 1 }, roll: 3, lean: 2, pitch: -2 },
   amused: { up: 0.78, dn: 0.4, bi: 0.5, bo: 0.6, mouth: { grin: 1 }, roll: 7, lean: -5, pitch: -4 },
   shocked: { up: 1.75, dn: 1.55, bi: 1.35, bo: 1.15, mouth: { round: 0.7, open: 0.45 }, lean: -9, pitch: -5, shrug: 1.6, L: 'recoil', R: 'recoil' },
@@ -294,7 +294,7 @@ export class Actor {
     P.lids('L', up * (1 + as * 0.22), dn, -bi * 5 + bo * 3, ep); P.lids('R', up * (1 - as * 0.12), dn, -bi * 5 + bo * 3, ep);
     for (const [n, s] of [['L', 1], ['R', -1]] as const) {
       const lift = s > 0 ? as * 1.1 : -as * 0.25;
-      const i = (bi * 0.85 + lift * 0.8) * 0.01, o = (bo * 0.85 + lift) * 0.01;
+      const i = (bi * 1.05 + lift * 0.75) * 0.01, o = (bo * 1.05 + lift) * 0.01;
       P.shift('browI' + n, bi < 0 ? s * bi * 0.0028 : 0, i, -Math.max(0, i) * 0.32); P.shift('browO' + n, 0, o, -Math.max(0, o) * 0.4);
     }
     // mouth

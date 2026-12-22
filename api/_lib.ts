@@ -3,11 +3,12 @@ import { getCache, ipAddress, waitUntil } from '@vercel/functions';
 
 /** All money decisions live here. The team has a few dollars to last a week. */
 export const MODELS = {
-  judge: 'meta/muse-ember',
-  judgeBackup: 'google/gemini-2.5-flash-lite',
-  deck: 'meta/muse-ember',
-  speech: 'microsoft/mai-voice-2.1-flash',
-  listen: 'microsoft/mai-transcribe-2.5',
+  // The account's free tier allows five requests a minute for each model, so several good ones stand in line.
+  judge: ['alibaba/qwen4-35b-a3b', 'meta/muse-ember', 'meta/muse-glimmer-1.5', 'nvidia/nemotron-3-ultra-550b-a55b'],
+  deck: ['meta/muse-ember', 'meta/muse-glimmer-1.5', 'google/gemini-2.5-flash'],
+  // one family, the same voices in each
+  speech: ['microsoft/mai-voice-2.1-flash', 'microsoft/mai-voice-2-flash', 'microsoft/mai-voice-2.1', 'microsoft/mai-voice-2'],
+  listen: ['microsoft/mai-transcribe-2', 'microsoft/mai-transcribe-2.5', 'spacexai/grok-stt'],
 };
 const DAY_CAP = 0.65;
 /** speech is most of the bill, so it stops first and the game falls back to murmurs */

@@ -293,8 +293,11 @@
   .wm-caught .typed:first-of-type{padding-right:0;padding-top:2.6em}
   .wm-caught .wm-stamp{top:2.4em;font-size:1.6em}
   .wm-padtab{right:.5em;bottom:auto;top:15.5em}
-  .wm-peek,.wm-game.answering .wm-peek{bottom:auto;top:13em;width:15em}
+  .wm-peek,.wm-game.answering .wm-peek{bottom:auto;top:18.2em;width:16em;padding:.4em 1em .5em 2em}
+  .wm-peek p{font-size:1.2em}
   .wm-peek.bad{width:calc(100% + 0em)}
-  .wm-grade{top:24%}
+  .wm-grade{top:11.2em}
+  .wm-gradecard b{font-size:2.1em}
+  .wm-gradecard p{font-size:1.15em;margin-top:.15em}
 }
 @media (pointer:coarse){.wm kbd:not(.wm-prompt kbd){display:none}.wm-btn{min-height:2.8em}}

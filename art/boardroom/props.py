@@ -43,7 +43,7 @@ class Table:
         a = math.radians(s.a+rot); d = Vector((cos(a), sin(a), 0)); c = Vector(s.p(x, y, .004)); s.add(K.tube(f'pcl{x}{y}', [c-d*.07, c+d*.075], .0038, m, 6), 1); s.add(K.tube(f'pcl.t{x}{y}', [c+d*.075, c+d*.093], .0038, 'pastry.in', 6, radii=[.0038, .0007]), 1); s.add(K.tube(f'pcl.f{x}{y}', [c-d*.082, c-d*.07], .0041, 'brass', 8), 1)
     def glass(s, x, y, fill=.6, name=None):
         p = s.p(x, y); n = f'gl{p[0]:.2f}{p[1]:.2f}'; H = .118; prof = [(.0005, .010), (.026, .010), (.0285, .014), (.0345, H), (.0353, H+.0008), (.0362, H), (.0305, .006), (.029, .001), (.0005, .0008)]
-        s.c.add(K.lathe(n, prof, p, 'glass.clear', 36, caps=False)); hh = .014+(H-.02)*fill; r = .0284+(.0345-.0284)*fill
+        s.c.add(K.lathe(n, prof, p, 'glass.water', 36, caps=False)); hh = .014+(H-.02)*fill; r = .0284+(.0345-.0284)*fill
         s.c.add(K.lathe(n+'.w', [(.0005, .0115), (.0262, .0115), (.0283, .0145), (r-.0004, hh), (r-.0012, hh-.0006), (.0005, hh-.0006)], p, 'crystal.water', 36, caps=False)); s.c.add(K.lathe(n+'.r', [(.0344, H-.0006), (.0353, H+.0012), (.0363, H-.0006)], p, 'crystal.edge', 36, caps=False)); s.c.add(K.lathe(n+'.r2', [(.0292, .0010), (.0312, .0050), (.0300, .0100)], p, 'crystal.edge', 36, caps=False)); s.c.add(K.lathe(n+'.r3', [(r-.0006, hh-.0004), (r-.003, hh)], p, 'crystal.edge', 36, caps=False))
         s.add(K.lathe(n+'.c', [(.044, 0), (.046, .001), (.046, .004), (.044, .005), (.0005, .005)], (p[0], p[1], p[2]-.0035), 'leather.tan', 32, caps=False), 1.5)
     def cup(s, x, y, rot=20, m='ceramic.cream', spoon=True, fill=.75):
@@ -97,11 +97,11 @@ def bell(c, p):
 def jug(c, p):
     a = c.add; a(K.lathe('tray', [(.0005, .0035), (.150, .0035), (.156, .006), (.160, .016), (.163, .0165), (.1635, .0145), (.160, .003), (.152, 0), (.0005, 0)], p, 'brass', 64, caps=False), 1.6)
     n = 48; prof = [(.0005, .012), (.052, .012), (.058, .016), (.066, .045), (.068, .085), (.060, .125), (.046, .160), (.043, .185), (.050, .212), (.0525, .212), (.0465, .185), (.0495, .160), (.0635, .125), (.0715, .085), (.0695, .045), (.062, .008), (.050, .0045), (.0005, .0045)]
-    q = (p[0]-.02, p[1], p[2]); j = K.lathe('jug', prof, (0, 0, 0), 'glass.clear', n, caps=False)
+    q = (p[0]-.02, p[1], p[2]); j = K.lathe('jug', prof, (0, 0, 0), 'glass.water', n, caps=False)
     for v in j.data.vertices:
         k = max(0, (v.co.z-.175)/.037); an = math.atan2(v.co.y, v.co.x+1e-9)-(-2.2); an = (an+pi) % (2*pi)-pi; f = math.exp(-(an/.42)**2)*k*k; v.co.x += cos(-2.2)*.026*f; v.co.y += sin(-2.2)*.026*f; v.co.z += .010*f
     K.place(j, q); c.add(j); c.add(K.lathe('jug.water', [(.0005, .013), (.0515, .013), (.0572, .0165), (.0652, .045), (.0672, .085), (.0612, .118), (.0600, .1172), (.0005, .1172)], q, 'crystal.water', n, caps=False)); rimj(c, q, n)
-    u = Vector(q); d = Vector((cos(.94), sin(.94), 0)); z = Vector((0, 0, 1)); c.add(K.tube('jug.h', [u+d*.047+z*.200, u+d*.085+z*.203, u+d*.112+z*.170, u+d*.108+z*.115, u+d*.070+z*.085], .0065, 'glass.clear', 12, smooth_path=8))
+    u = Vector(q); d = Vector((cos(.94), sin(.94), 0)); z = Vector((0, 0, 1)); c.add(K.tube('jug.h', [u+d*.047+z*.200, u+d*.085+z*.203, u+d*.112+z*.170, u+d*.108+z*.115, u+d*.070+z*.085], .0065, 'glass.water', 12, smooth_path=8))
     for i, (x, y) in enumerate(((.095, .05), (.085, -.065))): lemon(c, i, (p[0]+x, p[1]+y, p[2]+.004))
 def rimj(c, q, n):
     a = c.add; o = K.lathe('jug.rim', [(.0498, .2115), (.0512, .2140), (.0528, .2115)], (0, 0, 0), 'crystal.edge', n, caps=False)
@@ -110,7 +110,7 @@ def rimj(c, q, n):
     a(K.place(o, q)); a(K.lathe('jug.r2', [(.050, .0046), (.0625, .0080), (.0640, .0150)], q, 'crystal.edge', n, caps=False)); a(K.lathe('jug.r3', [(.0612, .1180), (.0575, .1184)], q, 'crystal.edge', n, caps=False))
 def lemon(c, i, p):
     a = c.add; a(K.lathe(f'cube.r{i}', [(.0347, .0995), (.0357, .1012), (.0367, .0995)], p, 'crystal.edge', 32, caps=False))
-    c.add(K.lathe(f'cube{i}', [(.0005, 0), (.030, 0), (.0345, .100), (.0357, .100), (.0368, .099), (.032, .003), (.031, .001)], (p[0], p[1], p[2]), 'glass.clear', 32, caps=False))
+    c.add(K.lathe(f'cube{i}', [(.0005, 0), (.030, 0), (.0345, .100), (.0357, .100), (.0368, .099), (.032, .003), (.031, .001)], (p[0], p[1], p[2]), 'glass.water', 32, caps=False))
 def pastries(c, p):
     a = c.add; a(K.lathe('plate', [(.0005, .004), (.060, .004), (.075, .007), (.112, .017), (.1145, .0185), (.113, .0195), (.075, .0098), (.060, .0072), (.0005, .0070)], p, 'ceramic.cream', 64, caps=False), 1.6); a(K.lathe('plate.g', [(.1125, .0190), (.1148, .0190), (.1140, .0202), (.1115, .0194)], p, 'brass', 64, caps=False))
     croissant(c, 'crois1', (p[0]-.035, p[1]+.032, p[2]+.008), 25, .95); croissant(c, 'crois2', (p[0]+.045, p[1]-.02, p[2]+.008), 200, .98, True)
@@ -199,8 +199,8 @@ def books(c, p):
         o = K.join(o, f'bk{i}'); K.place(o, (p[0], p[1], z), (0, 0, t)); c.add(o, 1.5); z += h+.0004
 def decanter(c, p):
     a = c.add; a(K.rbox('dc.tray', (.20, .30, .008), (p[0], p[1], p[2]+.004), 'brass', .003, 2)); q = (p[0]+.02, p[1]+.03, p[2]+.008); n = 24
-    a(K.lathe('dc.b', [(.0005, .006), (.048, .006), (.052, .012), (.056, .06), (.050, .10), (.020, .135), (.015, .17), (.024, .185), (.026, .185), (.0185, .168), (.0235, .137), (.055, .104), (.061, .06), (.057, .008), (.052, 0), (.0005, 0)], q, 'glass.clear', n, None, .004, 12, caps=False)); a(K.lathe('dc.w', [(.0005, .007), (.046, .007), (.0505, .013), (.0535, .055), (.0005, .055)], q, 'crystal.spirit', n, caps=False)); a(K.lathe('dc.s', [(.012, .172), (.013, .19), (.020, .196), (.026, .213), (.018, .232), (.0005, .238)], q, 'crystal.edge', 12, caps=False))
-    for i, (x, y) in enumerate(((-.05, -.05), (-.045, .125))): a(K.lathe(f'dc.g{i}', [(.0005, .008), (.028, .008), (.031, .075), (.033, .075), (.031, .002), (.0005, .001)], (p[0]+x, p[1]+y-.03, p[2]+.008), 'glass.clear', 24, None, .002, 10, caps=False))
+    a(K.lathe('dc.b', [(.0005, .006), (.048, .006), (.052, .012), (.056, .06), (.050, .10), (.020, .135), (.015, .17), (.024, .185), (.026, .185), (.0185, .168), (.0235, .137), (.055, .104), (.061, .06), (.057, .008), (.052, 0), (.0005, 0)], q, 'glass.water', n, None, .004, 12, caps=False)); a(K.lathe('dc.w', [(.0005, .007), (.046, .007), (.0505, .013), (.0535, .055), (.0005, .055)], q, 'crystal.spirit', n, caps=False)); a(K.lathe('dc.s', [(.012, .172), (.013, .19), (.020, .196), (.026, .213), (.018, .232), (.0005, .238)], q, 'crystal.edge', 12, caps=False))
+    for i, (x, y) in enumerate(((-.05, -.05), (-.045, .125))): a(K.lathe(f'dc.g{i}', [(.0005, .008), (.028, .008), (.031, .075), (.033, .075), (.031, .002), (.0005, .001)], (p[0]+x, p[1]+y-.03, p[2]+.008), 'glass.water', 24, None, .002, 10, caps=False))
 def portrait(c):
     a = c.add; x, y, z = 4.462, 7.36, 1.94; w, h = .86, 1.09; a(pic('por.pic', 'portrait', w, h, (x-.022, y, z), (0, 0, -90)), 2.2)
     def fr(name, w, h, prof, m):  # mitred frame: profile (outwards, off the wall)

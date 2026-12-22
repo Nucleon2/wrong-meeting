@@ -8,8 +8,8 @@ export const shared = { detail: { value: null as T.Texture | null }, boil: { val
 
 interface Kind { rough: number; metal?: number; ch?: [number, number, number]; tile?: number; bump?: number; tone?: number; sss?: number; sheen?: [string, number]; coat?: number; env?: number; boil?: number; gain?: number }
 const kinds: Record<string, Kind> = {
-  skin: { rough: 0.54, ch: [1, 0, 0], tile: 0.10, bump: 0.0009, tone: 0.16, sss: 1, boil: 1 },
-  face: { rough: 0.5, ch: [1, 0, 0], tile: 0.10, bump: 0.0009, tone: 0.16, sss: 1, boil: 1 },
+  skin: { rough: 0.54, ch: [1, 0, 0], tile: 0.10, bump: 0.0006, tone: 0.11, sss: 1, boil: 1 },
+  face: { rough: 0.5, ch: [1, 0, 0], tile: 0.10, bump: 0.0006, tone: 0.11, sss: 1, boil: 1 },
   hair: { rough: 0.46, ch: [1, 0, 0], tile: 0.07, bump: 0.00022, tone: 0.1, sss: 0.15 },
   felt: { rough: 0.95, ch: [0, 1, 0], tile: 0.03, bump: 0.0003, tone: 0.35, sheen: ['#6d6258', 0.5] },
   wool: { rough: 0.92, ch: [0, 1, 0], tile: 0.065, bump: 0.00055, tone: 0.42, sheen: ['#8f9a92', 0.45] },
@@ -112,7 +112,7 @@ function solid(full: string, lip: string): T.Material {
         /reflectedLight\.directDiffuse \+= irradiance \*/, `
         {
           float nl = dot(geometryNormal, directLight.direction);
-          vec3 wr = vec3(.34, .20, .15) * sssAmount;
+          vec3 wr = vec3(.28, .20, .165) * sssAmount;
           vec3 wrapped = pow(saturate((vec3(nl) + wr) / (1. + wr)), vec3(1.15));
           irradiance = mix(irradiance, wrapped * directLight.color, sssAmount);
         }
@@ -120,7 +120,7 @@ function solid(full: string, lip: string): T.Material {
     }
     f = f.replace('#include <aomap_fragment>', `
       {
-        vec3 tint = pow(vec3(clayAO), ${k.sss ? 'vec3(.80, 1.10, 1.16)' : 'vec3(1.)'});
+        vec3 tint = pow(vec3(clayAO), ${k.sss ? 'vec3(.88, 1.04, 1.08)' : 'vec3(1.)'});
         reflectedLight.indirectDiffuse *= tint;
         reflectedLight.indirectSpecular *= clayAO * clayAO;
         reflectedLight.directDiffuse *= mix(vec3(1.), tint, .62);

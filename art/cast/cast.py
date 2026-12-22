@@ -146,7 +146,7 @@ def marjorie():
         d = ell(q, (0, 5, -1.6), (8.0, 9.5, 9.8))
         d = smin(d, ell(q, (0, -2.2, 1.0), (6.7, 9.6, 8.0)), 2)
         d = smin(d, ell(q, (0, -9.7, 4.6), (2.7, 2.6, 2.7)), 3.6)
-        d = smin(d, tube(a, [(1.3, -1.85, 7.6, .5), (3.5, -2.45, 7.8, .6), (5.8, -1.6, 5.8, .5)]), .9)
+        d = smin(d, tube(a, [(1.6, -1.95, 7.5, .4), (3.5, -2.45, 7.8, .55), (5.2, -1.95, 6.4, .3)]), 1.3)
         d = smin(d, ell(a, (4.7, -2.9, 4.9), (2.3, 1.5, 2.5)), 2.2)
         d = smax(d, -ell(a, (7.4, -7.2, 5.0), (1.9, 3.2, 2.6)), 3.0)
         d = smin(d, tube(a, [(0, 2.7, 7.2, .9), (3.2, 3.1, 6.9, 1.1), (6.0, 2.0, 4.6, .8)]), 1.8)
@@ -261,7 +261,7 @@ def marjorie():
     for y in (24.5, 17.5):
         c2, n2 = surfpoint(jf, 2.4, y)
         button(p, 'brass', c2 + n2 * .3, 1.05, n2, '#b98a3d', 'spine')
-    sleeve(p, 'wool', S, E, W, (5.7, 4.9, 4.5, 3.5), green, end=.90, folds=.75)
+    sleeve(p, 'wool', S, E, W, (5.7, 4.9, 4.5, 3.5), green, end=.90, folds=.42)
     f_ = (V(*W) - V(*E)) / np.linalg.norm(V(*W) - V(*E))
     ring(p, 'cotton', V(*W) - f_ * 4.5, V(*W) + f_ * .3, 3.0, 3.15, .4, '#efe6d2', 'foreL', mirror=True, tris=700)
     hand(p, W, .92, lambda P, N: handpaint(P, N, W, .92, skin, hx('#c98a74'), hx('#8c2434')), fat=.86)
@@ -299,7 +299,7 @@ def dale():
         d = ell(q, (0, 3.2, -1.0), (8.9, 8.2, 9.6))
         d = smin(d, ell(q, (0, -5.0, .8), (10.9, 7.6, 8.8)), 3)
         d = smin(d, box(q, (0, -9.6, 5.4), (4.8, 2.6, 3.0), 2.4), 4)
-        d = smin(d, tube(a, [(1.5, -1.75, 9.1, .6), (3.6, -2.35, 9.3, .75), (5.9, -1.5, 7.3, .6)]), .9)
+        d = smin(d, tube(a, [(2.4, -2.1, 9.0, .5), (3.9, -2.35, 9.2, .65), (5.7, -1.7, 7.5, .4)]), 1.5)
         d = smin(d, ell(a, (6.6, -4.2, 5.4), (3.2, 2.7, 3.2)), 2.5)
         d = smin(d, tube(a, [(0, 2.5, 8.2, 1.0), (3.5, 2.9, 7.8, 1.3), (6.8, 1.6, 5.4, .9)]), 1.8)
         d = smax(d, -ell(a, (3.5, -.1, 10.4), (2.5, 1.7, 1.6)), 1.1)
@@ -355,7 +355,8 @@ def dale():
 
     def hair(P):
         q = P - H
-        w = q + np.stack([.35 * np.sin(q[:, 1] * .45 + 1), 0 * q[:, 0], 0 * q[:, 0]], -1).astype(F)
+        up = np.maximum(q[:, 1] - 7, 0)
+        w = q + np.stack([.30 * np.sin(q[:, 1] * .45 + 1) - .26 * up - .012 * up * up, .10 * up, .13 * up], -1).astype(F)
         d = None
         for L in locks:
             e = tube(w, L, smooth=False)
@@ -411,7 +412,7 @@ def dale():
         s = (P[:, 0] * .8 - P[:, 1] * .55) / 2.4
         g = s - np.floor(s)
         return np.where((((f - .25) / .11) ** 2 + ((g - .5) / .14) ** 2 < 1)[:, None], hx('#f2d27a'), c)
-    tie(p, body, 47.0, 12, 1.1, 4.3, '#ffffff', 2200, mat='silk.loud')
+    tie(p, lambda P: np.minimum(body(P), rcone(P, (0, 42, .5), (0, 55, 1.9), 9.0, 8.8)), 48.6, 12, .9, 4.3, '#ffffff', 2400, mat='silk.loud', knot=1.6)
     pattern(p, 'leather', [(10.2, -4), (13.4, -4), (12.8, 30), (11.6, 49), (8.6, 50), (9.8, 30)], body, .75, .4, '#5b2417', torsoskin, tris=1500, soft=0)
     for s in (1, -1):
         c, n = surfpoint(lambda P: body(P) - 1.25, 11.6 * s, 13)
@@ -431,7 +432,7 @@ def dale():
     def forearm(P):
         d = tube(P, [tuple(V(*E) + f_ * 1) + (5.3,), tuple(V(*E) + f_ * 9 + V(.6, .2, 0)) + (5.5,), tuple(V(*E) + f_ * 18) + (4.4,), tuple(V(*W) + f_ * 1.0) + (3.55,)], n=9)
         return d
-    p.add('skin', forearm, np.minimum(E, W) - 7.5, np.maximum(E, W) + 7.5, .36, 1500, lambda P, N: mixc(np.repeat(hx('#d6805c')[None], len(P), 0), hx('#c4583c'), .5 * step(-1, 1, N[:, 1])), 'foreL', mirror=True)
+    p.add('skin', forearm, np.minimum(E, W) - 7.5, np.maximum(E, W) + 7.5, .36, 1500, '#d6805c', 'foreL', mirror=True)
     hand(p, W, hs, lambda P, N: handpaint(P, N, W, hs, hx('#d6805c'), hx('#c0503a'), hx('#eebf9f')), fat=1.22, tris=4600, h=.26)
     # watch
     wc = V(*W) - f_ * 3.0
@@ -456,7 +457,7 @@ def anika():
         d = ell(q, (0, 4.2, -1.4), (8.3, 8.6, 9.4))
         d = smin(d, ell(q, (0, -2.4, 1.2), (7.0, 7.9, 7.4)), 2.5)
         d = smin(d, ell(q, (0, -9.0, 5.0), (2.0, 2.0, 2.2)), 3.8)
-        d = smin(d, tube(a, [(1.6, -2.0, 7.4, .5), (4.0, -2.65, 7.6, .65), (6.4, -1.7, 5.2, .5)]), .9)
+        d = smin(d, tube(a, [(2.4, -2.5, 7.0, .3), (4.2, -3.0, 7.1, .5), (6.0, -2.4, 5.6, .3)]), 2.2)
         d = smin(d, ell(a, (4.9, -3.4, 4.8), (2.3, 1.8, 2.5)), 2.2)
         d = smin(d, tube(a, [(0, 2.9, 7.2, .7), (3.6, 3.3, 6.6, .8), (6.4, 2.0, 4.0, .6)]), 1.8)
         d = smax(d, -ell(a, (4.0, -.2, 8.9), (3.0, 2.3, 1.7)), 1.3)
@@ -476,12 +477,12 @@ def anika():
         c = np.repeat(skin[None], len(q), 0)
         c = mixc(c, hx('#b9684a'), .6 * blob(a, (5.2, -3.4, 5.5), (2.4, 1.8, 3)))
         c = mixc(c, hx('#b06a49'), .5 * blob(q, (0, -3.6, 10), (1.6, 1.2, 1.6)))
-        c = mixc(c, hx('#7d4730'), .5 * blob(a, (3.9, -.4, 6.5), (3.0, 2.4, 3)))
+        c = mixc(c, hx('#8a5038'), .32 * blob(a, (3.9, -.1, 6.5), (3.0, 2.4, 3)))
         c = mixc(c, hx('#b67b56'), .5 * blob(q, (0, 6, 7), (4, 3, 4)))
         return c
     sh = shapes(2.7, rest=dict(W=2.7, c=.02, m=0), k=.95, cheek=(4.9, -3.7, 5.2), cr=(2.0, 1.7, 2.2))
     face(p, base, nose, eye, 2.35, M, sh, paint, 19000, H + V(-10.5, -26, -13), H + V(10.5, 14, 13), (H[1] - 17, H[1] - 8), skew=.18)
-    p.extra['lip'] = '#8f2f33'
+    p.extra['lip'] = '#a8433f'
     eyes(p, 2.35, '#5a3216', '#a86f4b', lidtint='#693626', open_=(31, 24), lash=.5, roll=4, pupil=.5, irisr=.62)
     teeth(p, -5.95, 2.8, 1.15, count=6)
     teeth(p, -7.7, 2.3, .9, lower=True, count=6, bend=.1)
@@ -622,8 +623,8 @@ def colin():
         d = smin(d, tube(a, [(1.5, -2.3, 7.35, .30), (3.3, -3.15, 7.45, .48), (5.2, -2.5, 6.0, .30)]), .7)
         # worry lines
         for y, w in ((5.9, 4.2), (7.4, 3.7), (8.9, 2.8)):
-            e = (q[:, 1] - y + .035 * q[:, 0] ** 2 - .22 * np.sin(q[:, 0] * .8 + y)) / F(.26)
-            d = d + F(.34) * np.exp(-e * e) * step(w, w * .45, a[:, 0]) * step(1, 4, q[:, 2])
+            e = (q[:, 1] - y + .035 * q[:, 0] ** 2 - .22 * np.sin(q[:, 0] * .8 + y)) / F(.40)
+            d = d + F(.30) * np.exp(-e * e) * step(w, w * .45, a[:, 0]) * step(1, 4, q[:, 2])
         # stringy neck
         d = smin(d, rcone(q, (0, -6, -2.6), (0, -23, -10), 3.5, 4.0), 2.2)
         d = smin(d, ell(q, (0, -13.2, -1.6), (1.0, 1.4, 1.5)), .9)
@@ -696,12 +697,12 @@ def colin():
     pattern(p, 'wool.pin', [(.2, 18.5), (4.6, 23.5), (11.6, 35.0), (8.0, 36.6), (7.2, 40), (5.8, 41), (4.2, 33.5)], big, 1.95, .8, light, torsoskin, tris=2400, h=.2, soft=0, r=.14)
     pattern(p, 'wool.pin', [(6.0, 41), (7.6, 37.6), (10.9, 38.6), (10.2, 43.5), (8.8, 48.5), (6.8, 48.5)], big, 2.05, .8, light, torsoskin, tris=1300, h=.2, soft=0, r=.14)
     leaf(p, 'wool.pin', (0, 41, 3.4), (0, 48.5, 6.0), 7.6, [(8.5, 6.6), (24.5, 7.6), (24.5, 2.4), (8.5, .8)], light, 'chest', flare=.45, th=.7, tris=1000)
-    p.add('cotton', lambda P: body(P) - .4, (-12, 12, -2), (12, 45, 20), .5, 1300, '#efeade', torsoskin)
+    p.add('cotton', lambda P: smax(body(P) - .4, -rcone(P, (0, 38.4, 2.4), (0, 50, 7.2), 6.7, 7.4), .3), (-12, 12, -2), (12, 45, 20), .4, 1700, '#efeade', torsoskin)
     na, nb = V(0, 40.0, 3.0), V(0, 48.0, 6.4)
     ring(p, 'cotton', na, nb, 5.6, 5.4, .45, '#efeade', 'chest', tris=900, h=.22)
-    leaf(p, 'cotton', na, nb, 5.8, [(.35, 6.6), (4, 8.2), (19, 8.6), (19, 4.6), (9, 3.2), (6.2, -.9), (1.1, 5.2)], '#f4efe4', 'chest', flare=.40, th=.45, tris=1500)
+    leaf(p, 'cotton', na, nb, 5.8, [(.35, 6.6), (4, 8.2), (19, 8.6), (19, 4.6), (9, 3.2), (6.6, -1.2), (1.3, 5.2)], '#f4efe4', 'chest', flare=.42, th=.45, tris=1500)
     tp = lambda P, N: np.where(((np.floor((P[:, 1] - P[:, 0]) / 1.6) % 4) == 0)[:, None], hx('#9a8d74'), hx('#5a2a2c'))
-    tie(p, body, 40.4, 10, .8, 2.5, '#ffffff', 1300, mat='silk.dull', knot=1.4)
+    tie(p, lambda P: np.minimum(body(P), rcone(P, (0, 36, 2.6), (0, 45, 5.6), 6.2, 6.0)), 39.4, 10, .8, 2.5, '#ffffff', 1400, mat='silk.dull', knot=1.5)
     # breast pocket with pens
     pattern(p, 'wool.pin', [(5.6, 29.6), (10.4, 30.4), (10.3, 31.8), (5.5, 31.0)], big, 2.0, .5, light, torsoskin, tris=300, sym=False, soft=0)
     for i, (x, col) in enumerate(((7.0, '#1c3f8a'), (8.6, '#8a1f1c'))):
@@ -711,10 +712,116 @@ def colin():
     button(p, 'horn', c2 + n2 * .25, 1.1, n2, '#2c2a2a', 'spine')
     sleeve(p, 'wool.pin', S, E, W, (5.6, 5.2, 5.0, 4.3), grey, end=.95, folds=1.15)
     f_ = (V(*W) - V(*E)) / np.linalg.norm(V(*W) - V(*E))
-    ring(p, 'cotton', V(*W) - f_ * 3, V(*W) + f_ * 1.4, 3.25, 3.4, .45, '#f4efe4', 'foreL', mirror=True, tris=700)
+    ring(p, 'cotton', V(*W) - f_ * 2.1, V(*W) + f_ * 1.4, 3.1, 3.4, .45, '#f4efe4', 'foreL', mirror=True, tris=700)
     hand(p, W, .95, lambda P, N: handpaint(P, N, W, .95, skin, hx('#c98a72'), hx('#dcb9a0')), fat=.80)
     legs(p, 'wool', '#5c6167', w=7.2, r=7.4)
     p.export(f'{OUT}/colin.glb')
+
+
+# ------------------------------------------------------------------ night shift: two cheap background people
+def night(id, skin, hair, clothes, eye_open):
+    p = Puppet(id)
+    S, E, W = (14.0, 40.5, 0), (18.5, 18, 7), (14.5, 23.5, 30)
+    eye = (3.4, 0, 6.4)
+    rig(p, (0, 46, 0), (0, 66, 4), S, E, W, eye, hs=.98, browy=3)
+    H = p.H
+    sk = hx(skin)
+
+    def base(q):
+        a = mx(q)
+        d = ell(q, (0, 3, -1.2), (8.6, 8.6, 9.4))
+        d = smin(d, ell(q, (0, -4, 1.2), (7.9, 7.2, 7.8)), 3)
+        d = smin(d, ell(a, (5.0, -4, 5.0), (2.6, 2.2, 2.6)), 2.4)
+        d = smax(d, -ell(a, (3.4, 0, 9.4), (2.5, 1.9, 1.6)), 1.2)
+        d = smin(d, rcone(q, (0, -6, -2), (0, -24, -4.5), 4.6, 4.9), 2.5)
+        return smin(d, ear(a, (8.3, -1.4, -1.4), .9), .6)
+
+    def nose(q):
+        d = tube(q, [(0, .8, 8.0, .7), (0, -1.6, 9.4, 1.1), (0, -2.8, 9.9, 1.35)], n=6)
+        return smin(d, ell(mx(q), (1.3, -3.0, 8.9), (.8, .8, 1.1)), .5)
+    M = dict(y=-6.6, W=2.9, ru=.36, rl=.5, gap=.9, out=.65, Ru=1.8, Rl=2.8, chin=-11)
+
+    def paint(q, N):
+        c = np.repeat(sk[None], len(q), 0)
+        return mixc(c, sk * V(.92, .62, .55), .6 * blob(mx(q), (5, -3.6, 6), (2.6, 2, 3)) + .5 * blob(q, (0, -2.8, 10), (1.7, 1.4, 2)))
+    sh = shapes(2.9, rest=dict(c=.2) if eye_open else dict(W=2.0, u=.5, l=.75, jaw=4))
+    face(p, base, nose, eye, 1.95, M, {'rest': sh['rest'], 'smile': sh['smile']}, paint, 6500, H + V(-11.5, -24, -13), H + V(11.5, 13, 13), (H[1] - 15, H[1] - 8), h=.26)
+    p.extra['lip'] = '#8f5145'
+    eyes(p, 1.95, '#4a3320', skin, lidtint=None, open_=(26, 18))
+    brow(p, [(1.5, 3.4, 8.6, .36), (3.4, 4.1, 8.2, .46), (5.4, 3.4, 6.6, .3)], hair, tris=300, h=.22)
+    teeth(p, -6.2, 2.4, 1.0, count=6, tris=300)
+    body = trunk(15, 41, (14.0, 9.6), (13.0, 9.6), (14.5, 11.5), slope=2.4)
+    col = noisy(clothes, .06, .6)
+
+    def top(P):
+        w = wob(P, .17, 4)
+        d = body(P) - 1.2 + F(.4) * crease(P[:, 1] * .42 + w * 1.8) * step(8, 14, np.abs(P[:, 0]))
+        d = smax(d, -rcone(P, (0, 38, 0), (0, 60, 0), 5.9, 7.4), .5)
+        return smax(d, -6 - P[:, 1], .5)
+    return p, H, S, E, W, sk, body, col, top
+
+
+def desk1():
+    """headphones on, dancing very slightly at a spreadsheet"""
+    p, H, S, E, W, sk, body, col, top = night('desk1', '#c08a63', '#2a1a14', '#3f6478', True)
+    p.add('knit', top, (-22, -7, -15), (22, 50, 17), .42, 3200, col, torsoskin)
+
+    def hood(P):  # hood folded down round the neck
+        c = curve([(0, 45.5, 8.5, 1.5), (7.5, 47.5, 4, 2.2), (9.0, 48.5, -4, 3.2), (0, 47.5, -10.5, 4.4)], 12)
+        return tube(mx(P), c, smooth=False) + .15 * wob(P, .5, 2)
+    p.add('knit', hood, (-15, 40, -17), (15, 54, 12), .36, 1700, col, 'chest')
+    r = np.random.default_rng(4)
+    n = r.normal(size=(210, 3))
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    n = n[(n[:, 1] > -.35) & ~((n[:, 2] > .25) & (n[:, 1] < .42))][:120]
+
+    def hair(P):
+        q = P - H
+        d = smax(ell(q, (0, 4.2, -1.8), (9.3, 9.0, 9.9)), -ell(q, (0, -2.5, 9), (8.6, 9.2, 8.0)), .8)
+        for i, k in enumerate(n):
+            c = k * [10.0, 9.6, 10.4] + [0, 4.4, -1.9]
+            d = smin(d, ball(q, c, 1.9 + .5 * (i % 3) / 2), .35)
+        return d
+    p.add('hair', hair, H + V(-14, -6, -16), H + V(14, 18, 13), .32, 6500, lambda P, N: mixc(np.repeat(hx('#2b1a15')[None], len(P), 0), hx('#5a3a2a'), .5 + .5 * wob(P, .9, 2)), 'head')
+
+    def cups(P):
+        a = mx(P - H)
+        d = np.maximum(norm((a - V(10.6, -1, -.8)) * V(0, 1, 1)) - 4.3, np.abs(a[:, 0] - 11.0) - 1.7) - .5
+        return d * .9
+    p.add('leather', cups, H + V(-14.5, -7, -7), H + V(14.5, 5, 5), .3, 1300, '#d9cbb0', 'head')
+    p.add('felt', lambda P: norm(np.stack([norm((mx(P - H) - V(9.5, -1, -.8)) * V(0, 1, 1)) - 3.6, mx(P - H)[:, 0] - 9.4], -1)) - 1.2, H + V(-12, -7, -7), H + V(12, 5, 5), .35, 900, '#9a3f2c', 'head')
+    p.add('leather', lambda P: tube(mx(P - H), [(12.2, .5, -.8, .8), (12.6, 7, -1, .8), (9.0, 14.2, -1.2, .9), (0, 16.6, -1.4, 1.1)], n=12), H + V(-14.5, -1, -4), H + V(14.5, 19, 3), .3, 1000, '#d9cbb0', 'head')
+    sleeve(p, 'knit', S, E, W, (5.6, 5.0, 4.7, 3.9), col, tris=1500, end=.95, h=.4, folds=1.1)
+    hand(p, W, .98, lambda P, N: np.repeat(sk[None], len(P), 0), tris=1700, h=.26)
+    legs(p, 'wool', '#2b3038')
+    p.export(f'{OUT}/desk1.glb')
+
+
+def desk2():
+    """asleep on the keyboard since Tuesday"""
+    p, H, S, E, W, sk, body, col, top = night('desk2', '#dba88c', '#a4552a', '#c9bfa8', False)
+    p.add('cotton.stripe', top, (-22, -7, -15), (22, 50, 17), .42, 3200, col, torsoskin, uv=XUV)
+
+    def beanie(P):
+        q = P - H
+        d = ell(q, (0, 5.0, -1.8), (9.5, 10.6, 10.2))
+        d = smax(d, 3.4 - .20 * q[:, 2] - q[:, 1], .5)
+        d = smin(d, norm(np.stack([norm(q * V(1, 0, .95) + V(0, 0, 1.7)) - 9.4, (q[:, 1] - 4.6 + .2 * q[:, 2]) / 1.7], -1)) - 1.1, .4)
+        return d + strands(np.arctan2(q[:, 0], q[:, 2] + 1.8), 56, .22)
+    p.add('knit', beanie, H + V(-12.5, -1, -14), H + V(12.5, 17.5, 11), .28, 4200, '#8a5b1f', 'head')
+
+    def beard(P):
+        q = P - H
+        d = ell(q, (0, -8.4, 3.6), (7.6, 6.6, 6.0))
+        d = smax(d, -ell(q, (0, -3.2, 9.0), (4.6, 4.2, 5.0)), .8)
+        d = smin(d, tube(mx(q), [(8.0, 2.5, 1.0, .8), (8.2, -2.5, 1.6, 1.2), (6.4, -7, 4, 1.6)], n=6), 1.2)
+        d = smin(d, tube(mx(q), [(.3, -4.9, 9.2, .8), (2.4, -5.2, 8.6, .95), (4.6, -6.8, 7.0, .4)], n=6), .3)
+        return d + strands(np.arctan2(q[:, 0], q[:, 2]) + .1 * np.sin(q[:, 1]), 34, .32)
+    p.add('hair', beard, H + V(-11, -17, -4), H + V(11, 5, 12), .28, 4200, lambda P, N: mixc(np.repeat(hx('#9c4f25')[None], len(P), 0), hx('#c97b3f'), .5 + .5 * wob(P * V(1, .3, 1), 1.6, 1)), 'head')
+    sleeve(p, 'cotton.stripe', S, E, W, (5.6, 5.0, 4.6, 3.8), col, tris=1500, end=.95, h=.4, folds=1.2)
+    hand(p, W, 1.0, lambda P, N: np.repeat(sk[None], len(P), 0), tris=1700, h=.26, fat=1.1)
+    legs(p, 'wool', '#3a3a30')
+    p.export(f'{OUT}/desk2.glb')
 
 
 if __name__ == '__main__':

@@ -14,8 +14,9 @@ export async function POST(req: Request): Promise<Response> {
   const audio = new Uint8Array(await req.arrayBuffer());
   if (audio.length < 800) return json({ text: '' });
   if (audio.length > LIMIT) return json({ error: 'too long' }, 413);
+  const [model, ...models] = MODELS.listen;
   try {
-    const { text } = await transcribe({ model: MODELS.listen, audio, maxRetries: 0, abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(8500)]), providerOptions: { gateway: { tags: ['wrong-meeting', 'listen'] } } });
+    const { text } = await transcribe({ model, audio, maxRetries: 0, abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(8500)]), providerOptions: { gateway: { models, tags: ['wrong-meeting', 'listen'] } } });
     return json({ text: text.trim().slice(0, 900) });
   } catch (e) {
     console.warn('listen', (e as Error).name, String((e as Error).message).slice(0, 160));

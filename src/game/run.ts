@@ -63,6 +63,11 @@ export class Run {
     ui.hud({ clock: true, notebook: true, floor: true, nerves: true });
     audio.music('explore');
 
+    if (this.opts.firstTime && plan.floor === 12) {
+      const touch = matchMedia('(pointer: coarse)').matches;
+      ui.say(touch ? 'Left thumb walks, right thumb looks. Tap things to read them.' : 'W A S D to walk, drag the mouse to look, E to read things.', 5200);
+      setTimeout(() => { if (!hooks.sit) return; ui.say('Find out what this meeting is about before it starts.', 4800); }, 5600);
+    }
     let left = plan.explore, busy = false, near = false, focus: HotspotId | null = null;
     const used = new Set<HotspotId>();
     const label = (id: HotspotId) => holding.get(id)?.title ?? NAMES[id];

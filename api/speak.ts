@@ -14,10 +14,11 @@ export async function POST(req: Request): Promise<Response> {
   const refused = await gate(req, 'speak');
   if (refused) return refused;
   const v = VOICES[parsed.data.exec];
+  const [model, ...models] = MODELS.speech;
   try {
     const { audio } = await generateSpeech({
-      model: MODELS.speech, text: parsed.data.text, voice: v.voice, ...(v.speed ? { speed: v.speed } : {}), maxRetries: 0, abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(3000)]),
-      providerOptions: { ...(v.style ? { azure: { style: v.style } } : {}), gateway: { tags: ['wrong-meeting', 'speak'] } },
+      model, text: parsed.data.text, voice: v.voice, ...(v.speed ? { speed: v.speed } : {}), maxRetries: 0, abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(3000)]),
+      providerOptions: { ...(v.style ? { azure: { style: v.style } } : {}), gateway: { models, tags: ['wrong-meeting', 'speak'] } },
     });
     return new Response(Buffer.from(audio.uint8Array), { headers: { 'content-type': audio.mediaType || 'audio/mpeg', 'cache-control': 'private, max-age=3600' } });
   } catch (e) {

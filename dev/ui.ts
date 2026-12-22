@@ -71,7 +71,7 @@ function meeting(first: boolean) {
   ui.caption('marjorie', 'So. Harlow. We are all very keen to hear it.');
   const s = ui.answer({ exec: 'marjorie', question: 'What, in one sentence, should we do about churn before the board meets on Thursday?', mic: true, seconds: 30, moves: [...moves], firstTime: first });
   s.on('submit', (t) => { console.log('submit', t); s.setBusy(true); });
-  s.on('move', (id) => { console.log('move', id, s.text()); if (id === 'breathe') void ui.breathe().then((v) => console.log('breathed', v)); });
+  s.on('move', (id) => { console.log('move', id, s.text()); if (id === 'breathe') void ui.breathe((ph) => console.log('phase', ph)).then((v) => console.log('breathed', v)); });
   s.on('mic', (on) => { console.log('mic', on); s.setMicLevel(on ? 0.7 : 0); });
   s.setSilence(first ? 0.2 : 0.85);
   return s;

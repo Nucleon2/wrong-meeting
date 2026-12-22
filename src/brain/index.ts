@@ -104,6 +104,10 @@ export function createBrain(): Brain {
       const res = await post<{ verdict: Verdict }>('/api/meeting', slim(input), JUDGE_MS);
       const v = res?.verdict;
       if (!v?.reactions?.length) return local;
+      // The notebook is checked word by word here. If you contradicted yourself and the model let it go, it does not go.
+      if (local.contradiction && !v.contradiction) return local;
+      // A committed answer never gets thrown out just because the model wanted a different one.
+      if (v.grade === 'busted' && local.grade === 'smooth' && !v.contradiction) { v.grade = 'shaky'; v.suspicion = 8; v.nerves = 5; v.reactions[0].mood = 'neutral'; }
       if (input.move === 'own' && !input.ownUsed && !v.claims.some((c) => c.kind === 'promise')) v.claims = [promiseFrom(input, notesOf(input)), ...v.claims].slice(0, 2);
       // the local reading of the notebook is exact, so it fills in what the model leaves out
       if (!v.claims.length && local.claims.length) v.claims = local.claims;
