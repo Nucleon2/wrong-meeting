@@ -47,6 +47,12 @@ function narration() {
     console.log('narration split at', inner.map((x) => x.toFixed(1)).join(' '), '(check the captions against the voice)');
     return lines.map((_, i) => { const f = path.join(WORK, `vo${i}.wav`); ff('-ss', String(at[i]), '-to', String(at[i + 1]), '-i', src, f); return f; });
   }
+  const test = path.join(OUT, 'voice-test/takes/_scoring/best_takes.json');
+  if (fs.existsSync(test)) { // placeholder for timing until the final voice arrives
+    console.log('PLACEHOLDER narration: the local test takes in video/out/voice-test');
+    const best = JSON.parse(fs.readFileSync(test)).best.takes;
+    return lines.map((_, i) => best['S' + String(i + 1).padStart(2, '0')].file);
+  }
   if (!draft) throw new Error('no narration found (video/script/vo/ or --vo). Use --draft for a placeholder voice.');
   return lines.map((l, i) => { const f = path.join(WORK, `vo${i}.wav`), t = path.join(WORK, `l${i}.txt`); fs.writeFileSync(t, l); ff('-f', 'lavfi', '-i', `flite=textfile=${t}:voice=slt`, '-ar', '48000', f); return f; });
 }
@@ -62,6 +68,8 @@ if (total < 60 || total > 90) console.warn(`WARNING: ${total.toFixed(1)}s is out
 const meta = {};
 const clip = (n) => (meta[n] ??= fs.existsSync(path.join(OUT, n + '.json')) ? JSON.parse(fs.readFileSync(path.join(OUT, n + '.json'))) : null);
 const used = {}, segs = [], missing = [];
+const dry = [...new Set(CUT.flat().map((c) => c.split(':')[0]))].filter((n) => clip(n)?.noai);
+if (dry.length && !draft) throw new Error('these takes were recorded with NOAI=1, record them again for the final film: ' + dry.join(', '));
 let frameAt = 0, timeAt = 0, n = 0;
 for (let i = 0; i < CUT.length; i++) {
   const parts = CUT[i].map((s) => { const m = /^([\w-]+):([\w-]+)(?:\*([\d.]+))?$/.exec(s); return { clip: m[1], mark: m[2], w: +(m[3] ?? 1) }; });

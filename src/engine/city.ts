@@ -72,6 +72,18 @@ export class City {
         lights.push(x,h+9,z)
       }
     }
+    // Far bank. Keep the crowns just off the chair's silhouette, so the
+    // skyline still has an illuminated edge when the lift climbs above it.
+    for(const [x,z,h,w] of [[-43,-416,161,22],[-17,-461,139,21],[24,-427,152,25],[46,-448,184,18],[69,-422,134,23]]){
+      block(x,0,z,w,h,w,3)
+      block(x,h,z,w*.79,7,w*.79,1)
+      block(x,h+7,z,w*.58,5,w*.58,2)
+      if(h>155){
+        block(x,h+12,z,w*.34,5,w*.34,0)
+        block(x,h+17,z,1,10,1,0)
+        lights.push(x,h+27,z)
+      }
+    }
     block(0,-2,0,920,2,920,0)
     const geometry=new T.BoxGeometry(), shapes=new Float32Array(blocks.length*3),styles=new Float32Array(blocks.length*2)
     geometry.setAttribute('extent',new T.InstancedBufferAttribute(shapes,3))
@@ -141,11 +153,11 @@ export class City {
             if(abs(position.y)<.5)p=p.zyx;
             color=s>0.?vec3(2.9,2.2,1.3):vec3(2.,.23,.085);
           `:`
-            color=vec3(1.45,.054,.017)*smoothstep(.55,.91,sin(time*3.2+p.x+p.z));
+            color=vec3(2.4,.062,.017)*smoothstep(.12,.87,sin(time*3.2+p.x+p.z));
           `}
           vec4 view=viewMatrix*vec4(p,1.);
           gl_Position=projectionMatrix*view;
-          gl_PointSize=clamp(${cars?'320.':'610.'}/-view.z,2.,8.);
+          gl_PointSize=clamp(${cars?'320.':'740.'}/-view.z,${cars?'2.':'4.8'},9.);
         }`,
         fragmentShader:`varying vec3 color;
         void main(){vec2 xy=gl_PointCoord-.5;gl_FragColor=vec4(color,exp(-dot(xy,xy)*21.));}`

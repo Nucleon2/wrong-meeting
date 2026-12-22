@@ -106,7 +106,8 @@ export function judgeLocally(input: AnswerInput): Verdict {
     return { grade, reactions, suspicion: clampTo(suspicion, -20, 35), nerves: clampTo(nerves, -20, 25), claims: [], usedClueIds: [], why, source: 'script', ...extra };
   };
   const pileOn = (v: Verdict, chance: number): Verdict => {
-    if (rand() < chance && v.reactions.length === 1) {
+    // one voice most of the time: a second line has to feel like an interruption
+    if (rand() < chance * 0.4 && v.reactions.length === 1) {
       const e = others[Math.floor(rand() * others.length)];
       v.reactions.push({ exec: e, line: pick(rand, L.PILE_ON[v.grade][e]), mood: v.grade === 'smooth' ? 'amused' : v.grade === 'shaky' ? 'notes' : 'suspicious' });
     }

@@ -401,7 +401,9 @@ def cull(statics, movers, reach=.035, big=.12):
     total = gone = 0
     for o in statics:
         me = o.data; vco = [v.co for v in me.vertices]; flag = np.zeros(len(me.polygons), bool)
+        soft = {i for i, m in enumerate(me.materials) if m and any(k in m.name for k in ('knit', 'bust', 'leaf', 'glass', 'mirror'))}      # folds sit close together but are still seen
         for f in me.polygons:
+            if f.material_index in soft: continue
             n = f.normal; Q = n.to_track_quat('Z', 'Y'); c = f.center; pts = [c]
             if f.area > .0025: pts += [c.lerp(vco[i], .92) for i in f.vertices]
             seen = False; lim = big if f.area > .06 else reach
@@ -469,7 +471,7 @@ def drop_unseen(statics, views, amin=.02):
     """Delete larger faces that no reachable view point can see (outer shells, backs, undersides)."""
     import numpy as np, time
     from mathutils.bvhtree import BVHTree
-    t0 = time.time(); vs = []; fs = []; n_ = 0; area = 0
+    t0 = time.time(); vs = []; fs = []; n_ = 0; area = 0; q_ = random.Random(2)
     for o in statics: b = len(vs); vs += [v.co.copy() for v in o.data.vertices]; fs += [[b + i for i in p.vertices] for p in o.data.polygons]
     cast = BVHTree.FromPolygons(vs, fs).ray_cast; P_ = np.array([(C @ Vector(v).to_4d()).to_3d() for v in views])
     for o in statics:
@@ -478,6 +480,8 @@ def drop_unseen(statics, views, amin=.02):
             if f.area < amin or f.material_index in keep: continue
             q = [me.vertices[i].co for i in f.vertices]; c = f.center; n = np.array(f.normal); pts = [c] + [c.lerp(v, t) for v in q for t in (.5, .94)] + [c.lerp((q[i] + q[i - 1]) / 2, .94) for i in range(len(q))]
             if f.area > 1.5: pts += [q[0].lerp(q[1], a).lerp(q[-1].lerp(q[-2], a), b) for a in (.12, .3, .5, .7, .88) for b in (.12, .3, .5, .7, .88)]
+            if f.area > .25:        # walls behind slats show only through thin gaps, so try many random spots
+                for _ in range(160): a, b = q_.random(), q_.random(); pts.append(q[0].lerp(q[1], a).lerp(q[-1].lerp(q[-2], a), b))
             seen = False
             for p in pts:
                 d = P_ - np.array(p); ds = np.linalg.norm(d, axis=1); ok = np.nonzero((d @ n) > .01 * ds)[0]; ok = ok[np.argsort(ds[ok])]

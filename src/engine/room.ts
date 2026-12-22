@@ -49,7 +49,7 @@ export class Room {
     })
     this.glow=new T.Sprite(new T.SpriteMaterial({map:texture,blending:T.AdditiveBlending,depthWrite:false}))
     this.glow.visible=false;this.scene.add(this.glow)
-    this.scene.background=new C(0x385576)
+    this.scene.background=new C(0x201914)
     this.key.position.set(1.2,7,-2);this.key.target.position.set(0,0,-5)
     this.key.castShadow=true
     Object.assign(this.key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.1,far:18})
@@ -281,6 +281,7 @@ export class Room {
     const data=c.getImageData(0,0,16,9).data, avg=this.uniforms.projector.value.setRGB(0,0,0)
     for(let i=0;i<data.length;i+=4)avg.add(new C().setRGB(data[i]/255,data[i+1]/255,data[i+2]/255,T.SRGBColorSpace))
     avg.multiplyScalar(4/data.length)
+    return map
   }
   paper(id:HotspotId,canvas:HTMLCanvasElement|null){
     const live=this.mounted.get(id)
@@ -297,7 +298,7 @@ export class Room {
       tex.flipY=false
       const ink=new T.MeshBasicMaterial({map:tex,color:0xbfbab0,side:T.DoubleSide})
       this.mounted.set(id,{surface,blank:surface.material,ink});surface.material=ink
-      return
+      return tex
     }
     const w=id==='whiteboard'?1.25:id==='directory'?.91:.27
     const mesh=new T.Mesh(new T.PlaneGeometry(w,w*canvas.height/canvas.width),new T.MeshBasicMaterial({map:tex,color:0xbfbab0,side:T.DoubleSide}))
@@ -308,6 +309,7 @@ export class Room {
       if(id==='phone'||id==='bin')mesh.rotation.x=-.58
     }
     mesh.translateZ(.026);this.scene.add(mesh);this.papers.set(id,mesh)
+    return tex
   }
   floor(floor:number,theme:Theme,seconds:number){
     this.d.floor=floor
@@ -340,7 +342,7 @@ export class Room {
     this.key.intensity=2.46+pressure*1.65
     this.bounce.color.copy(u.projector.value);this.bounce.intensity=(12-4.6*pressure)*power
     for(const [m,base] of this.lampMats)m.emissive.copy(base).multiply(u.warmLight.value)
-    this.slide.color.setScalar(.03+power*1.19)
+    this.slide.color.setScalar(.03+power*(d.mode==='title'?.092:1.19))
     this.glow.visible=!!d.focus
     if(d.focus){
       u.focusPoint.value.copy(d.point('hotspot.'+d.focus))

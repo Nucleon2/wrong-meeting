@@ -44,7 +44,8 @@ export function verdictFrom(o: Judged, r: MeetingRequest): Verdict | null {
 
   const reactions: Verdict['reactions'] = [{ exec, line, mood: grade === 'smooth' && r.move === 'own' ? 'warm' : FACE[exec][grade] }];
   const extra = spoken(o.second?.line, 15);
-  if (o.second && extra && o.second.exec !== exec && extra !== line) reactions.push({ exec: o.second.exec, line: extra, mood: FACE[o.second.exec][grade] });
+  // every spoken line costs money and time, so a second one is a treat
+  if (o.second && extra && o.second.exec !== exec && extra !== line && Math.random() < 0.4) reactions.push({ exec: o.second.exec, line: extra, mood: FACE[o.second.exec][grade] });
 
   const said = r.text.toLowerCase();
   const claims: Claim[] = o.claims

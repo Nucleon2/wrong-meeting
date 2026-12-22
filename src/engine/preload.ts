@@ -29,7 +29,7 @@ export class Preload {
   async rooms(){
     const {renderer:r,room}=this
     r.setRenderTarget(this.target)
-    const ready=r.compileAsync(room.scene,this.camera)
+    const ready=r.extensions.has('KHR_parallel_shader_compile')?r.compileAsync(room.scene,this.camera):r.compile(room.scene,this.camera)
     r.setRenderTarget(null)
     this.materials(room.scene)
     for(const map of room.baked)this.upload(map)

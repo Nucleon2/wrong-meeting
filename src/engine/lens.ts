@@ -78,6 +78,9 @@ void main(){
   float z=depthAt(uv);
   float lensDistance=focus*(1.+panic*(.21*sin(time*3.1)-.14*pulse));
   float coc=min(8.,abs(1./max(.3,z)-1./lensDistance)*7.8);
+  // Hold a deeper field across both rows of faces in a group portrait.
+  float group=abs(menu)*(1.-smoothstep(.14,.33,abs(st.y-.56)));
+  coc*=1.-.72*group;
   float edge=smoothstep(.18,1.15,r);
   float radius=(coc+(.64*nerves+panic*(6.5+2.*pulse))*edge)*.00111/pixel.y;
   vec3 rgb=lens(uv,radius,seed*6.28,z);
@@ -96,7 +99,7 @@ void main(){
   gl_FragColor=vec4(rgb,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  gl_FragColor.rgb*=1.-menu*(1.-smoothstep(.17,.45,st.x))*.79;
+  gl_FragColor.rgb*=1.-max(menu,0.)*(1.-smoothstep(.17,.45,st.x))*.79;
   gl_FragColor.rgb*=1.-panic*edge*(.79+.1*pulse);
   gl_FragColor.rgb+=(grain(gl_FragCoord.xy+floor(time*24.))-.5)*.025;
 }`
@@ -134,7 +137,7 @@ export class Lens {
   render(renderer:T.WebGLRenderer,room:Room,gpu?:Profile,reuse=false,pose=-1){
     const d=room.d,cam=d.camera,p=this.params
     p.time.value=d.clock;p.focus.value=d.focusPlane;p.nerves.value=d.nerves;p.pulse.value=d.pulse
-    p.menu.value=Number(d.mode==='title'&&cam.aspect>=1)
+    p.menu.value=d.mode==='title'?(cam.aspect>=1?1:-1):0
     p.planes.value.set(cam.near,cam.far)
     p.reuse.value=reuse
     if(reuse){

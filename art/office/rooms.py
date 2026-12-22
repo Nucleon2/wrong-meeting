@@ -42,9 +42,10 @@ with zone('office'):
                 x = -w / 2 + (i + .5) * pw
                 for yy in (dado - .115, .215): box('paint_green', (x, yy, .014), (pw - .12, .022, .018), r=.006)
                 for s in (-1, 1): box('paint_green', (x + s * (pw - .14) / 2, (dado + .1) / 2, .014), (.022, dado - .31, .018), r=.006)
-    wall(-6.27, .06, 3.46, 0); wall(6.27, .06, 3.46, 0)                 # beside the boardroom glass
+    wall(-6.235, .06, 3.53, 0); wall(6.235, .06, 3.53, 0)                 # beside the boardroom glass
     wall(8, 3.24, 6.48, -90); wall(8, 8.75, 4.5, -90, dado=.9)
     wall(-5.15, 10.88, 5.7, 180); wall(5.15, 10.88, 5.7, 180)
+    box('walnut', (7.975, 1.5, 6.5), (.05, 3, .12), r=.01, grain='y')      # covers the joint where the kitchen wall starts
     # window wall on the west: walnut mullions, brass strips, slatted radiator benches
     with at(X0, 0, 5.5, 90):
         box('paint_green', (0, .24, -.08), (11, .5, .16), r=0)
@@ -173,13 +174,13 @@ with zone('office'):
         for i, m_ in enumerate(['wool_red', 'wool_green', 'plastic_dark']): cyl(m_, (-.3 + i * .16, -.637, .07), .0085, .125, rot=(0, 0, 90), seg=10)
         box('felt_green', (.4, -.628, .07), (.14, .035, .055), r=.008)
         paper('paper.whiteboard', (0, 0, .0015), 2.04, 1.14)
-        empty('hotspot.whiteboard', (0, 0, .1), title='Whiteboard'); pic('whiteboard', .72, 1.1, .34, 46)
+        empty('hotspot.whiteboard', (0, 0, .1), title='Whiteboard'); pic('whiteboard', .72, 1.1, .34, 26)
     with at(5.3, 1.62, .072):          # calendar
         box('walnut', (0, .3, .006), (.5, .035, .02), r=.006, grain='x')
         for i in range(7): tube('brass', arc((-.2 + i * .066, .285, .008), .011, 0, 330, 8, 'zy'), .0018, 5)
         box('paper', (0, -.01, .001), (.47, .6, .012), r=.002)
         paper('paper.calendar', (0, -.01, .0085), .46, .58)
-        empty('hotspot.calendar', (0, 0, .06), title='Calendar'); pic('calendar', .4, .34, .24, 15)
+        empty('hotspot.calendar', (0, 0, .06), title='Calendar'); pic('calendar', .4, .34, .24, 7.5)
     with at(7.05, 2.12, .075):
         box('walnut', (0, 0, 0), (.86, .66, .03), r=.01, grain='x'); dec('incident', (0, 0, .0165), w=.8)
         for sx in (-1, 1): cyl('brass', (sx * .4, .3, .017), .01, .006, rot=(90, 0, 0), seg=10)
@@ -572,6 +573,6 @@ for i, (x, y, z, w, h_, ry) in enumerate(WINDOWS):
     OBJS['office'].remove(ob); GLASS.append(ob)
 empty('spawn.lift', (0, 0, 18.35), (0, 0, 0), eye=1.6)
 empty('spot.lobby', (0, 0, 15.6), (0, 0, 0)); empty('spot.office', (0, 0, 8.6), (0, 0, 0)); empty('spot.door', (0, 0, 1.25), (0, 0, 0))
-CAMS = {'exit': ((.4, 1.6, 2.2), (0, 1.5, 12), 56), 'east': ((2.2, 1.6, 6.2), (7.2, 1.1, 1.6), 56), 'board': ((-3.6, 1.6, 3.2), (-6.2, 1.35, .1), 50), 'doors': ((.5, 1.6, 5.6), (0, 1.35, 0), 50), 'reception': ((-3.9, 1.6, 12.3), (0, 1.2, 17), 60), 'bust': ((.95, 1.62, 14.75), (1.78, 1.52, 13.55), 34), 'lift': ((0, 1.56, 18.62), (0, 1.5, 0), 52), 'lobby': ((1.75, 1.6, 16.5), (-1.55, 1.42, 11.4), 52), 'office': ((1.35, 1.62, 9.9), (-3.9, 1.0, 3.2), 54), 'kitchen': ((4.55, 1.6, 7.35), (7.5, 1.12, 9.35), 56),
+CAMS = {'cab': ((0, 1.6, 17.45), (.25, 1.3, 19), 62), 'exit': ((.4, 1.6, 2.2), (0, 1.5, 12), 56), 'east': ((2.2, 1.6, 6.2), (7.2, 1.1, 1.6), 56), 'board': ((-3.6, 1.6, 3.2), (-6.2, 1.35, .1), 50), 'doors': ((.5, 1.6, 5.6), (0, 1.35, 0), 50), 'reception': ((-3.9, 1.6, 12.3), (0, 1.2, 17), 60), 'bust': ((.95, 1.62, 14.75), (1.78, 1.52, 13.55), 34), 'lift': ((0, 1.56, 18.62), (0, 1.5, 0), 52), 'lobby': ((1.75, 1.6, 16.5), (-1.55, 1.42, 11.4), 52), 'office': ((1.35, 1.62, 9.9), (-3.9, 1.0, 3.2), 54), 'kitchen': ((4.55, 1.6, 7.35), (7.5, 1.12, 9.35), 56),
         'axis': ((0, 1.5, 11.6), (0, 1.42, 0), 46), 'harlow': ((-2.75, 1.5, 9.35), (-4.75, .85, 8.9), 42), 'printer': ((5.7, 1.5, 2.6), (7.4, 1.25, .9), 50), 'back': ((0, 1.55, 11.9), (0, 1.5, 19), 52), 'lobby2': ((-1.6, 1.6, 16.6), (2.2, 1.5, 11.4), 52), 'windows': ((.4, 1.6, 6.6), (-8, 1.3, 4.6), 56)}
 for n_, (p_, l_, f_) in CAMS.items(): empty('cam.' + n_, p_, l_, fov=f_)

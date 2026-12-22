@@ -58,7 +58,7 @@ function encode(pcm: Float32Array, file: string): void {
   for (const v of pcm) { peak = Math.max(peak, Math.abs(v)); if (Math.abs(v) > 0.01) { sum += v * v; n++; } }
   const gain = Math.min(0.115 / Math.sqrt(sum / Math.max(1, n)), 0.92 / peak);
   const out = pcm.map((v, i) => v * gain * Math.min(1, i / 120, (pcm.length - i) / 480));
-  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '48k', file], { input: Buffer.from(out.buffer) });
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '40k', file], { input: Buffer.from(out.buffer) });
 }
 /** the quietest 40 ms between two times */
 function quiet(pcm: Float32Array, a: number, b: number): number {

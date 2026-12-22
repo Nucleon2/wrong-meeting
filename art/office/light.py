@@ -15,7 +15,7 @@ for n_, p_, kind, *ex in LAMPS:
         L(n_, 'AREA', (x, y, z), 60, '#FFDDB2', aim=(x, 0, z - .06), size=1.4, size_y=.04); pw = 1.2
     if kind == 'desk':
         L(n_, 'SPOT', (x, y - .02, z), 55, '#FFD3A0', aim=(x, 0, z), spot=132, blend=.9, size=.05); L(n_ + '.up', 'POINT', (x, y + .02, z), 4.5, '#FFD6A6', size=.05)
-    if kind == 'picture': L(n_, 'SPOT', (x, y, z), 30, '#FFDDB2', aim=(x, 1.5, z - .5) if n_ == 'directory' else (7.9, 1.3, z), spot=95, blend=.8, size=.08); pw = .8
+    if kind == 'picture': L(n_, 'SPOT', (x, y, z), 75 if n_ == 'directory' else 30, '#FFDDB2', aim=(x, 1.5, z - .5) if n_ == 'directory' else (7.9, 1.3, z), spot=95, blend=.8, size=.08); pw = .8
     if kind == 'pendant': L(n_, 'SPOT', (x, y, z), 95, '#FFD6A4', aim=(x, 0, z), spot=138, blend=.7, size=.06); L(n_ + '.up', 'POINT', (x, y + .02, z), 5, '#FFDDB2', size=.05); pw = 1.4
     if kind == 'strip': L(n_, 'AREA', (x + .02, 1.57, z), 22, '#FFD9AA', aim=(x + .1, 0, z), size=.05, size_y=2.2)
     if kind == 'spot': L(n_, 'SPOT', (x, y, z), 170, '#FFE4C0', aim=(1.78, 1.42, 13.55), spot=30, blend=.6, size=.05); pw = .7

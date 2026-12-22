@@ -14,14 +14,14 @@ gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 5; gy = (np.roll(h, -1, 0) - np.ro
 N = np.stack([-gx, gy, np.ones_like(h)], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True)
 Image.fromarray(((N * .5 + .5) * 255).astype('u1')).save(os.path.join(T, 'knit_n.png'))
 lin = lambda s: np.array([((int(s[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 for i in (1, 3, 5)])
-c = lin('#A9552F') * (.38 + .75 * np.clip(h, 0, 1.2))[..., None]
+c = lin('#A98038') * (.38 + .75 * np.clip(h, 0, 1.2))[..., None]
 Image.fromarray((np.clip(1.055 * np.clip(c, 0, 1) ** (1 / 2.4) - .055, 0, 1) * 255).astype('u1')).save(os.path.join(T, 'knit_c.png'))
 # sage loop carpet: the kit's cream carpet, regraded so pools of light read on it (source: Poly Haven dirty_carpet, CC0, via art/kit)
 KT = os.path.join(T, '..', '..', 'kit', 'tex')
 d = np.asarray(Image.open(os.path.join(KT, 'carpet_cream_c.jpg')).convert('RGB').resize((512, 512), Image.LANCZOS), float) / 255
 L = (np.where(d <= .04045, d / 12.92, ((d + .055) / 1.055) ** 2.4)) @ [.2126, .7152, .0722]
 row = L.mean(1, keepdims=True); L = L / (row / row.mean()) ** .8; L /= np.median(L)
-c = lin('#5E7564') * np.clip(L, .1, 2.2)[..., None] ** .85
+c = lin('#58655F') * np.clip(L, .1, 2.2)[..., None] ** .85
 Image.fromarray((np.clip(1.055 * np.clip(c, 0, 1) ** (1 / 2.4) - .055, 0, 1) * 255).astype('u1')).save(os.path.join(T, 'carpet_sage_c.jpg'), quality=92)
 Image.open(os.path.join(KT, 'carpet_cream_n.jpg')).resize((512, 512), Image.LANCZOS).save(os.path.join(T, 'carpet_sage_n.jpg'), quality=90)
 # brushed brass: painted-in reflections (soft bands across, fine streaks along U), because the game light is baked and has little shine
@@ -29,8 +29,8 @@ h_, w_ = 512, 256; v = np.arange(h_)[:, None] / h_; uu = np.arange(w_)[None] / w
 def per(shape, sy, sx, seed):           # periodic smooth noise
     z = np.random.default_rng(seed).normal(0, 1, shape); fy, fx = np.fft.fftfreq(shape[0])[:, None] * shape[0], np.fft.fftfreq(shape[1])[None] * shape[1]
     z = np.fft.ifft2(np.fft.fft2(z) * np.exp(-(fy / sy) ** 2 - (fx / sx) ** 2)).real; return (z - z.mean()) / z.std()
-band = .55 * np.sin(2 * np.pi * (v * 2 + .1 + .03 * np.sin(2 * np.pi * uu))) + .35 * np.sin(2 * np.pi * (v * 5 + .4)) + .3 * per((h_, w_), 5, 1.6, 2)
-m = np.exp(.42 * band + .085 * per((h_, w_), 190, 2.2, 5) + .05 * per((h_, w_), 7, 5, 6)); m /= m.mean()
-base, hot = lin('#A08859'), lin('#EFE2C4'); k = np.clip((m - 1.15) / 1.2, 0, 1)[..., None]
+band = .6 * np.sin(2 * np.pi * (v * 2 + .1)) + .3 * np.sin(2 * np.pi * (v * 5 + .4)) + .12 * per((h_, w_), 9, 1.01, 2)
+m = np.exp(.40 * band + .06 * per((h_, w_), 230, 1.01, 5)); m /= m.mean()
+base, hot = lin('#9C7C46'), lin('#EAD5A6'); k = np.clip((m - 1.15) / 1.2, 0, 1)[..., None]
 c = base * m[..., None] * (1 - k * .5) + hot * k * .5
 Image.fromarray((np.clip(1.055 * np.clip(c, 0, 1) ** (1 / 2.4) - .055, 0, 1) * 255).astype('u1')).save(os.path.join(T, 'brass_c.jpg'), quality=93)

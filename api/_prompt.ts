@@ -85,7 +85,7 @@ why: one plain sentence of at most 14 words to the player ("You ..."), like a go
 
 REPLY with one JSON object and nothing else:
 {"grade":"smooth|shaky|busted","force":1,"line":"...","second":null,"claims":[{"text":"their words, first person, at most 12 words","topic":"...","value":"...","kind":"identity|number|date|promise|person|project|opinion"}],"contradicts":null,"used":["ids of clues they really used"],"why":"..."}
-force: 1 mild, 2 clear, 3 extreme. second: usually null. Sometimes another executive has something funnier to add: {"exec":"dale","line":"at most 10 words"}. claims: 0 to 2. contradicts: the id of the earlier claim, or null.`;
+force: 1 mild, 2 clear, 3 extreme. second: null nine times out of ten. Only when another executive has something clearly funnier than the first line: {"exec":"dale","line":"at most 10 words"}. claims: 0 to 2. contradicts: the id of the earlier claim, or null.`;
 
 export const RIGHT = `This is practice for a real event in the player's life. Stay in character and dry, but take the subject seriously, never mock the player, and make "why" genuinely useful advice about this exact answer.`;
 

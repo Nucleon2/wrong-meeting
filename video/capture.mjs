@@ -19,7 +19,7 @@ export async function record(scene, { fps = 60, width = 1920, height = 1080, qua
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('PAGE ERROR: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error' || /audio/i.test(m.text())) errors.push(m.text()); });
+  page.on('console', (m) => { if (process.env.NOAI && /ERR_FAILED/.test(m.text())) return; if (m.type() === 'error' || /audio/i.test(m.text())) errors.push(m.text()); });
   const inflight = new Set();
   page.on('request', (r) => { if (!r.url().startsWith('data:') && !r.url().startsWith('blob:')) inflight.add(r); });
   page.on('requestfinished', (r) => inflight.delete(r));
@@ -35,10 +35,12 @@ export async function record(scene, { fps = 60, width = 1920, height = 1080, qua
   }, [scene.audioSeconds ?? 240, { volume: 0.8, music: 0.6, voices: true, captions: true, reducedMotion: false, quality, mic: false, ...scene.settings }, scene.save ?? null]);
   await page.addInitScript({ path: path.join(root, 'video/lib/clock.js') });
 
+  // NOAI=1: refuse AI posts so a dry run costs no credit (the local judge answers). Never for final footage.
+  if (process.env.NOAI) { await page.route('**/api/{meeting,speak,listen,deck}', (r) => (r.request().method() === 'POST' ? r.abort() : r.fallback())); log.noai = true; }
   const cdp = await context.newCDPSession(page);
   const dt = 1000 / fps;
   let ff = null, frames = 0, recording = false, from = null, to = null, stalls = 0;
-  const log = { name, fps, marks: [], sounds: [], errors };
+  const log = { name, fps, url: BASE, marks: [], sounds: [], errors };
 
   async function settle() {
     const t0 = Date.now();
