@@ -7,7 +7,7 @@ import { followUp } from './followup.ts';
 import { judgeLocally, notesOf, promiseFrom, resetLines, steady } from './judge.ts';
 import { Mic } from './mic.ts';
 import { buildReport } from './report.ts';
-import { clip, similarity } from './text.ts';
+import { capital, clip, similarity } from './text.ts';
 
 const hasWords = (s: string) => /[\p{L}\p{N}]/u.test(s);
 /** the server gives up at 4.5 s; they are writing in their pads meanwhile */
@@ -35,7 +35,7 @@ export function settle(input: AnswerInput, live: Verdict, local: Verdict): Verdi
       const now = old && clashingPart(old, input.text, v.claims);
       // two things that have nothing to do with each other: their line would accuse you of it, so it goes as well
       if (!now) return local;
-      v.contradiction.line = `Then: "${clip(old.text, 12)}". Now: "${now}".`;
+      v.contradiction.line = `Then: "${capital(clip(old.text, 12))}". Now: "${capital(now)}".`;
     }
   }
   // a flat denial of something in the notebook is caught, even when the judge was too polite to mention it
@@ -59,6 +59,10 @@ export function createBrain(): Brain {
   /** the last two reactions, so the next one is built differently */
   const recent: string[] = [];
   const shapes: number[] = [];
+  /** what the cards said, so the next one says something else */
+  const whys: string[] = [];
+  /** the meeting they are sitting in: a quote that only reads the slide back is no fun */
+  let sitting: Deck | undefined;
   const grades = new Map<string, Verdict['grade']>();
   const gradeKey = (a: AnswerInput) => `${a.question.id}|${a.text.trim()}`;
   const aiUp = () => ai && Date.now() > restUntil;
@@ -112,7 +116,7 @@ export function createBrain(): Brain {
     // silence, the last floor and a plain "own it" or "ask back" already have the right words written down
     const written = quiet || (input.floor >= 40 && input.mode !== 'right') || (input.move === 'askback' && !!notesOf(input).give);
     if (written || !aiUp()) return local;
-    const res = await post<{ verdict: Verdict; shape?: number }>('/api/meeting', slim(input, recent, shapes), input.mode === 'right' ? JUDGE_RIGHT_MS : JUDGE_MS);
+    const res = await post<{ verdict: Verdict; shape?: number }>('/api/meeting', slim(input, recent, shapes, whys), input.mode === 'right' ? JUDGE_RIGHT_MS : JUDGE_MS);
     if (!res?.verdict?.reactions?.length) return local;
     if (res.shape) { shapes.push(res.shape); if (shapes.length > 2) shapes.shift(); }
     const v = settle(input, res.verdict, local);
@@ -158,6 +162,9 @@ export function createBrain(): Brain {
       else if (!hasWords(input.text)) input.text = '';
       const v = await decide(input);
       grades.set(gradeKey(input), v.grade);
+      sitting = input.deck;
+      if (v.why) whys.push(v.why);
+      if (whys.length > 4) whys.shift();
       if (v.reactions[0]) recent.push(v.reactions[0].line);
       if (recent.length > 2) recent.shift();
       return v;
@@ -165,7 +172,7 @@ export function createBrain(): Brain {
 
     followUp(req) {
       try {
-        const q = followUp(req);
+        const q = followUp({ ...req, slides: sitting?.slides });
         // it was written a second ago, so its voice starts now
         if (q) void speakLine(q.exec, q.text);
         return q;
@@ -190,7 +197,7 @@ export function createBrain(): Brain {
 
 /** Only what the judge needs travels to the server. */
 const seconds = (n: number) => (Number.isFinite(n) ? Math.min(600, Math.max(-1, Math.round(n))) : -1);
-export function slim(input: AnswerInput, recent: string[] = [], shapes: number[] = []): unknown {
+export function slim(input: AnswerInput, recent: string[] = [], shapes: number[] = [], whys: string[] = []): unknown {
   const n = notesOf(input);
   const claim = (c: Claim) => ({ id: c.id, text: c.text.slice(0, 140), topic: c.topic.slice(0, 60), value: c.value.slice(0, 60), kind: c.kind, floor: c.floor });
   return {
@@ -201,6 +208,6 @@ export function slim(input: AnswerInput, recent: string[] = [], shapes: number[]
     text: input.text.slice(0, 700), secondsToStart: seconds(input.secondsToStart), secondsTotal: seconds(input.secondsTotal),
     claims: input.claims.filter((c) => c.status !== 'contradicted').slice(-10).map(claim),
     clues: input.clues.slice(0, 5).map((c) => ({ id: c.id, note: c.note.slice(0, 160) })),
-    needsClue: input.question.clueId, recent: recent.slice(-2).map((l) => l.slice(0, 200)), shapes: shapes.slice(-2), history: input.history.slice(-3).map((h) => ({ q: h.question.slice(0, 140), a: h.answer.slice(0, 160), g: h.grade })),
+    needsClue: input.question.clueId, recent: recent.slice(-2).map((l) => l.slice(0, 200)), shapes: shapes.slice(-2), whys: whys.slice(-4), history: input.history.slice(-3).map((h) => ({ q: h.question.slice(0, 140), a: h.answer.slice(0, 160), g: h.grade })),
   };
 }

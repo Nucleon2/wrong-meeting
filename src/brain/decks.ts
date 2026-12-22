@@ -1,14 +1,15 @@
 import type { Claim, Deck, ExecId, ModeId } from '../contracts.ts';
 import { ASKED, cloneDeck, meetingsFor, MEETINGS, nearestFloor, notesFor } from '../content/index.ts';
 import type { Meeting, WrittenQuestion } from '../content/types.ts';
+import { kindOf, type Kind } from './followup.ts';
 import { capital, clip, concrete, hash, normalise, rng, wordsOf } from './text.ts';
 
 export interface DeckRequest { mode: ModeId; floor: number; seed: number; claims: Claim[]; topic?: string; usedDeckIds: string[] }
 
-type Template = { exec: ExecId; heat: 2 | 3; text: string; give: string; ok: string[]; meh: string[]; bad: string[] };
+type Template = { fits?: Kind[]; exec: ExecId; heat: 2 | 3; text: string; give: string; ok: string[]; meh: string[]; bad: string[] };
 
 /** {c} is the claim exactly as it stands in the notebook, {f} the floor it was made on */
-const CALLBACKS: Record<'promise' | 'fact' | 'number', Template[]> = {
+const CALLBACKS: Record<'promise' | 'fact' | 'number' | 'plan', Template[]> = {
   promise: [
     { exec: 'marjorie', heat: 2, text: 'On floor {f} you made us a promise. "{c}." I have been looking forward to this. Well?',
       give: 'I did some asking of my own while you were in the lift. Not much. Enough to know if you make it up.',
@@ -33,8 +34,22 @@ const CALLBACKS: Record<'promise' | 'fact' | 'number', Template[]> = {
       ok: ['A method. I\'d have used a control, but a method.', 'So it came from somewhere. You\'d be amazed how few of them do.'],
       meh: ['That\'s where the number went. I asked where it came from.'], bad: ['Out of the air, then. I did wonder.'] },
   ],
+  plan: [
+    { exec: 'marjorie', heat: 2, text: 'You proposed something on floor {f}. "{c}." I let it be. How is it going?',
+      give: 'I only ask because somebody has started without you. One hears hammering.',
+      ok: ['Then it is under way. I shall stop listening at the door.', 'Good. I had already told people it was.'],
+      meh: ['It was a firmer idea downstairs.'], bad: ['Then I shall have to tell them to put the hammer down.'] },
+    { exec: 'colin', heat: 2, text: 'On floor {f} you said "{c}." I put some money aside for it. What do I spend it on first?',
+      give: 'It\'s not much money. It\'s mostly an envelope. I\'d start with whatever breaks first.',
+      ok: ['Right. That\'s the envelope gone, then. It felt good to open it.', 'I can do that. I\'ll need a receipt, even for that.'],
+      meh: ['That\'s a direction. I can\'t post a direction to a supplier.'], bad: ['I\'ll put it back in the drawer. It was nice having it out.'] },
+  ],
   fact: [
-    { exec: 'dale', heat: 2, text: 'I\'ve been telling everybody what you said on floor {f}! "{c}!" So what happened next?',
+    { fits: ['identity'], exec: 'dale', heat: 2, text: 'I\'ve been telling everybody what you said on floor {f}! "{c}!" What was the best day of it?',
+      give: 'I\'ve been filling in the gaps myself. In my version there\'s a helicopter. Is there a helicopter?',
+      ok: ['Even better than the way I tell it! And I put a helicopter in!', 'Oh, that\'s good. I\'m using that. I\'m saying it happened to me.'],
+      meh: ['That\'s the bit where I put the helicopter in, to be honest.'], bad: ['So there wasn\'t one? Not one good day? Buddy.'] },
+    { fits: ['event', 'person'], exec: 'dale', heat: 2, text: 'I\'ve been telling everybody what you said on floor {f}! "{c}!" So what happened next?',
       give: 'I\'ve been filling in the gaps myself. In my version there\'s a helicopter. Is there a helicopter?',
       ok: ['Even better than the way I tell it! And I put a helicopter in!', 'Oh, that\'s good. I\'m using that. I\'m saying it happened to me.'],
       meh: ['That\'s the bit where I put the helicopter in, to be honest.'], bad: ['So it just... ends? I told that at a wedding.'] },
@@ -55,10 +70,11 @@ export function callbackQuestion(claims: Claim[], floor: number, rand: () => num
   if (!open.length) return null;
   const weight = (c: Claim) => (c.kind === 'promise' ? 5 : c.kind === 'identity' ? 3 : c.kind === 'person' || c.kind === 'project' ? 2 : c.kind === 'number' ? 2 : 1) + (c.id.endsWith('.own') ? 2 : 0) + rand();
   const claim = [...open].sort((a, b) => weight(b) - weight(a))[0];
-  const set = CALLBACKS[claim.kind === 'promise' ? 'promise' : claim.kind === 'number' ? 'number' : 'fact'];
+  const said = capital(claim.text.trim().replace(/^["'\u201c\u2018]+|[.!?"\u201d]+$/g, '')), kind = kindOf(said, claim);
+  // "How did you measure it?" is for a figure, "what happened next?" is for something that happened
+  const set = CALLBACKS[claim.kind === 'promise' ? 'promise' : kind === 'number' || kind === 'plan' ? kind : 'fact'].filter((t) => !t.fits || t.fits.includes(kind));
   const free = set.filter((t) => !taken.includes(t.exec));
   const t = (free.length ? free : set)[Math.floor(rand() * (free.length || set.length))];
-  const said = claim.text.replace(/[.!?]+$/, '');
   const put = (s: string) => s.replaceAll('{f}', String(claim.floor)).replaceAll('{c}', said);
   const origin = claim.topic.startsWith('promise:') ? notesFor(claim.topic.slice(8)) : undefined;
   return {

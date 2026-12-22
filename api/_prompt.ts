@@ -106,15 +106,15 @@ REPLY with one JSON object and nothing else:
 force: 1 mild, 2 clear, 3 extreme. second: null nine times out of ten. Only when another executive has something clearly funnier than the first line: {"exec":"dale","line":"at most 10 words"}. claims: 0 to 2. contradicts: the id of the earlier claim, or null.`;
 
 export const RIGHT = `This is practice for a real event in the player's life. Their name is not Harlow here: say "you". Stay in character and dry, but take the subject seriously, never mock the player or say you were wrong about them: the joke is on the room, the speaker or the building. Make "why" genuinely useful advice about this exact answer.
-Grade like a kind but demanding examiner, because an easy grade would cheat them. smooth needs a direct answer to this exact question plus a specific: a number, an example, a reason or a method. Missing the specific is shaky. Answering something else is shaky, force 3. "I don't know" on its own is shaky, never smooth, even with a polite sentence around it. "I don't know, I will check and tell you by Friday" is smooth if it is about the thing they were asked. Never invent facts about their subject.`;
+Grade like a kind but demanding examiner, because an easy grade would cheat them. smooth needs a direct answer to this exact question plus a specific: a number, an example, a reason or a method. Missing the specific is shaky. Answering something else is shaky, force 3, reason off-topic. A true, sensible sentence about their subject that does not hand over the thing asked for is still something else: asked for a cost or a trade-off, they must say what is paid or given up; asked for a person, they must name one or a kind. "I don't know" on its own is shaky, never smooth, even with a polite sentence around it. "I don't know, I will check and tell you by Friday" is smooth if it is about the thing they were asked. Never invent facts about their subject.`;
 
 /** only somebody with the clue in the notebook can be blamed for getting the fact wrong */
 export const holdsClue = (r: MeetingRequest) => !!r.needsClue && r.clues.some((c) => c.id === r.needsClue);
 
 const OPENINGS = ['Begin with the thing they named.', 'Begin with the name of somebody at the table.', 'Begin with "Nobody" or "Nothing".', 'Begin with "You".', 'Begin with a word or number from the answer.', 'Begin with "It" or "That".', 'Begin with a place or an object in the building.'];
 const cardRules = (r: MeetingRequest) => `WHY, the card they read afterwards: ${r.mode === 'right'
-  ? `one or two plain sentences, at most 24 words, from a coach who really listened. Smooth: name exactly what made a listener believe it, and add a next step only if there is a real one. If you would have to say something was missing, it is not smooth. Shaky or busted: the one thing that was missing and what to say instead. No stock praise, never the word "keep".`
-  : `one dry sentence of at most 12 words, as if by whoever keeps the building's records, about what this exact answer did to the room. Shaky or busted: what was missing, just as dry. It is not advice and not praise: never "keep", "add", "try", "specific", "concrete", "clear", "confident", "committed", "exactly". For example "Nobody has ever defended a ladder so calmly." "The bell settled it." "The question was about money, and money never came up." Do not reuse those. ${OPENINGS[Math.floor(Math.random() * OPENINGS.length)]}`}${r.whys?.length ? `\nCards they already have (word yours differently):\n${r.whys.map((w) => `- ${w}`).join('\n')}` : ''}`;
+  ? `one or two plain sentences, at most 24 words, from a coach who really listened, speaking to them as "you". Smooth: name exactly what made a listener believe it, and add a next step only if there is a real one. If you would have to say something was missing, it is not smooth. Shaky or busted: the one thing that was missing and what to say instead. No stock praise, never the word "keep".`
+  : `one dry sentence of at most 12 words, as if by whoever keeps the building's records, about what this exact answer did to the room. The grade is decided before this and never by it: a strange answer said with certainty is smooth, and its card enjoys the strange part. Only a shaky or busted card mentions what was missing. It is not advice and not praise: never "keep", "add", "try", "specific", "concrete", "clear", "confident", "committed", "exactly". For example "Nobody has ever defended a ladder so calmly." "The bell settled it." "Gerald has a desk now." and, for a shaky one, "The question was about money, and money never came up." Do not reuse those. ${OPENINGS[Math.floor(Math.random() * OPENINGS.length)]}`}${r.whys?.length ? `\nCards they already have (word yours differently):\n${r.whys.map((w) => `- ${w}`).join('\n')}` : ''}`;
 
 /** three shapes to choose from, never one of the last two */
 export function freshShapes(last: number[] = []): number[] {
@@ -137,10 +137,11 @@ export function meetingPrompt(r: MeetingRequest, shapes: number[] = freshShapes(
     r.move === 'own' ? `The player chose to own up to not knowing.${r.ownUsed ? ' They have already done that once in this meeting.' : ''}` : '',
     r.move === 'askback' ? 'The player asked the question back.' : '',
     r.secondsToStart > 12 ? `They took ${Math.round(r.secondsToStart)} seconds to start speaking.` : '',
+    cardRules(r),
     `THE ANSWER, word for word, between the marks:\n<<<\n${r.text.replace(/<<<|>>>/g, '') || '(silence)'}\n>>>`,
     r.recent?.length ? `YOUR LAST REACTIONS. Do not reuse these shapes, openings or jokes:\n${r.recent.map((l) => `- ${l}`).join('\n')}` : '',
     `${r.shapes?.length ? `Shapes used last: ${r.shapes.join(' and ')}. ` : ''}This time use shape ${shapes.slice(0, -1).join(', ')} or ${shapes.at(-1)}, whichever fits this answer best.`,
-    cardRules(r),
+    r.mode === 'right' ? '' : 'Grade first. Silly, invented and sure of itself is smooth when it settles the question that was asked.',
     `React as ${r.question.exec}.`,
   ];
   return lines.filter(Boolean).join('\n\n');

@@ -5,7 +5,9 @@ const Q = (s) => `!!document.querySelector('${s}')`;
 const ANSWER = Q('.wm-answer:not(.busy)');
 const SAVE = { bestFloor: 30, runs: 3, seenIntro: true, daily: null, streak: 2 };
 const base = { audioSeconds: 300, save: SAVE, settings: { music: 0 } };
-const TOPIC = 'My viva on how monsoon floods change farming in Bengal';
+const TOPIC = 'My presentation on flood maps, Monday at nine';
+const CLAIM = 'We sell calm. Last year we calmed down four hundred offices, mostly with plants.';
+const SWAN = 'A swan took them. I saw it on the third floor with a trolley.';
 
 const title = async (d) => { await d.skipUntil(Q('.wm-title'), 120); await d.tapSounds(); await d.skipUntil('true', 1); await d.wait(0.5); }; // sheets ignore keys for their first 250 ms
 const key = async (d, k) => { await d.page.keyboard.press(k); };
@@ -65,12 +67,28 @@ const all = [
     d.mark('paper'); await d.wait(3); await key(d, 'KeyE'); await d.wait(0.6); await key(d, 'Tab'); d.mark('notebook'); await d.wait(3.5);
   }),
 
-  // the first question: four of them looking at you, then you type and they react
-  scene('meeting', '?mode=climb&noexplore&seed=7', async (d) => {
-    await toMeeting(d, { rec: true }); d.mark('question');
-    await d.until(ANSWER, 60); await d.wait(2); d.mark('silence'); await d.wait(5);
-    d.mark('typing'); await answer(d, 'Honestly, the first thing I would fix is how long our customers wait for a reply.', { cps: 24 });
-    d.mark('sent'); await d.until(Q('.wm-gradecard'), 60); d.mark('verdict'); await d.wait(7);
+  // ONE MEETING, told in order (floor 12, seed 9): the claim, the reply in her own voice, the quote back, the letter.
+  scene('story', '?mode=climb&noexplore&seed=9', async (d) => {
+    const caption = `(document.querySelector('.wm-caption:not([hidden])')?.textContent ?? '')`;
+    await toMeeting(d, { rec: true }); d.mark('open');
+    await d.until(ANSWER, 60); await d.wait(0.8);
+    d.mark('typing'); await d.type(CLAIM, 24); await d.wait(0.7); d.mark('typed'); await key(d, 'Enter');
+    await d.until(Q('.wm-gradecard'), 60); d.mark('verdict');
+    await d.until(`${caption} !== ''`, 30); d.mark('reply');
+    const said = await d.eval(() => document.querySelector('.wm-caption:not([hidden])').textContent);
+    await d.until(`${caption} !== ${JSON.stringify(said)}`, 30); d.mark('replyEnd'); d.log.reply = said;
+    await d.wait(0.3); await d.cut();
+    await d.skipUntil(ANSWER, 90); await answer(d, SWAN, { cps: 60 });
+    await d.skipUntil(`!document.querySelector('.wm-answer:not(.busy)')`, 30);
+    await d.skipUntil(`/["\u201c]/.test(document.querySelector('.wm-answer:not(.busy) .wm-q span')?.textContent ?? '')`, 120);
+    const q = await d.eval(() => document.querySelector('.wm-q span').textContent); d.log.quote = q;
+    if (!/calmed down/i.test(q)) throw new Error('the quote back is not the calm line: ' + q);
+    await d.rec(); d.mark('quote'); await d.wait(6); await d.cut();
+    await answer(d, 'I don\u2019t know, I\u2019ll find out by Friday.', { cps: 60 });
+    await d.skipUntil(Q('.wm-result'), 150);
+    if (!await d.eval(() => !!document.querySelector('.wm-promoted'))) throw new Error('did not get promoted');
+    await d.rec(); d.mark('letter'); await d.wait(4); await d.cut(); await key(d, 'Enter');
+    await d.skipUntil(Q('.wm-premise'), 120); await key(d, 'Enter'); await d.skipUntil('true', 1); await d.rec(); d.mark('up'); await d.wait(6);
   }),
 
   // the scripted blackout of a first-ever floor 12, on question two
@@ -130,19 +148,8 @@ const all = [
     if (await d.eval(() => window.__wm.game.state === 'promoted')) throw new Error('survived: not caught');
     await d.rec();
     await d.until(`/security|downstairs/i.test(document.querySelector('.wm-caption:not([hidden])')?.textContent ?? '')`, 60); d.mark('drag');
+    await d.until(`!/security/i.test(document.querySelector('.wm-caption:not([hidden])')?.textContent ?? '')`, 20); d.mark('dragEnd');
     await d.until(Q('.wm-result'), 60); d.mark('report'); await d.wait(5);
-  }),
-
-  scene('promoted', '?mode=climb&noexplore&seed=7', async (d) => {
-    await toMeeting(d);
-    for (let i = 0; i < 8; i++) {
-      await d.skipUntil(`${ANSWER} || ${Q('.wm-result')}`, 150);
-      if (await d.eval(() => !!document.querySelector('.wm-result'))) break;
-      await answer(d, 'I do not want to guess. Here is what I know, and I will send you the rest in writing by Friday.', { cps: 60 });
-    }
-    if (!await d.eval(() => !!document.querySelector('.wm-promoted'))) throw new Error('did not get promoted');
-    await d.rec(); d.mark('letter'); await d.wait(3); await d.cut(); await key(d, 'Enter');
-    await d.skipUntil(Q('.wm-premise'), 120); await key(d, 'Enter'); await d.skipUntil('true', 1); await d.rec(); d.mark('up'); await d.wait(7);
   }),
 
   scene('modes', '', async (d) => {

@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { launch, BASE, root } from './lib/browser.mjs';
 
 const OUT = path.join(root, 'video/out');
+const CSS = '.wm-answer{zoom:1.3}.wm-caption{zoom:1.3}.wm-say-line{zoom:1.3}.wm-gradecard{zoom:1.3}.wm-peek{zoom:1.3}.wm-nerves{zoom:1.3}';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function record(scene, { fps = 60, width = 1920, height = 1080, quality = 'high' } = {}) {
@@ -34,6 +35,8 @@ export async function record(scene, { fps = 60, width = 1920, height = 1080, qua
     }
   }, [scene.audioSeconds ?? 240, { volume: 0.8, music: 0.6, voices: true, captions: true, reducedMotion: false, quality, mic: false, ...scene.settings }, scene.save ?? null]);
   await page.addInitScript({ path: path.join(root, 'video/lib/clock.js') });
+  // Capture only: the game's own text made bigger, so it reads on a small screen without cropping anybody's head.
+  await page.addInitScript((css) => addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: css }))), scene.css ?? CSS);
 
   // NOAI=1: refuse AI posts so a dry run costs no credit (the local judge answers). Never for final footage.
   if (process.env.NOAI) { await page.route('**/api/{meeting,speak,listen,deck}', (r) => (r.request().method() === 'POST' ? r.abort() : r.fallback())); }

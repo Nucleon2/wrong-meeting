@@ -33,7 +33,8 @@ export function buildReport(answers: AnswerInput[], spokenFor: (a: AnswerInput) 
   const rate = (a: AnswerInput) => {
     const n = normalise(a.text), c = wordsOf(n).length;
     return numbersIn(n).length * 0.6 + (/\b(because|so that|for example|for instance|when i|last year)\b/.test(n) ? 1 : 0) + (c >= 12 && c <= 80 ? 1 : c < 5 ? -1 : 0) - hedgesIn(n).length * 0.4 - buzzIn(n).length * 0.5 - (ownsUp(a.text) ? 1 : 0)
-      + ({ smooth: 2, shaky: 0, busted: -2 } as const)[gradeFor(a) ?? 'shaky'];
+      // the stamp they got comes first, the words only decide between equals
+      + ({ smooth: 20, shaky: 0, busted: -20 } as const)[gradeFor(a) ?? 'shaky'];
   };
   const ranked = [...said].sort((a, b) => rate(b) - rate(a));
   const notes: string[] = [];
@@ -51,11 +52,19 @@ export function buildReport(answers: AnswerInput[], spokenFor: (a: AnswerInput) 
   const because = said.filter((a) => /\b(because|so that|for example|for instance)\b/.test(normalise(a.text))).length;
   if (said.length >= 3 && because === 0) notes.push('You rarely said why. Try ending an answer with "because", and see what comes out.');
   if (longestPause !== null && longestPause > 4) notes.push(`Your longest pause mid-answer was ${longestPause} seconds. It felt longer to you than it did to them.`);
+  const best = ranked[0], worst = ranked[ranked.length - 1], open = given.find((a) => !a.text.trim());
+  // praise for the whole session only when every answer earned it
+  const clean = said.length > 0 && !unanswered && said.every((a) => gradeFor(a) === 'smooth' && wordsOf(normalise(a.text)).length >= 5);
+  if (!notes.length && said.length && !clean) {
+    const short = said.filter((a) => wordsOf(normalise(a.text)).length < 5).length;
+    notes.push(short ? `${short === 1 ? 'One answer was' : `${short} answers were`} under five words. Add one reason or one example to ${short === 1 ? 'it' : 'each'}.` : 'Practise the one under "Work on" once more, with a number, a name or a reason in the first sentence.');
+  }
   if (!notes.length) notes.push(said.length ? 'Clear, direct and about the right length. Do it once more out loud, standing up.' : 'There was nothing to measure this time. Say one sentence, even a bad one, and it gets easier.');
   return {
     answers: said.length, unanswered, spokenAnswers: spoken.length, wordsPerMinute: wpm, fillers, longestPause, averageStart, notes: notes.slice(0, 3),
     // the best moment is something they said, word for word, not something they were asked
-    ...(ranked.length ? { strongest: ranked[0].text } : {}),
-    ...(ranked.length >= 2 ? { weakest: ranked[ranked.length - 1].question.text } : {}),
+    ...(best && gradeFor(best) !== 'busted' ? { strongest: best.text } : {}),
+    // something to work on is the question that got nothing, or the weakest answer, and never one that went well
+    ...(open ? { weakest: open.question.text } : worst && gradeFor(worst) !== 'smooth' && (worst !== best || gradeFor(worst) === 'busted') ? { weakest: worst.question.text } : {}),
   };
 }

@@ -28,7 +28,7 @@ const FACE: Record<ExecId, Record<Verdict['grade'], Mood>> = {
 /** "Tuesday it is. The cake is ordered." loses its first sentence: the second one is the joke. */
 function reshape(raw: string, exec: ExecId, answer: string): string {
   // nobody speaks to themselves by name
-  let line = raw.trim().replace(new RegExp(`^${exec}, +`, 'i'), '');
+  let line = raw.trim().replace(new RegExp(`^${exec}[,:] +`, 'i'), '');
   line = line.charAt(0).toUpperCase() + line.slice(1);
   // "Tuesday. The minutes from March..." only repeats what was just said
   const echo = /^([^.?!]{1,40})[.!]\s+(?=\S+\s+\S+\s+\S+\s+\S)/.exec(line), said = new Set(answer.toLowerCase().split(/[^\p{L}\p{N}]+/u));
@@ -52,8 +52,8 @@ export function verdictFrom(o: Judged, r: MeetingRequest): Verdict | null {
   if (grade === 'smooth' && !r.move && !excused && isComplaint(o.why)) { grade = 'shaky'; softened = true; if (reason === 'answered') reason = 'other'; }
   // practising: "I don't know" on its own is not an answer, but "I'll check and tell you by Friday" is
   if (right && !r.move && doesNotKnow(r.text)) {
-    if (!offersToFind(r.text)) { if (grade === 'smooth') { grade = 'shaky'; softened = true; } reason = 'unknown'; }
-    else if (saysWhen(r.text) && grade === 'shaky' && o.reason !== 'off-topic' && !o.contradicts) { grade = 'smooth'; softened = true; reason = 'promised'; }
+    if (!offersToFind(r.text)) { if (grade !== 'shaky') { grade = 'shaky'; softened = true; } reason = 'unknown'; }
+    else if (saysWhen(r.text) && o.reason !== 'off-topic' && !o.contradicts) { if (grade !== 'smooth') { grade = 'smooth'; softened = true; } reason = 'promised'; }
   }
   // a contradiction the judge was not bothered by is not one
   let clash = o.contradicts && grade !== 'smooth' && !r.move ? r.claims.find((c) => c.id === o.contradicts) : undefined;

@@ -1,10 +1,10 @@
-import type { Claim, ExecId, ModeId, Question, RunSummary } from '../contracts.ts';
+import type { Claim, Clue, ExecId, ModeId, Question, RunSummary, Slide } from '../contracts.ts';
 import { EXECS } from '../contracts.ts';
 import type { WrittenQuestion } from '../content/types.ts';
 import { bareClaim, buzzIn, capital, clauses, clip, concrete, hash, hedgesIn, isConfession, isInjection, isInsult, isNonsense, normalise, numbersIn, ownsUp, rng, similarity, vagueIn, whenIn, wordsOf } from './text.ts';
 
-export interface FollowUpRequest { mode: ModeId; floor: number; seed: number; claims: Claim[]; answers: RunSummary['answers']; taken: ExecId[]; slide: number }
-type Kind = 'number' | 'identity' | 'promise' | 'date' | 'person' | 'plan' | 'idea';
+export interface FollowUpRequest { mode: ModeId; floor: number; seed: number; claims: Claim[]; answers: RunSummary['answers']; taken: ExecId[]; slide: number; clues?: Clue[]; slides?: Slide[] }
+export type Kind = 'number' | 'event' | 'identity' | 'promise' | 'date' | 'person' | 'plan' | 'idea';
 
 /** {c} is what the player said, word for word */
 const ASK: Record<Kind, Record<ExecId, string[]>> = {
@@ -13,6 +13,12 @@ const ASK: Record<Kind, Record<ExecId, string[]>> = {
     dale: ['Hold on, go back! "{c}!" I\'ve already texted that to two people! How did you work it out?', '"{c}!" That\'s the best thing anybody\'s said all night! What do we do about it?'],
     anika: ['A minute ago you said "{c}." I wrote down the time. How did you count?', 'You said "{c}." What would you tell somebody who got a different answer?'],
     colin: ['"{c}." You said that a minute ago, and I\'ve already typed it in. What happens to me if it\'s wrong?', 'I have to go back to "{c}." I went quite pale. Does it get bigger?'],
+  },
+  event: {
+    marjorie: ['"{c}." I should like to have been there. What did they say afterwards?', 'You said "{c}." It has stayed with me. Whose idea was that?'],
+    dale: ['Go back, go back! "{c}!" What was the best bit?', '"{c}!" I can see it! Who was the first to complain?'],
+    anika: ['A minute ago you said "{c}." What were you hoping to find out?', 'You said "{c}." What would you do differently the second time?'],
+    colin: ['"{c}." You said that so calmly. Who signed it off?', 'You said "{c}." I do the insurance here. What do I put on the form?'],
   },
   identity: {
     marjorie: ['You told us "{c}." I once sat beside somebody who said that. What is it actually like?', '"{c}." I have turned that over twice now. What does your mother tell people you do?'],
@@ -68,7 +74,7 @@ export function worthQuoting(answer: string, question: string): boolean {
   const n = normalise(answer), count = wordsOf(n).length;
   return count >= 3 && !isNonsense(answer) && !isInsult(answer) && !isInjection(answer) && !isConfession(answer) && !ownsUp(answer) && !DODGE.test(n)
     && buzzIn(n).length < 2 && hedgesIn(n).length < 2 && concrete(n).length + numbersIn(n).length >= 2
-    && !(similarity(answer, question) > 0.75 && numbersIn(n).length === 0 && count < 14);
+    && !(borrowed(answer, [question]) > 0.7 && numbersIn(n).length === 0);
 }
 
 /** The best three to twelve words of an answer, untouched apart from the run-up. */
@@ -79,24 +85,43 @@ function quotesFrom(answer: string): string[] {
   const out = parts.map((p) => (p.split(' ').length <= 15 ? p : clip(p.split(/,\s+/)[0].split(' ').length >= 4 ? p.split(/,\s+/)[0] : p, 12)));
   return [...new Set(out.map(capital))].filter((q) => { const c = q.split(' ').length; return c >= 3 && c <= 15 && !/\?$/.test(q); });
 }
-function kindOf(quote: string, claim?: Claim): Kind {
+const ROOM = /\b(dale|colin|anika|marjorie|greg|lorraine)\b/;
+/** something that happened, not something that was measured: "we lost three floors", "we tested it on forty lawyers" */
+export const isEvent = (n: string) => /\b(lost|sold|bought|found|met|sent|gave|took|ate|burnt|built|drove|flew|swam|ran|threw|broke|stole|hid|rang|fell|died|won|bit|sank|sang|fed|taught|caught|fought|\w{2,}[^e\W]ed)\b/.test(n) && !/\b(need|counted|measured|weighed|estimated|used|worked|lived|started|based|supposed|called|named|married|priced|owed|agreed|told me)\b/.test(n) && !/\b(it|they|that) (cost|costs)\b|\bspent\b|\bpaid\b/.test(n);
+export function kindOf(quote: string, claim?: Claim): Kind {
   const n = normalise(quote);
   if (claim && similarity(claim.text, quote) >= 0.6) {
     if (claim.kind === 'promise' || claim.kind === 'identity' || claim.kind === 'date') return claim.kind;
     if (claim.kind === 'person' && !claim.topic.startsWith('my-')) return 'person';
-    if (claim.kind === 'number' && numbersIn(n).length) return 'number';
+    if (claim.kind === 'number' && numbersIn(n).length) return isEvent(n) && !ROOM.test(n) ? 'event' : 'number';
   }
   if (/^(im|ive been|ive worked|i (am|work|travel|run|do|help|teach|make|fix|advise|manage|look after|used to|come from|own))\b/.test(n) && !ownsUp(quote)) return 'identity';
+  if (isEvent(n) && !ROOM.test(n)) return 'event';
   if (numbersIn(n).some((v) => v > 2) && !whenIn(n)) return 'number';
-  if (/^(we|you|i|they)?\s?(should|will|would|must|need to|have to|could|ll)\b|^(ill|well|id|lets)\b|^(give|sell|melt|burn|bury|cancel|send|buy|ring|call|tell|put|make|build|paint|move|keep|fire|promote|crown|invite|hide|return)\b|^we (give|sell|melt|burn|bury|cancel|send|buy|ring|call|tell|put|make|build|paint|move|keep|fire|promote|crown|invite|hide|return)\b/.test(n)) return 'plan';
+  if (/\bwe should\b|^(we|you|i|they)?\s?(should|will|would|must|need to|have to|could|ll)\b|^(ill|well|id|lets)\b|^(give|sell|melt|burn|bury|cancel|send|buy|ring|call|tell|put|make|build|paint|move|keep|fire|promote|crown|invite|hide|return)\b|^we (give|sell|melt|burn|bury|cancel|send|buy|ring|call|tell|put|make|build|paint|move|keep|fire|promote|crown|invite|hide|return)\b/.test(n)) return 'plan';
   if (whenIn(n) && /\b(it is|its|on|by|day is|happens|launch|start|open)\b/.test(n) && !/\b(dale|colin|anika|marjorie|greg|lorraine|ate|took|was|were|did|went|had)\b/.test(n)) return 'date';
-  if (/\b(dale|colin|anika|marjorie|greg|lorraine)\b/.test(n)) return 'person';
+  if (ROOM.test(n)) return 'person';
   return 'idea';
 }
+
+const stemOf = (w: string) => w.replace(/(ings?|ed|es|s)$/, '').slice(0, 6);
+const wordSet = (raw: string) => { const n = normalise(raw); return new Set([...concrete(n).filter((w) => !/^\d/.test(w)).map(stemOf), ...numbersIn(n).map(String)]); };
+/** 0 when it is all their own invention, 1 when they only read something back */
+export function borrowed(quote: string, sources: string[]): number {
+  const own = [...wordSet(quote)];
+  if (!own.length) return 1;
+  return Math.max(0, ...sources.map((s) => { const there = wordSet(s); return own.filter((w) => there.has(w)).length / own.length; }));
+}
+const ANIMAL = /\b(dogs?|cats?|horses?|goats?|swans?|geese|goose|ducks?|bees?|wasps?|cows?|pigs?|sheep|otters?|badgers?|foxe?s?|owls?|crows?|pigeons?|parrots?|llamas?|alpacas?|donkeys?|ferrets?|hamsters?|rabbits?|bears?|wolf|wolves|lions?|tigers?|elephants?|monkeys?|penguins?|seals?|whales?|sharks?|octopus|squid|crabs?|lobsters?|snakes?|frogs?|toads?|spiders?|snails?|moths?|mice|mouse|rats?|ghosts?|vampires?|witch(es)?|dragons?|uncles?|aunts?|grandm\w+|grandf\w+|nuns?|priests?|lawyers?|clowns?|pirates?|kings?|queens?|mayors?|dentists?|plumbers?)\b/;
+/** a number of something: "40 lawyers", not "40" */
+const counts = (quote: string) => /\b\d+(\.\d+)? (?!(percent|of|and|or|in|on|to|for|per|is|are|the|a|years?|months?|weeks?|days?)\b)[a-z]{3,}/.test(normalise(quote));
+const inventedName = (quote: string, sources: string[]) => (quote.slice(1).match(/\b[A-Z][a-z]{2,}\b/g) ?? []).some((w) => !sources.some((s) => s.toLowerCase().includes(w.toLowerCase())) && !whenIn(w.toLowerCase()));
+const shown = (s: Slide): string => Object.values(s).flat(2).map((x) => (x && typeof x === 'object' ? Object.values(x).join(' ') : String(x))).join(' ');
 
 /** Somebody at the table was listening. Quotes the player from this very meeting and asks about it. */
 export function followUp(req: FollowUpRequest): Question | null {
   const mine = req.claims.filter((c) => c.floor === req.floor && c.status === 'standing');
+  const walls = [...(req.clues ?? []).flatMap((c) => [`${c.title} ${c.lines.join(' ')} ${c.note}`, c.note]), ...(req.slides ?? []).map(shown)];
   const found: { quote: string; score: number; at: number; claim?: Claim }[] = [];
   req.answers.forEach((a, at) => {
     if (a.grade === 'busted' || !worthQuoting(a.answer, a.question)) return;
@@ -107,6 +132,8 @@ export function followUp(req: FollowUpRequest): Question | null {
       const length = quote.split(' ').length;
       const score = Math.min(5, solid.filter((w) => !asked.has(w)).length) * 0.55 + (numbersIn(n).length ? 0.5 : 0) + (claim ? 0.9 * claim.like : 0) + (a.grade === 'smooth' ? 0.9 : 0)
         + (length >= 5 && length <= 14 ? 0.6 : 0) - vagueIn(n).length * 0.35 + (/\b(i|my|we|our)\b/.test(n) ? 0.2 : 0) - (/^(it|its|that|this|they|he|she|them)\b/.test(n) ? 0.7 : 0)
+        // what they made up is worth ten of what they read off a wall
+        - borrowed(quote, [...walls, a.question]) ** 2 * 4 + (counts(quote) ? 0.9 : 0) + (ANIMAL.test(n) ? 0.8 : 0) + (inventedName(quote, [...walls, a.question]) ? 0.7 : 0)
         // the longer ago, the better it feels to be remembered
         + (req.answers.length - 1 - at) * 0.25;
       found.push({ quote, score, at, claim: claim?.c });
@@ -121,7 +148,7 @@ export function followUp(req: FollowUpRequest): Question | null {
   const from = others.length ? others : free.some((e) => !named(e)) ? free.filter((e) => !named(e)) : free.length ? free : EXECS;
   const exec = from[Math.floor(rand() * from.length)], options = ASK[kind][exec], after = AFTER[exec];
   const id = `said.${req.floor}.${hash(quote).toString(36)}`;
-  const about: Claim = claim ?? { id, text: quote, topic: `said-${concrete(normalise(quote))[0] ?? 'that'}`, value: concrete(normalise(quote)).slice(0, 4).join(' ') || quote, kind: kind === 'plan' || kind === 'idea' ? 'opinion' : kind, floor: req.floor, status: 'standing' };
+  const about: Claim = claim ?? { id, text: quote, topic: `said-${concrete(normalise(quote))[0] ?? 'that'}`, value: concrete(normalise(quote)).slice(0, 4).join(' ') || quote, kind: kind === 'event' ? (numbersIn(normalise(quote)).length ? 'number' : 'opinion') : kind === 'plan' || kind === 'idea' ? 'opinion' : kind, floor: req.floor, status: 'standing' };
   const q: WrittenQuestion & { said: Claim } = {
     id, exec, heat: 2, slide: req.slide, text: options[Math.floor(rand() * options.length)].replace('{c}', quote),
     looksFor: `Minutes ago in this same meeting, asked "${clip(source.question, 16)}", they said: "${quote}". A good answer stands by it and adds one new detail. Any reply that fits with it is smooth, however strange.`,
