@@ -1,0 +1,14 @@
+node_modules
+dist
+.vercel
+.env*
+*.local
+art/downloads
+art/**/*.blend1
+art/**/out
+art/**/renders
+tests/out
+video/out
+shots
+*.log
+.playwright-mcp
