@@ -22,7 +22,11 @@ Wrong Meeting is a place to practise it. The things that save you in the game ar
 | A number you can't possibly know | Bluffing a fact you don't have | **Own it:** "I don't know, I'll find out" |
 | Less than a minute alone in the office before each meeting | Walking in cold | Look around first. Clues go in your notebook |
 | They write down every claim and compare | Losing track of your own story | Keep it short and keep it consistent |
-| Floor 40 | "Everyone else knows what they're doing" | They don't |
+| Floor 40 | "Everyone else knows what they're doing" | You find out that they don't |
+
+## The twist
+
+**Your own words are the level.** There are no answers to pick from. You say anything you like, the executives write it down, and the building remembers. The staplers you blamed on a swan on floor 12 can be the question that sinks you on floor 30. And the moves that get you out are real ones: breathe, buy time, ask it back, admit you don't know.
 
 ## How to play
 
@@ -53,9 +57,49 @@ Wrong Meeting is a place to practise it. The things that save you in the game ar
 - **Listens.** Speech recognition runs in the browser where it exists, and on the server where it doesn't.
 - **Builds a meeting about your subject** in Right Meeting.
 
+| Job | Models, first choice first |
+|---|---|
+| Judge | `meta/muse-ember`, `alibaba/qwen4-35b-a3b`, `meta/muse-glimmer-1.5`, `nvidia/nemotron-3-ultra-550b-a55b` |
+| Right Meeting | `meta/muse-ember`, `meta/muse-glimmer-1.5`, `google/gemini-2.5-flash` |
+| Voices | `microsoft/mai-voice-2.1-flash`, `microsoft/mai-voice-2.1`, `microsoft/mai-voice-2` |
+| Listening | `microsoft/mai-transcribe-2`, `microsoft/mai-transcribe-2.5`, `spacexai/grok-stt` |
+
+All of them run through Vercel AI Gateway. If the first judge hasn't answered after 1.4 seconds the next one starts too, and the first good answer wins.
+
 If the AI is slow, blocked or out of budget, a written judge and hand-written lines take over, so a meeting never stalls. The title screen says which one you are getting.
 
 Your answers are sent to the models to be judged and are not stored by the game. In Chrome, the browser's own speech recognition sends audio to Google.
+
+## Scoring
+
+Every answer is graded, and the grade moves two meters.
+
+| Grade | What earns it | Security's suspicion | Your nerves |
+|---|---|---|---|
+| **Smooth** | You answered the question with something specific, believable or not | down about 6 to 17 | down |
+| **Shaky** | You dodged it, hedged, or answered a different question | up about 5 to 15 | up |
+| **Busted** | You contradicted your own story, or gave them nothing | up about 18 to 31 | up a lot |
+
+- Using a clue you found makes a smooth answer worth more. A wrong fact only counts against you if you had found the right one.
+- Long silences raise both meters. If your nerves reach 100 you go blank and have to breathe before you can speak.
+- **Own it** works once per meeting. The second time they notice.
+- The higher the floor, the less sure of you they are before each question. At 100, security walks you out, and you can try that floor again.
+
+## How the meetings are made and checked
+
+There are 12 written meetings with 60 questions and 48 clues, plus the last one on floor 40. They were written with Claude Opus 5.6 and live in `src/content` as plain data. The Daily Meeting is picked by the date, so everybody gets the same one. Right Meeting is written on the spot by the AI from your topic.
+
+- `node tests/brain/check.ts` needs no AI. It checks that every meeting has its questions and enough clues, that reading a clue out loud really does win its question, that the same story in other words is never called a contradiction and that a real one is, and it plays four kinds of player through every floor.
+- `tests/brain/strict.ts` asks the live judge about answers with a known right grade, such as a good answer to the wrong question.
+- `node tests/smoke.mjs` opens the live site, sits down and gets a real answer judged.
+- **The notebook has the last word.** When the AI says you contradicted yourself, the game compares it with your exact earlier words first. If they don't clash, the accusation is dropped.
+
+## Known limits
+
+- English only.
+- The microphone hasn't been tested on Safari or on a real phone. Typing works everywhere.
+- The first visit downloads about 19 MB, and the game needs WebGL 2.
+- The AI has a daily budget. When it runs out, the written judge takes over until the next day, and it understands less.
 
 ## How it was built
 
