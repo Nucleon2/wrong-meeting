@@ -15,6 +15,7 @@ export async function shot({ url, out, w = 1600, h = 900, wait = 2500, js }) {
   if (!['127.0.0.1', 'localhost'].includes(u.hostname)) throw new Error('local pages only');
   const file = path.resolve(root, out);
   if (!file.startsWith(root + path.sep) || !file.endsWith('.png')) throw new Error('out must be a .png inside the repo');
+  if (browser && !browser.isConnected()) browser = undefined;
   browser ??= await chromium.launch({ executablePath: exe, headless: true, args: [...args, '--headless=new'] });
   const page = await browser.newPage({ viewport: { width: +w, height: +h } });
   const log = [];
