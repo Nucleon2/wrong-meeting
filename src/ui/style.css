@@ -25,6 +25,7 @@
 .wm-btn:hover:not(:disabled){background:#21493c}
 .wm-btn:active{transform:translateY(.15em);box-shadow:0 .05em 0 #0b1a15}
 .wm-btn.ghost{background:var(--paper);color:var(--green)!important;border:1.5px solid var(--green);box-shadow:0 .2em 0 var(--brass)}
+.wm-btn.ghost:hover:not(:disabled){background:#fffaf0}
 .wm-btn.big{font-size:1.25em;padding:.7em 1.6em}
 .wm-bar{height:.6em;background:#d9cfb4;border:1px solid var(--walnut);overflow:hidden}
 .wm-bar i{display:block;height:100%;width:0;background:var(--green);transition:width .2s linear}

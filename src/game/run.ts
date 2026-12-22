@@ -4,8 +4,11 @@ import { ENDING, FLAVOUR, JOB_TITLES } from '../content';
 import type { FloorPlan } from './floors';
 import { pick, rng } from './rng';
 import { Talk, wait, type Parts } from './talk';
+import { concrete, normalise } from '../brain/text';
 
 const clamp = (v: number) => Math.min(100, Math.max(0, v));
+/** How much of an answer was only read off a clue, 0 to 1. */
+const echo = (said: string, source: string) => { const a = concrete(normalise(said)), b = new Set(concrete(normalise(source))); return a.length ? a.filter((w) => b.has(w)).length / a.length : 0; };
 
 export interface RunOptions { mode: ModeId; seed: number; topic?: string; skipExplore?: boolean; firstTime: boolean }
 
@@ -97,7 +100,7 @@ export class Run {
             audio.play('paper');
             const paper = canvas(1024, 768); ui.drawPaper(clue, paper);
             await ui.inspect(clue, paper);
-            if (!this.clues.includes(clue)) { this.clues.push(clue); ui.notebook.write(clue); audio.play('sting.clue'); goal(); }
+            if (!this.clues.includes(clue)) { this.clues.push(clue); ui.notebook.write(clue); audio.play('sting.clue'); goal(); engine.setHotspots(spots, [...holding.keys()].filter((h) => !this.clues.includes(holding.get(h)!))); }
           } else if (id === 'coffee' && !used.has(id)) {
             audio.play('coffee'); this.sips++; this.nerves = clamp(this.nerves + 6);
             ui.say('You take a coffee. One more thing to sip when you need a second.');
@@ -151,23 +154,24 @@ export class Run {
     for (let i = 0; i < questions.length; i++) {
       // The last question of a first meeting is about something you said two minutes ago.
       if (i > 0 && i === questions.length - 1 && (this.opts.mode === 'daily' || (this.opts.mode === 'climb' && plan.floor === 12))) {
-        const back = this.p.brain.followUp({ mode: this.opts.mode, floor: plan.floor, seed: this.opts.seed + i, claims: this.claims, answers: this.graded, taken: [questions[i - 1].exec], slide: questions[i].slide });
+        const back = this.p.brain.followUp({ mode: this.opts.mode, floor: plan.floor, seed: this.opts.seed + i, claims: this.claims, answers: this.graded, taken: [questions[i - 1].exec], slide: questions[i].slide, clues: this.clues });
         if (back) questions[i] = back;
       }
       const q = questions[i];
       if (questions[i + 1] && i + 1 < questions.length - 1) void this.talk.prepare(questions[i + 1].exec, questions[i + 1].text, questions[i + 1].audio);
-      if (plan.powerCutAt === i) { engine.lightning(); audio.play('thunder'); await wait(350); engine.powerCut(true); audio.play('power.down'); await wait(1400); }
+      if (plan.powerCutAt === i) { engine.lightning(); audio.play('thunder'); await wait(350); engine.powerCut(true); audio.play('power.down'); ui.say('The power goes out. Nobody moves. They ask anyway.', 3400); await wait(1900); }
       else this.showSlide(deck, q.slide);
       EXECS.forEach((e) => cast.look(e, e === q.exec ? 'player' : 'slide'));
       this.nerves = clamp(this.nerves + 3 + q.heat * 4);
       // Upstairs they start each question a little less sure of you.
       if (this.opts.mode === 'climb' && this.floorIndex < 4) this.suspicion = clamp(this.suspicion + this.floorIndex * 2.5);
-      let asking = (await this.talk.ask(q.exec, q.text, q.heat === 3 ? 'suspicious' : 'listening', q.audio)).done;
+      const asked = await this.talk.ask(q.exec, q.text, q.heat === 3 ? 'suspicious' : 'listening', q.audio);
+      let asking = asked.done;
       EXECS.forEach((e) => { if (e !== q.exec) cast.look(e, 'player'); });
 
       // Once, early, everybody gets the feeling this game is about.
       if (this.opts.firstTime && plan.floor === 12 && i === 1) {
-        await asking; ui.caption(null, '');
+        asked.typed(); await asking; ui.caption(null, '');
         this.nerves = 97; audio.setSilence(0.9);
         ui.say('And there it is. Your mind goes completely blank.', 2600);
         await wait(1700);
@@ -177,7 +181,7 @@ export class Run {
 
       let finished = false;
       while (!finished) {
-        const a = await this.listen(plan, q, { ownUsed, askUsed }, asking);
+        const a = await this.listen(plan, q, { ownUsed, askUsed }, asking, asked.typed);
         asking = Promise.resolve();
         const input: AnswerInput = { mode: this.opts.mode, floor: plan.floor, deck, question: q, text: a.text, secondsToStart: a.start, secondsTotal: a.total, move: a.move, ownUsed, claims: this.claims, clues: this.clues, nerves: this.nerves, suspicion: this.suspicion, history: this.graded.map((g) => ({ question: g.question, answer: g.answer, grade: g.grade })) };
         // While the judge thinks, the room thinks too.
@@ -217,8 +221,10 @@ export class Run {
     this.suspicion = clamp(this.suspicion + (v.suspicion > 0 ? v.suspicion * strict : v.suspicion * (2 - strict)));
     this.nerves = clamp(this.nerves + v.nerves);
     const said = this.graded.at(-1)?.answer.trim() ?? '';
-    const score = (v.grade === 'smooth' ? 40 : 0) - v.suspicion + Math.min(12, said.split(/\s+/).length);
-    if (final && v.grade === 'smooth' && said.split(/\s+/).length > 3 && score > this.bestScore) { this.bestScore = score; this.bestLine = said.length > 110 ? `${said.slice(0, 107).replace(/\s+\S*$/, '')}...` : said; }
+    // Something you made up is a better line than something you read off a wall.
+    const recited = Math.max(0, ...this.clues.map((c) => echo(said, `${c.note} ${c.lines.join(' ')}`)));
+    const score = (v.grade === 'smooth' ? 40 : 0) - v.suspicion + Math.min(12, said.split(/\s+/).length) - recited * 60;
+    if (final && v.grade === 'smooth' && said.split(/\s+/).length > 3 && (score > this.bestScore || !this.bestLine)) { this.bestScore = score; this.bestLine = said.length > 110 ? `${said.slice(0, 107).replace(/\s+\S*$/, '')}...` : said; }
     if (v.contradiction) {
       audio.play('sting.contradiction');
       const c = this.claims.find((x) => x.id === v.contradiction!.claimId);
@@ -240,7 +246,7 @@ export class Run {
   }
 
   /** Waits for an answer or a move. Silence hurts more the longer it lasts. */
-  private listen(plan: FloorPlan, q: Question, used: { ownUsed: boolean; askUsed: boolean }, asking: Promise<void>): Promise<{ text: string; move?: MoveId; start: number; total: number }> {
+  private listen(plan: FloorPlan, q: Question, used: { ownUsed: boolean; askUsed: boolean }, asking: Promise<void>, typedAlready: () => string): Promise<{ text: string; move?: MoveId; start: number; total: number }> {
     const { ui, engine, audio, brain, cast } = this.p;
     return new Promise((resolve) => {
       const moves = () => [
@@ -263,7 +269,8 @@ export class Run {
         }
         // The pressure starts when they stop talking, not before.
         if (paused || (speaking && started < 0)) return;
-        const talking = started >= 0;
+        // Deleting everything you typed is silence again.
+        const talking = started >= 0 && (micOn || box.text().trim() !== '');
         silence += talking ? 0 : dt;
         // Typing pauses the pressure, it does not remove it.
         if (talking && !micOn) silence += dt * 0.12;
@@ -328,6 +335,8 @@ export class Run {
         await brain.mic.start((t) => { typed = t; box.setText(t); quietFor = 0; heard = true; if (started < 0 && t) started = engine.now() - t0; })
           .catch(() => { micOn = false; box.setMic(false); box.setText(''); ui.say('The microphone is not available. Typing works just as well.'); });
       });
+      const early = typedAlready();
+      if (early) box.setText(early);
       hooks.answer = (t) => { if (started < 0) started = engine.now() - t0; finish({ text: t }); };
       hooks.move = move;
     });

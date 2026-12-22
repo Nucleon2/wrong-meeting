@@ -135,8 +135,9 @@ export function inspectScreen(host: HTMLElement, clue: Clue, paper: HTMLCanvasEl
 
 export function premiseScreen(host: HTMLElement, deck: Deck, floor: number) {
   // long enough to read, short enough to live inside the lift ride
+  const right = floor === 1; // your own meeting: no bluffing here
   const words = `${deck.youAre} ${deck.premise} Say anything. Then stick to it.`.split(/\s+/).length;
-  const ms = Math.min(7500, Math.max(4000, words * 230));
+  const ms = right ? 4000 : Math.min(7500, Math.max(4000, words * 230));
   return modal<void>(host, 'wm-premise', (done) => {
     const ok = button('wm-btn', keyed('Skip', 'Enter'), () => done());
     const left = el('i', 'wm-timeout');
@@ -145,10 +146,10 @@ export function premiseScreen(host: HTMLElement, deck: Deck, floor: number) {
     return {
       node: [el('div', 'wm-paper wm-memo',
         el('div', 'wm-formhead', el('b', '', 'Visitor slip'), el('span', '', `Vantage & Pell · Floor ${floor}`)),
-        el('small', '', 'They think you are'),
+        el('small', '', right ? 'Tonight you are' : 'They think you are'),
         el('h2', '', deck.youAre),
         el('p', '', deck.premise),
-        el('strong', 'wm-rule', el('span', '', 'Say anything.'), ' ', el('span', '', 'Then stick to it.')),
+        el('strong', 'wm-rule', el('span', '', right ? 'Answer as yourself.' : 'Say anything.'), ' ', el('span', '', right ? 'They will push back.' : 'Then stick to it.')),
         el('div', 'wm-memofoot', el('span', '', deck.title), ok), left)],
       keys: (e) => { if (enter(e) || e.key === 'Escape') { e.preventDefault(); done(); } },
       focus: ok,
@@ -164,7 +165,7 @@ function copyButton(label: string, text: string) {
   const b = button('wm-btn ghost wm-copy', label, () => {
     const fail = () => { b.after(el('pre', 'wm-copytext', text)); b.remove(); };
     if (!navigator.clipboard) return fail();
-    navigator.clipboard.writeText(text).then(() => { b.textContent = 'Copied'; }, fail);
+    navigator.clipboard.writeText(text).then(() => { b.textContent = 'Copied'; b.closest('.wm-modal')?.querySelector<HTMLElement>('.wm-btn.big')?.focus({ preventScroll: true }); }, fail);
   });
   return b;
 }

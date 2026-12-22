@@ -161,7 +161,7 @@ export interface Brain {
    * A question about something they said earlier in THIS meeting, quoting it word for word, or null if nothing is worth quoting.
    * Used for the last question on floor 12 and in the Daily, so everybody meets their own words within two minutes.
    */
-  followUp(req: { mode: ModeId; floor: number; seed: number; claims: Claim[]; answers: RunSummary['answers']; taken: ExecId[]; slide: number }): Question | null;
+  followUp(req: { mode: ModeId; floor: number; seed: number; claims: Claim[]; answers: RunSummary['answers']; taken: ExecId[]; slide: number; clues: Clue[] }): Question | null;
   /** Audio for a line, or null when there is none. Never rejects. */
   voice(exec: ExecId, text: string, recorded?: string): Promise<Blob | string | null>;
   mic: {

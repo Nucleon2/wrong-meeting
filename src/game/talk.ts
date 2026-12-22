@@ -8,10 +8,14 @@ export class Talk {
   private voices = new Map<string, Promise<Blob | string | null>>();
   private skip: (() => void) | null = null;
   constructor(private p: Parts) {
+    let lettered = -1e9;
+    addEventListener('keydown', (e) => { if (e.key.length === 1 && e.key !== ' ') lettered = performance.now(); }, true);
     const go = (e: Event) => {
       if (!this.skip) return;
       if (e instanceof KeyboardEvent && !['Enter', ' ', 'Escape'].includes(e.key)) return;
       if (e.target instanceof HTMLElement && e.target.closest('button,textarea,input,a')) return;
+      // A space in the middle of a sentence is typing, not "skip".
+      if (e instanceof KeyboardEvent && e.key === ' ' && performance.now() - lettered < 700) return;
       this.skip();
     };
     addEventListener('keydown', go); addEventListener('pointerdown', go);
@@ -44,12 +48,28 @@ export class Talk {
   /** Cuts the current line short. */
   hush() { this.skip?.(); }
   /** Asks a question and comes back early, so the answer can start while the last words are still in the air. */
-  async ask(exec: ExecId, text: string, mood: Mood, recorded?: string): Promise<{ done: Promise<void> }> {
+  async ask(exec: ExecId, text: string, mood: Mood, recorded?: string): Promise<{ done: Promise<void>; typed: () => string }> {
+    // Eager people start typing the moment they see the question. Keep those letters and open the box at once.
+    // Typing that began during the previous line belongs to that line, so it is let go.
+    let early = '', shown = false, stray = 0, eager!: () => void;
+    const first = new Promise<void>((r) => (eager = r));
+    const key = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.wm-modal, .wm-breathe')) return;
+      if (e.target instanceof HTMLElement && e.target.closest('textarea,input,button')) return;
+      if (!early && (!shown || performance.now() - stray < 400)) { if (e.key.length === 1) stray = performance.now(); return; }
+      if (e.key === 'Backspace') early = early.slice(0, -1);
+      else if (e.key.length === 1 && (early || e.key !== ' ')) early += e.key;
+      else return;
+      e.preventDefault(); e.stopImmediatePropagation(); eager();
+    };
+    addEventListener('keydown', key, true);
+    const typed = () => { removeEventListener('keydown', key, true); const t = early; early = ''; return t; };
     let began!: () => void;
     const start = new Promise<void>((r) => (began = r));
+    void start.then(() => { shown = true; });
     const done = this.say(exec, text, mood, { recorded, hold: true, began });
-    await Promise.race([start.then(() => wait(1700)), done]);
-    return { done };
+    await Promise.race([start.then(() => wait(1700)), done, first]);
+    return { done, typed };
   }
   /** Somebody without a puppet: the narrator, or Harlow in the doorway behind you. */
   async offstage(speaker: Speaker, text: string, recorded?: string) {

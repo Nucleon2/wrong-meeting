@@ -77,7 +77,7 @@ export class Answer implements AnswerSession {
     this.tick = window.setInterval(() => {
       if (this.busy) return;
       const s = Math.floor((performance.now() - this.born) / 1000);
-      this.silenceText.textContent = this.started ? 'You are talking' : `Silence ${s}s`;
+      this.silenceText.textContent = this.started && (this.micOn || this.input.value.trim()) ? 'You are talking' : `Silence ${s}s`;
     }, 250);
     window.addEventListener('keydown', this.key);
     // on a phone, wait for a tap so the keyboard does not cover the room unasked
@@ -153,7 +153,9 @@ export class Answer implements AnswerSession {
   text() { return this.input.value; }
   setText(text: string) {
     if (this.frozen) { this.pending = text; return; }
-    this.input.value = text; this.input.scrollTop = this.input.scrollHeight; }
+    this.input.value = text; this.input.scrollTop = this.input.scrollHeight;
+    if (text && text !== '...') this.begin();
+  }
   setMic(on: boolean) {
     this.micOn = on;
     this.micBtn?.classList.toggle('on', on);

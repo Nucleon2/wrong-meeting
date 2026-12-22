@@ -117,8 +117,11 @@ export class Game {
     void deckReady.then((deck) => run.showSlide(deck, 0, true));
     void ui.fade(0, 0.8);
     audio.play('lift.ride');
-    const riding = engine.lift.ride(from, plan.floor, 6);
+    const right = run.opts.mode === 'right';
+    const riding = engine.lift.ride(from, plan.floor, right ? 4 : 6);
+    if (right) ui.say('They are reading your notes and thinking of questions.', 12000);
     const deck = await deckReady;
+    if (right) ui.say('', 1);
     void this.talk.prepare(deck.questions[0].exec, deck.questions[0].text, deck.questions[0].audio);
     await Promise.all([riding, ui.premise(deck, plan.floor)]);
     audio.play('lift.ding'); await wait(350); audio.play('lift.open');
