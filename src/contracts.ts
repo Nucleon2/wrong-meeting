@@ -236,6 +236,8 @@ export interface AnswerSession {
   /** first key press or mic press */
   on(event: 'start', cb: () => void): void;
   setText(text: string): void;
+  /** what is in the box right now */
+  text(): string;
   setMicLevel(v: number): void;
   setBusy(busy: boolean): void;
   /** 0..1, how unbearable the silence is */
