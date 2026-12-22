@@ -42,15 +42,16 @@ def grade(asset, out, target, size=1024, contrast=1.0, hue=.35, ao=.5, rot=False
         lo, hi = np.percentile(g, [2, 98]); g = (g-lo)/max(hi-lo, .03); g = rough[0]+(rough[1]-rough[0])*g.clip(0, 1)
         save(np.repeat(g[..., None], 3, -1), out+'_r', 88)
 def slab(size=1024, seed=9):
-    """Honed travertine without joints: soft horizontal bands, small pits. Tileable."""
+    """Honed travertine without joints: wavy horizontal strata, small pits. Tileable."""
     rs = np.random.RandomState(seed); f = np.fft.fftfreq(size)*size; fy, fx = f[:, None], f[None]
-    def noise(p, ax=1, ay=1, lo=1, hi=400):
-        k = np.hypot(fx*ax, fy*ay); k[0, 0] = 1; kk = np.hypot(fx, fy); a = np.fft.ifft2(np.fft.fft2(rs.randn(size, size))*k**-p*((kk >= lo) & (kk <= hi))).real; return (a-a.mean())/a.std()
-    band = noise(1.6, 9, 1); fine = noise(1.2, 14, 1, 4); cloud = noise(2); pits = np.clip(noise(.9, 5, 1, 14)-2.0, 0, 1.2)/1.2
-    L = 1+.13*band+.07*fine+.08*cloud; warm = .5+.22*band+.15*cloud
-    col = hexl('#8E7D63')*(1-warm[..., None])+hexl('#B9A98A')*warm[..., None]; col = col*L[..., None].clip(.4, 1.6)*(1-.62*pits[..., None])
-    save(srgb(col), 'stone_slab_c'); h = -pits*2+.12*fine; gx = (np.roll(h, -1, 1)-np.roll(h, 1, 1))*1.2; gy = (np.roll(h, -1, 0)-np.roll(h, 1, 0))*1.2; n = np.stack([-gx, gy, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True); save(n*.5+.5, 'stone_slab_n', 88)
-    r = .42+.10*fine*.3+.4*pits; save(np.repeat(np.asarray(Image.fromarray((r*255).clip(0, 255).astype('uint8')).resize((512, 512)))[..., None]/255, 3, -1), 'stone_slab_r')
+    def noise(p, ax=1, lo=1, hi=400):
+        k = np.hypot(fx*ax, fy); k[0, 0] = 1; kk = np.hypot(fx*ax, fy); a = np.fft.ifft2(np.fft.fft2(rs.randn(size, size))*k**-p*((kk >= lo) & (kk <= hi))).real; return (a-a.mean())/a.std()
+    y = np.mgrid[0:size, 0:size][0]/size; w = noise(2.2, 1, 1, 12)*.022+noise(1.6, 2, 6, 60)*.0035; t = (y+w) % 1
+    prof = rs.randn(size); F = np.fft.fft(prof); k1 = np.abs(f); k1[0] = 1; strata = np.fft.ifft(F*k1**-.55*((k1 >= 5) & (k1 < 170))).real; strata = (strata-strata.mean())/strata.std(); S = strata[(t*size).astype(int) % size]
+    fine = noise(.8, 3, 20, 400); cloud = noise(1.8, 1.5, 2, 30); pit = np.clip(noise(.7, 3.2, 22, 160)*.8+S*-.55-1.9, 0, 1)
+    warm = (.52+.20*S+.10*cloud+.05*fine).clip(0, 1)[..., None]; col = hexl('#8C7654')*(1-warm)+hexl('#CDBD9B')*warm; col *= (1+.035*fine)[..., None]*(1-.70*pit[..., None])
+    save(srgb(col), 'stone_slab_c'); h = -pit*2.4+.05*fine+.10*S; gx = (np.roll(h, -1, 1)-np.roll(h, 1, 1))*1.1; gy = (np.roll(h, -1, 0)-np.roll(h, 1, 0))*1.1; n = np.stack([-gx, gy, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True); save(n*.5+.5, 'stone_slab_n', 88)
+    r = .55+.04*fine-.05*S+.3*pit; save(np.repeat(np.asarray(Image.fromarray((r*255).clip(0, 255).astype('uint8')).resize((512, 512)))[..., None]/255, 3, -1), 'stone_slab_r')
 def marble(size=1024, seed=4):
     """Verde marble: warped veins on deep green, tileable."""
     rs = np.random.RandomState(seed); f = np.fft.fftfreq(size)*size; k = np.hypot(f[:, None], f[None]); k[0, 0] = 1

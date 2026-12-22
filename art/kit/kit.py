@@ -63,6 +63,7 @@ MATS = {
     'felt.green':    ('felt', .35, None, None, 0, .8),
     'brass':         (None, 1, '#C49A52', .24, 1, 0),
     'brass.dark':    (None, 1, '#7A5C2E', .38, 1, 0),
+    'gilt':          (None, 1, '#A87C35', .42, 1, 0),
     'steel':         (None, 1, '#A9ABA8', .28, 1, 0),
     'black.metal':   (None, 1, '#1A1B1C', .45, .6, 0),
     'black.rubber':  (None, 1, '#121314', .62, 0, 0),
@@ -110,6 +111,7 @@ def mat(name, like=None, **kw):
         nt.links.new(lp.outputs['Is Shadow Ray'], mm.inputs[0]); nt.links.new(lp.outputs['Is Diffuse Ray'], mm.inputs[1])
         nt.links.new(mm.outputs[0], mx.inputs[0]); nt.links.new(b.outputs[0], mx.inputs[1]); nt.links.new(tr.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], out.inputs[0])
         return m
+    if name == 'glass.shade': pass
     if name == 'mirror':
         I['Base Color'].default_value = (.9, .9, .9, 1); I['Metallic'].default_value = 1; I['Roughness'].default_value = .03; return m
     if name == 'screen.slide':
