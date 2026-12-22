@@ -163,11 +163,13 @@ const GRADE = { smooth: 'Smooth', shaky: 'Shaky', busted: 'Busted' } as const;
 /** what they said; an empty answer that was not a bust is the "Own it" move */
 const said = (a: RunSummary['answers'][number]) => (a.answer ? `“${a.answer}”` : a.grade === 'busted' ? '(you said nothing)' : '“I don’t know. I’ll find out.”');
 const bestLine = (s: RunSummary) => (s.bestLine ? el('blockquote', 'wm-best', el('small', '', 'Your best line:'), `“${s.bestLine}”`) : null);
+/** Enter belongs to the main button again after a side one was pressed. */
+const refocus = (from: HTMLElement) => from.closest('.wm-modal')?.querySelector<HTMLElement>('.wm-btn.big')?.focus({ preventScroll: true });
 function copyButton(label: string, text: string) {
   const b = button('wm-btn ghost wm-copy', label, () => {
     const fail = () => { b.after(el('pre', 'wm-copytext', text)); b.remove(); };
     if (!navigator.clipboard) return fail();
-    navigator.clipboard.writeText(text).then(() => { b.textContent = 'Copied'; b.closest('.wm-modal')?.querySelector<HTMLElement>('.wm-btn.big')?.focus({ preventScroll: true }); }, fail);
+    navigator.clipboard.writeText(text).then(() => { b.textContent = 'Copied'; refocus(b); }, fail);
   });
   return b;
 }
@@ -296,9 +298,10 @@ export function dailyScreen(host: HTMLElement, s: RunSummary, info: { dailyNumbe
   const card = shareCard(s, info.dailyNumber, info.streak);
   const copy = button('wm-btn ghost', 'Copy text', () => {
     navigator.clipboard?.writeText(text).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Select the text above'; });
+    refocus(copy);
   });
   const save = button('wm-btn ghost', 'Save picture', () => {
-    const a = el('a'); a.href = card.toDataURL('image/png'); a.download = `wrong-meeting-${info.dailyNumber}.png`; a.click();
+    const a = el('a'); a.href = card.toDataURL('image/png'); a.download = `wrong-meeting-${info.dailyNumber}.png`; a.click(); refocus(save);
   });
   return twoWay<'title'>(host, 'wm-result', [el('div', 'wm-paper wm-daily',
     el('div', 'wm-share', card, el('pre', '', text), el('div', 'wm-actions', copy, save)), answersList(s))], ['Done', 'title'], null);

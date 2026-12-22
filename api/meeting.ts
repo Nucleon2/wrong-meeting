@@ -37,6 +37,8 @@ function reshape(raw: string, exec: ExecId, answer: string): string {
   return m ? line.slice(m[0].length) : line;
 }
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const AHEAD = /\b(will|shall|won't|going to|gonna|plan to|promise|tomorrow|tonight|soon|next|by (?:the|then|end|noon|lunch|mon|tues|wednes|thurs|fri|satur|sun|\w+day|january|february|march|april|may|june|july|august|september|october|november|december))\b|['’]ll\b|\bby \d/i;
+
 export function verdictFrom(o: Judged, r: MeetingRequest): Verdict | null {
   const exec = r.question.exec;
   const right = r.mode === 'right', about = [r.slide, r.question.looksFor, r.question.text, r.text, ...r.clues.map((c) => c.note), ...r.claims.map((c) => c.text)].join('. ');
@@ -88,6 +90,8 @@ export function verdictFrom(o: Judged, r: MeetingRequest): Verdict | null {
   const claims: Claim[] = o.claims
     .filter((c) => c.text.trim() && c.value.trim() && c.text.toLowerCase().split(/\W+/).filter((w) => w.length > 3).some((w) => said.includes(w)))
     .slice(0, 2)
+    // "We agreed the budget" is a fact about the past. Only what looks ahead can be kept or broken.
+    .map((c) => (c.kind === 'promise' && r.move !== 'own' && !AHEAD.test(`${c.text} ${c.value} ${r.text}`) ? { ...c, kind: 'project' as const } : c))
     .map((c, i) => ({ id: `c${r.floor}.${r.question.id}.${i + 1}`, text: upper(oneLine(c.text, 90).replace(/[.!]$/, '')), topic: c.kind === 'promise' ? `promise:${r.question.id}` : oneLine(c.topic, 40).toLowerCase(), value: oneLine(c.value, 50), kind: c.kind, floor: r.floor, status: 'standing' }));
 
   return {

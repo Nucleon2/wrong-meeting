@@ -121,13 +121,15 @@ const shown = (s: Slide): string => Object.values(s).flat(2).map((x) => (x && ty
 /** Somebody at the table was listening. Quotes the player from this very meeting and asks about it. */
 export function followUp(req: FollowUpRequest): Question | null {
   const mine = req.claims.filter((c) => c.floor === req.floor && c.status === 'standing');
+  // a story they already took apart is not worth asking about again
+  const dead = req.claims.filter((c) => c.floor === req.floor && c.status === 'contradicted');
   const walls = [...(req.clues ?? []).flatMap((c) => [`${c.title} ${c.lines.join(' ')} ${c.note}`, c.note]), ...(req.slides ?? []).map(shown)];
   const found: { quote: string; score: number; at: number; claim?: Claim }[] = [];
   req.answers.forEach((a, at) => {
     if (a.grade === 'busted' || !worthQuoting(a.answer, a.question)) return;
     for (const quote of quotesFrom(a.answer)) {
       const n = normalise(quote), solid = concrete(n), asked = new Set(concrete(normalise(a.question)));
-      if (solid.length + numbersIn(n).length < 2 || hedgesIn(n).length || buzzIn(n).length || ownsUp(quote) || isConfession(quote)) continue;
+      if (solid.length + numbersIn(n).length < 2 || hedgesIn(n).length || buzzIn(n).length || ownsUp(quote) || isConfession(quote) || dead.some((c) => similarity(c.text, quote) >= 0.5)) continue;
       const claim = mine.map((c) => ({ c, like: similarity(c.text, quote) })).filter((x) => x.like >= 0.5).sort((x, y) => y.like - x.like)[0];
       const length = quote.split(' ').length;
       const score = Math.min(5, solid.filter((w) => !asked.has(w)).length) * 0.55 + (numbersIn(n).length ? 0.5 : 0) + (claim ? 0.9 * claim.like : 0) + (a.grade === 'smooth' ? 0.9 : 0)

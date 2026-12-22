@@ -28,7 +28,7 @@ export async function POST(req: Request): Promise<Response> {
     providerOptions: { ...(v.style ? { azure: { style: v.style } } : {}), gateway: { models, tags: ['wrong-meeting', 'speak'] } },
   });
   try {
-    const [first, ...rest] = MODELS.speech;
+    const [first, ...others] = MODELS.speech, rest = v.also ? [v.also, ...others] : others;
     // busy or broken: one quick second try, starting with the next model
     const { audio } = await say([first, ...rest], 2000).catch((e) => {
       if (req.signal.aborted) throw e;

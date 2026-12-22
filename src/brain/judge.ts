@@ -94,6 +94,8 @@ export function readAnswer(input: AnswerInput, notes: Partial<QuestionNotes>): R
 }
 
 const SAME = ['Same story twice, which is once more than most people manage.', 'The story came back the same size it went out.', 'Two tellings, one version, and nobody had to correct the minutes.'];
+const MORE = ['A second detail went in, and nothing fell over.', 'They asked for more of the story and there was more of it.', 'The story grew by one sentence and still fits through the door.'];
+const TRUE_THINGS = ['Something true got said, and nobody wrote it down.', 'Four people stopped pretending to take notes.', 'That was the first honest sentence in this room since the spring.'];
 const FOUND = ['The {t} paid off, and nobody saw you read it.', 'It was on the {t} all along, and only one person had looked.', 'Somebody has been reading the {t}.'];
 
 /** Judges an answer with no network. Same rules of the room as the live one. */
@@ -133,7 +135,7 @@ export function judgeLocally(input: AnswerInput): Verdict {
   if (floor === 40 && input.mode !== 'right') {
     const list = !text ? notes.bad : isInsult(text) || isNonsense(text) ? notes.meh : vagueIn(n).length > 2 ? notes.meh : notes.ok;
     const move = input.move === 'own' || ownsUp(text);
-    return done('smooth', pick(rand, move ? notes.ok : list), 'warm', -15, -15, !text ? 'You said nothing, and nobody minded.' : 'Something true got said, and nobody wrote it down.', { claims: [] });
+    return done('smooth', pick(rand, move ? notes.ok : list), 'warm', -15, -15, !text ? 'You said nothing, and nobody minded.' : TRUE_THINGS[input.history.length % TRUE_THINGS.length], { claims: [] });
   }
 
   if (!text && input.move !== 'own') {
@@ -196,10 +198,11 @@ export function judgeLocally(input: AnswerInput): Verdict {
   // kept a promise or stood by an earlier line
   if (notes.aboutClaim) {
     const old = input.claims.find((c) => c.id === notes.aboutClaim) ?? (q as { said?: Claim }).said;
-    const good = fact || read.score >= 1.7 || (!!old && (stillStands(old, text) || similarity(old.text, text) >= 0.7)) || (q.id.startsWith('said.') && read.score >= 1.1);
+    const again = !!old && (stillStands(old, text) || similarity(old.text, text) >= 0.7);
+    const good = fact || read.score >= 1.7 || again || (q.id.startsWith('said.') && read.score >= 1.1);
     if (good) {
       if (old) claims = [...claims.filter((c) => c.topic !== old.topic), { ...old, status: 'kept' }];
-      return pileOn(done('smooth', say(notes.ok, L.SMOOTH[exec], 0.6), 'pleased', -11, -10, old?.kind === 'promise' ? 'Somebody kept a promise in this building, and it was you.' : SAME[turn % SAME.length], { claims, usedClueIds }), 0.3);
+      return pileOn(done('smooth', say(notes.ok, L.SMOOTH[exec], 0.6), 'pleased', -11, -10, old?.kind === 'promise' ? 'Somebody kept a promise in this building, and it was you.' : (again ? SAME : MORE)[turn % SAME.length], { claims, usedClueIds }), 0.3);
     }
   }
 

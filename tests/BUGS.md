@@ -16,7 +16,22 @@ AI lines and marks: `tests/AI-REVIEW.md`. Screenshots: `shots/play/`.
 | 6 | Fixed. The seated view is wider. |
 | 7 | On purpose. The first floor is there to teach. |
 
+## Second full review, 4:00 AM
+
+| Found | Now |
+|---|---|
+| After any promise, an ordinary "they never said why" counted as breaking it | Fixed, with four new cases in `tests/brain/check.ts` |
+| The contradiction card's "Now" side could show the wrong line | Fixed. It shows the words that clash. |
+| They could go on asking about a story they had already taken apart | Fixed |
+| Live voices drop when several people play at once (five requests a minute per model) | Dale has one more model. The rest is in the README's known limits. |
+| Every card on floor 40 had the same line | Fixed, three lines in turn |
+| Enter stopped working on the daily result after "Copy text" or "Save picture" | Fixed |
+| Result buttons covered text at 1280 by 720 | Fixed |
+| Letters typed in the first moment of a question were lost | Fixed |
+
 ## As found at 2:35 AM
+
+- **Contradiction card can pair the wrong lines.** (ui/notebook.ts, 3:53 on live) "Now" shows the last claim written, not the one that contradicts. One answer "I am from the Singapore office, and the launch is in October" showed "I am from the Zurich office" against "The launch is in October". The video uses one claim per answer to avoid it.
 
 1. **Judge calls time out and Right Meeting can end up with no AI at all.** (brain) Live: 3 of 26 judge calls failed
    (server gave up at 2.7 s / client at 3.4 s; one surfaced as HTTP 502). In the Right Meeting run both of the first

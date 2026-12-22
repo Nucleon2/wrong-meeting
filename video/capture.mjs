@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { launch, BASE, root } from './lib/browser.mjs';
 
 const OUT = path.join(root, 'video/out');
-const CSS = '.wm-answer{zoom:1.3}.wm-caption{zoom:1.3}.wm-say-line{zoom:1.3}.wm-gradecard{zoom:1.3}.wm-peek{zoom:1.3}.wm-nerves{zoom:1.3}';
+const CSS = '.wm-lower{width:70%!important}.wm-answer{zoom:1.4}.wm-q>span{font-size:1.12em}.wm-move small{display:none}.wm-move{justify-content:center}.wm-nerves{zoom:1.3;bottom:10.5em}.wm-caption{zoom:1.3}.wm-say-line{zoom:1.3}.wm-gradecard{zoom:1.3}.wm-peek{zoom:1.3}';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function record(scene, { fps = 60, width = 1920, height = 1080, quality = 'high' } = {}) {
@@ -22,6 +22,9 @@ export async function record(scene, { fps = 60, width = 1920, height = 1080, qua
   page.on('pageerror', (e) => errors.push('PAGE ERROR: ' + e.message));
   page.on('console', (m) => { if (process.env.NOAI && /ERR_FAILED/.test(m.text())) return; if (m.type() === 'error' || /audio/i.test(m.text())) errors.push(m.text()); });
   const inflight = new Set();
+  const api = {}; // POSTs per endpoint: the AI credit this take cost
+  page.on('request', (r) => { const m = /\/api\/(\w+)/.exec(r.url()); if (m && r.method() === 'POST') api[m[1]] = (api[m[1]] ?? 0) + 1; });
+  page.on('response', (r) => { if (/\/api\//.test(r.url()) && r.status() >= 400) errors.push(`${r.status()} ${new URL(r.url()).pathname}`); });
   page.on('request', (r) => { if (!r.url().startsWith('data:') && !r.url().startsWith('blob:')) inflight.add(r); });
   page.on('requestfinished', (r) => inflight.delete(r));
   page.on('requestfailed', (r) => inflight.delete(r));
@@ -67,11 +70,12 @@ export async function record(scene, { fps = 60, width = 1920, height = 1080, qua
     async wait(seconds) { for (let i = 0, n = Math.round(seconds * fps); i < n; i++) await frame(); },
     /** Advance without recording, in coarse steps, until the expression is true. */
     async skipUntil(expr, maxSeconds = 90, step = 1 / 20) {
-      const was = recording; recording = false;
+      // close the kept span first: skipped time must not stay in the sound under later pictures
+      const was = recording; if (was) await d.cut();
       for (let t = 0; t < maxSeconds; t += step) {
         await settle();
         await page.evaluate((ms) => window.__clock.step(ms), step * 1000);
-        if (await page.evaluate(expr)) { recording = was; return; }
+        if (await page.evaluate(expr)) { if (was) await d.rec(); return; }
       }
       throw new Error(`skipUntil timed out: ${expr}`);
     },
@@ -138,7 +142,7 @@ export async function record(scene, { fps = 60, width = 1920, height = 1080, qua
     }
     log.sounds = await page.evaluate(() => window.__soundLog ?? []);
   }
-  log.frames = frames; log.seconds = frames / fps; log.stalls = stalls;
+  log.api = api; log.frames = frames; log.seconds = frames / fps; log.stalls = stalls;
   fs.writeFileSync(path.join(OUT, name + '.json'), JSON.stringify(log, null, 1));
   await browser.close();
   if (failure) throw failure;

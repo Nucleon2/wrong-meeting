@@ -133,7 +133,7 @@ export function writtenDeck(req: DeckRequest): Deck {
 
 // ---------------------------------------------------------------- Right Meeting, with no network
 export function topicTitle(topic: string): string {
-  const first = topic.trim().replace(/\s+/g, ' ').split(/(?<=[.!?\n])\s/)[0]
+  const first = topic.trim().replace(/["“”]/g, '').replace(/\s+/g, ' ').split(/(?<=[.!?\n])\s/)[0]
     .replace(/^(i('m| am| have to| need to| will be|'ll be| want to)?\s*(present(ing|ation)?|giving|give|doing|talk(ing)?|pitch(ing)?|defend(ing)?|prepar(e|ing)|practi[cs](e|ing))?\s*(a |an |my |the )?(presentation|talk|pitch|interview|viva)?\s*(on|about|for|of)?\s*)/i, '');
   return capital(clip(first || topic.trim() || 'Your meeting', 9)) || 'Your meeting';
 }

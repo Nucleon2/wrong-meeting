@@ -229,7 +229,7 @@ export class Run {
       audio.play('sting.contradiction');
       const c = this.claims.find((x) => x.id === v.contradiction!.claimId);
       if (c) c.status = 'contradicted';
-      ui.notebook.contradict(v.contradiction.claimId);
+      ui.notebook.contradict(v.contradiction.claimId, /Now: "(.+)"\.$/.exec(v.contradiction.line)?.[1]);
     } else if (final) audio.play(v.grade === 'smooth' ? 'sting.smooth' : 'sting.shaky');
     for (const c of v.claims) {
       const known = this.claims.find((x) => x.id === c.id);

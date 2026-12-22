@@ -192,7 +192,7 @@ export function createUi(): Ui {
     notebook: {
       set: (clues, claims) => notebook.set(clues, claims),
       write: (item) => notebook.write(item),
-      contradict: (id) => notebook.contradict(id),
+      contradict: (id, now) => notebook.contradict(id, now),
       toggle: (open) => notebook.toggle(open),
       get isOpen() { return notebook.isOpen; },
     },

@@ -12,7 +12,7 @@ export class Notebook {
   private fresh = new Set<string>();
   private open = false;
   private peek = el('div', 'wm-peek');
-  private beat: { bad?: Claim; lines: string[]; head: string } | null = null;
+  private beat: { bad?: Claim; now?: string; lines: string[]; head: string } | null = null;
   private noteTimer = 0;
   onSound: (open: boolean) => void = () => {};
 
@@ -42,13 +42,13 @@ export class Notebook {
     this.render();
     this.show(isClaim(item) ? item.text : item.note);
   }
-  contradict(claimId: string) {
+  contradict(claimId: string, now?: string) {
     const c = this.claims.find((x) => x.id === claimId);
     if (!c) return;
     c.status = 'contradicted';
     this.fresh.add(claimId);
     this.render();
-    this.showContradiction(c);
+    this.showContradiction(c, now);
   }
   toggle(open = !this.open) {
     if (open === this.open) return;
@@ -61,15 +61,16 @@ export class Notebook {
   }
   /** A corner of the yellow pad comes up and the line writes itself. Never takes input. */
   private show(text: string) {
-    if (this.open) return;
+    // the two lines that clash are already side by side: nothing else belongs there
+    if (this.open || this.beat?.now) return;
     this.beat ??= { head: 'Written down', lines: [] };
     this.beat.lines = [...this.beat.lines.filter((l) => l !== text), text].slice(-2);
     this.paint(this.beat.bad ? 3400 : 2500);
   }
-  private showContradiction(old: Claim) {
+  private showContradiction(old: Claim, now?: string) {
     if (this.open) return;
-    // the line that replaces it is written straight after, and lands beside it
-    this.beat = { head: 'That doesn’t match', bad: old, lines: [] };
+    // without the exact words, the line that replaces it is written straight after and lands beside it
+    this.beat = { head: 'That doesn’t match', bad: old, now, lines: now ? [now] : [] };
     this.paint(3400);
   }
   private paint(ms: number) {

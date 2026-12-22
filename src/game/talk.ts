@@ -25,7 +25,7 @@ export class Talk {
     if (!this.voices.has(key)) this.voices.set(key, this.p.brain.voice(exec, text, recorded).catch(() => null));
     return this.voices.get(key)!;
   }
-  async say(exec: ExecId, text: string, mood: Mood, opts: { recorded?: string; hold?: boolean; skippable?: boolean; began?: () => void } = {}) {
+  async say(exec: ExecId, text: string, mood: Mood, opts: { recorded?: string; hold?: boolean; skippable?: boolean; shown?: () => void; began?: () => void } = {}) {
     const { engine, cast, ui, audio } = this.p;
     cast.setMood(exec, mood);
     cast.look(exec, 'player');
@@ -33,6 +33,7 @@ export class Talk {
     const src = ui.settings().voices ? await Promise.race([this.prepare(exec, text, opts.recorded), wait(2500).then(() => null)]) : null;
     this.voices.delete(exec + text);
     ui.caption(exec, text);
+    opts.shown?.();
     const voice = await audio.speak(exec, { text, src }).catch(() => null);
     const ms = voice?.durationMs ?? 900 + text.length * 55;
     opts.began?.();
@@ -66,8 +67,7 @@ export class Talk {
     const typed = () => { removeEventListener('keydown', key, true); const t = early; early = ''; return t; };
     let began!: () => void;
     const start = new Promise<void>((r) => (began = r));
-    void start.then(() => { shown = true; });
-    const done = this.say(exec, text, mood, { recorded, hold: true, began });
+    const done = this.say(exec, text, mood, { recorded, hold: true, began, shown: () => { shown = true; } });
     await Promise.race([start.then(() => wait(1700)), done, first]);
     return { done, typed };
   }

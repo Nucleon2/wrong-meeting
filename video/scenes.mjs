@@ -91,6 +91,12 @@ const all = [
     await d.skipUntil(Q('.wm-premise'), 120); await key(d, 'Enter'); await d.skipUntil('true', 1); await d.rec(); d.mark('up'); await d.wait(6);
   }),
 
+  // four of them looking at you, and nobody types
+  scene('meeting', '?mode=climb&noexplore&seed=7', async (d) => {
+    await toMeeting(d, { rec: true }); d.mark('question');
+    await d.until(ANSWER, 60); await d.wait(2); d.mark('silence'); await d.wait(7);
+  }),
+
   // the scripted blackout of a first-ever floor 12, on question two
   { ...scene('blank', '?mode=climb&noexplore&seed=7', async (d) => {
     await toMeeting(d);
@@ -113,9 +119,9 @@ const all = [
   scene('contradict', '?mode=climb&noexplore&seed=7', async (d) => {
     await toMeeting(d);
     await d.skipUntil(ANSWER, 60); await d.rec();
-    await answer(d, 'I am from the Zurich office, and we launch in March.', { cps: 60 }); d.mark('claim');
+    await answer(d, 'I am from the Zurich office.', { cps: 60 }); d.mark('claim');
     await d.until(Q('.wm-peek.show'), 45); d.mark('written'); await d.wait(3); await d.cut(); await d.skipUntil(ANSWER, 90); await d.rec();
-    await answer(d, 'As I said, I am from the Singapore office, and the launch is in October.', { cps: 60 });
+    await answer(d, 'As I said, I am from the Singapore office.', { cps: 60 });
     await d.until(Q('.wm-peek.bad.show'), 45); d.mark('noticed'); await d.wait(7);
   }),
 
@@ -167,7 +173,7 @@ const all = [
       if (await d.eval(() => window.__wm.game.state === 'ending')) break;
       await answer(d, 'I do not know yet. I would rather say so than make it up, and I will find out.', { cps: 60 });
     }
-    await d.rec(); d.mark('admit'); await d.wait(22);
+    await d.rec(); d.mark('admit'); await d.wait(25);
   }),
 ];
 const only = process.env.ONLY?.split(',');

@@ -309,7 +309,8 @@ export interface Ui {
   notebook: {
     set(clues: Clue[], claims: Claim[]): void;
     write(item: Clue | Claim): void;
-    contradict(claimId: string): void;
+    /** now: the words that clash with it, shown beside the old line */
+    contradict(claimId: string, now?: string): void;
     toggle(open?: boolean): void;
     readonly isOpen: boolean;
   };

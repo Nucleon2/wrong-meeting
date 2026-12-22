@@ -116,7 +116,7 @@ function denies(old: Claim, n: string): boolean {
     if (new RegExp(`\\b(?:no such place as|there is no|theres no) ${c}\\b(?! \\w+ without)`).test(n)) return true;
   }
   if (old.kind === 'number') return counted(o).some((x) => x.of.length > 2 && new RegExp(`\\b(?:have|has|got|are|is|theres|were) (?:no|0|zero) ${x.of}`).test(n));
-  if (old.kind === 'promise') return /\b(never|didnt|did not) (promised?|agreed?|said|say|offered?)\b/.test(n) && !/\b(never|didnt|did not) (said|say) (it|that) (would|was)\b/.test(n);
+  if (old.kind === 'promise') return /\b(i|we) (never|didnt|did not) (promised?|agreed?|said|say|offered?)(?: (?:that|it|so|such|any\w*)\b|$)/.test(n) && !/\b(never|didnt|did not) (said|say) (it|that) (would|was)\b/.test(n);
   if (old.kind === 'person' && !old.topic.startsWith('my-')) return namesIn(old.text).some((p) => new RegExp(`\\b(?:it|that) (?:wasnt|isnt|was not|is not|was never) ${p}\\b|\\b${p} (?:didnt|did not|never|had nothing)\\b`).test(n));
   return false;
 }

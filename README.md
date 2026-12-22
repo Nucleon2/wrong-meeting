@@ -6,6 +6,8 @@
 
 No install and no account. Talk or type. Best with sound on.
 
+[Watch the 78 second demo](https://youtu.be/6gTcnZIOers)
+
 ![The boardroom of Vantage & Pell at night, four puppet executives waiting for you to speak](docs/img/title.jpg)
 
 ## The real problem
@@ -61,7 +63,7 @@ Wrong Meeting is a place to practise it. The things that save you in the game ar
 |---|---|
 | Judge | `meta/muse-ember`, `alibaba/qwen4-35b-a3b`, `meta/muse-glimmer-1.5`, `nvidia/nemotron-3-ultra-550b-a55b` |
 | Right Meeting | `meta/muse-ember`, `meta/muse-glimmer-1.5`, `google/gemini-2.5-flash` |
-| Voices | `microsoft/mai-voice-2.1-flash`, `microsoft/mai-voice-2.1`, `microsoft/mai-voice-2` |
+| Voices | `microsoft/mai-voice-2.1-flash`, `microsoft/mai-voice-2.1`, `microsoft/mai-voice-2`, and `microsoft/mai-voice-2-flash` for Dale |
 | Listening | `microsoft/mai-transcribe-2`, `microsoft/mai-transcribe-2.5`, `spacexai/grok-stt` |
 
 All of them run through Vercel AI Gateway. If the first judge hasn't answered after 1.4 seconds the next one starts too, and the first good answer wins.
@@ -99,6 +101,7 @@ There are 12 written meetings with 60 questions and 48 clues, plus the last one 
 - English only.
 - The microphone hasn't been tested on Safari or on a real phone. Typing works everywhere.
 - The first visit downloads about 19 MB, and the game needs WebGL 2.
+- Each voice model takes five requests a minute. The questions are recorded, so they always speak, but when several people play at the same moment some of the live replies come as a murmur with a caption.
 - The AI has a daily budget. When it runs out, the written judge takes over until the next day, and it understands less.
 
 ## How it was built
