@@ -1,0 +1,85 @@
+import type { Claim, Clue } from '../contracts';
+import { el, button, keyed } from './dom';
+
+const isClaim = (i: Clue | Claim): i is Claim => 'topic' in i;
+
+export class Notebook {
+  readonly root = el('aside', 'wm-pad');
+  readonly tab: HTMLButtonElement;
+  private list = el('div', 'wm-padbody');
+  private clues: Clue[] = [];
+  private claims: Claim[] = [];
+  private fresh = new Set<string>();
+  private open = false;
+  private note = el('div', 'wm-written');
+  private noteTimer = 0;
+  onSound: (open: boolean) => void = () => {};
+
+  constructor() {
+    this.tab = button('wm-padtab', 'Notebook', () => this.toggle());
+    this.tab.append(el('kbd', '', 'Tab'));
+    this.root.append(el('header', '', el('b', '', 'My notes'), button('wm-x', keyed('Close', 'Tab'), () => this.toggle(false))), this.list);
+    this.root.inert = true;
+    this.render();
+  }
+  get isOpen() { return this.open; }
+  elements() { return [this.root, this.tab, this.note]; }
+
+  set(clues: Clue[], claims: Claim[]) {
+    this.clues = [...clues];
+    this.claims = claims.map((c) => ({ ...c }));
+    this.fresh.clear();
+    this.render();
+  }
+  write(item: Clue | Claim) {
+    if (isClaim(item)) {
+      const i = this.claims.findIndex((c) => c.id === item.id);
+      if (i < 0) this.claims.push({ ...item }); else this.claims[i] = { ...item };
+    } else if (!this.clues.some((c) => c.id === item.id)) this.clues.push(item);
+    this.fresh.add(item.id);
+    this.render();
+    this.flash('Written down', isClaim(item) ? item.text : item.note);
+  }
+  contradict(claimId: string) {
+    const c = this.claims.find((x) => x.id === claimId);
+    if (!c) return;
+    c.status = 'contradicted';
+    this.fresh.add(claimId);
+    this.render();
+    this.flash('That doesn’t match', c.text, true);
+  }
+  toggle(open = !this.open) {
+    if (open === this.open) return;
+    this.open = open;
+    this.root.classList.toggle('open', open);
+    this.root.inert = !open;
+    this.note.classList.remove('show');
+    this.onSound(open);
+    if (!open) this.fresh.clear();
+  }
+  private flash(head: string, text: string, bad = false) {
+    if (this.open) return;
+    this.note.replaceChildren(el('b', '', head), el('span', bad ? 'struck' : '', text));
+    this.note.classList.toggle('bad', bad);
+    this.note.classList.add('show');
+    clearTimeout(this.noteTimer);
+    this.noteTimer = window.setTimeout(() => this.note.classList.remove('show'), 3800);
+  }
+  private line(id: string, text: string, meta: string, cls = '') {
+    const t = el('span', 'wm-ink', text);
+    const p = el('p', cls, t, meta ? el('small', '', meta) : null);
+    if (this.fresh.has(id)) { p.classList.add('writing'); t.style.setProperty('--chars', String(text.length)); }
+    return p;
+  }
+  private render() {
+    this.list.replaceChildren(
+      el('h4', '', 'Things I found'),
+      ...(this.clues.length ? this.clues.map((c) => this.line(c.id, c.note, c.title)) : [this.line('', 'Nothing yet. Look around.', '', 'empty')]),
+      el('h4', '', 'Things I have said'),
+      ...(this.claims.length
+        ? this.claims.map((c) => this.line(c.id, c.text,
+            `floor ${c.floor}${c.status === 'contradicted' ? ' · they noticed' : c.status === 'kept' ? ' · kept it' : c.kind === 'promise' ? ' · I promised' : ''}`, c.status))
+        : [this.line('', 'Nothing. Good.', '', 'empty')]),
+    );
+  }
+}
