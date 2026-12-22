@@ -19,17 +19,17 @@ const length = (f) => +execFileSync('ffprobe', ['-v', 'error', '-show_entries', 
 //   cap: where the narration caption sits ('bottom' is free of UI unless the answer box is up)
 const top = { cap: 'top' };
 const CUT = [
-  [['meeting:question', 2.4, { at: 0.4, z: [1.0, 1.12], c: [0.5, 0.45], ...top }], ['meeting:silence', 2, { z: [2.2, 2.35], c: [0.4, 0.45], ...top }], ['blank:blank', 3.2, top]],
+  [['meeting:question', 2.4, { at: 0.1, z: [1.0, 1.08], c: [0.5, 0.45], ...top }], ['meeting:silence', 2, { z: [2.2, 2.35], c: [0.4, 0.45], ...top }], ['blank:blank', 3.2, top]],
   [['meeting:silence', 1.2, { at: 2, z: [2.1, 2.25], c: [0.62, 0.45], ...top }], ['title:badge', 1.4]],
-  [['arrive:memo', 1, { z: [1.25, 1.35] }], ['arrive:lift', 1], ['meeting:question', 1, { at: 3, z: [1.15, 1.2], c: [0.5, 0.45], ...top }]],
-  [['explore:walk', 1.6], ['explore:paper', 1.1, { z: [1.1, 1.18] }], ['explore:notebook', 1, { z: 1.45, c: [0.75, 0.45] }]],
-  [['meeting:question', 1.1, { at: 5.5, z: [1.9, 2.0], c: [0.5, 0.25], ...top }], ['meeting:typing', 1.5, { at: 0.8, z: [1.5, 1.6], c: [0.5, 0.85], ...top }], ['meeting:verdict', 1.4, { z: [1.15, 1.2], c: [0.25, 0.35], ...top }]],
-  [['quoted:quote', 1.35, { at: 0.5, z: [1.6, 1.68], c: [0.5, 0.85], ...top }], ['contradict:noticed', 1, { at: 0.9, z: [1.5, 1.6], c: [0.85, 0.75], ...top }]],
-  [['nerves:closing', 1, { z: [1.8, 1.95], c: [0.15, 0.75], ...top }], ['blank:ring', 1, { at: 0.3, ...top }]],
-  [['moves:breathe', 1, { at: 1, z: [1.25, 1.35], ...top }], ['moves:sip', 1, { z: 1.3, c: [0.5, 0.7], ...top }], ['moves:askback', 1, { at: 0.5, z: [1.2, 1.3], c: [0.5, 0.6], ...top }], ['moves:own', 1.35, { at: 0.2, z: [1.4, 1.5], c: [0.5, 0.85], ...top }]],
-  [['caught:drag', 1, top], ['caught:report', 1, { z: [1.15, 1.22] }], ['promoted:letter', 1, { at: 0.5, z: [1.15, 1.22] }], ['promoted:up', 1, { at: 0.5, ...top }]],
-  [['modes:daily', 1, { z: [1.2, 1.28] }], ['modes:topic', 1.2, { z: [1.3, 1.4] }], ['modes:question', 1, { at: 1, ...top }]],
-  [['ending:admit', 1, { at: 1, ...top }], ['ending:admit', 1, { at: 6, z: [1.8, 1.9], c: [0.5, 0.45], ...top }]],
+  [['title:badge', 1, { at: 3, z: [2.0, 2.15], c: [0.04, 0.8], ...top }], ['arrive:memo', 1, { z: [1.25, 1.35] }], ['meeting:question', 1, { at: 5, z: [1.0, 1.08], ...top }]],
+  [['explore:walk', 1.6], ['explore:paper', 1.1, { z: [1.1, 1.18] }], ['explore:notebook', 1, { z: [1.45, 1.52], c: [1, 0.2] }]],
+  [['meeting:question', 1, { at: 0.05, z: [1.9, 2.05], c: [0.14, 0.2], ...top }], ['meeting:typing', 1.6, { at: 0.8, z: [1.35, 1.45], c: [0.5, 1], ...top }], ['meeting:verdict', 1.3, { at: 2.6, z: [1.5, 1.6], c: [0, 0.08] }]],
+  [['quoted:quote', 1.35, { at: 0.5, z: [1.6, 1.68], c: [0.5, 0.9], ...top }], ['contradict:noticed', 1, { at: 1.5, z: [2.0, 2.1], c: [1, 0.8], ...top }]],
+  [['nerves:closing', 1, { z: [1.6, 1.75], c: [0.1, 0.9], ...top }], ['blank:ring', 1, { at: 0.3, ...top }]],
+  [['moves:breathe', 1, { at: 1, z: [1.25, 1.35], ...top }], ['moves:sip', 1, { z: [1.3, 1.36], c: [0.5, 0.75], ...top }], ['moves:askback', 1, { at: 0.5, z: [1.2, 1.3], c: [0.5, 0.75], ...top }], ['moves:own', 1.35, { at: 0.2, z: [1.4, 1.5], c: [0.5, 0.9], ...top }]],
+  [['caught:drag', 1, top], ['caught:report', 1, { z: [1.15, 1.2], c: [0.5, 0.45], ...top }], ['promoted:letter', 1, { at: 0.5, z: [1.15, 1.2], ...top }], ['promoted:up', 1, { at: 0.5, ...top }]],
+  [['modes:daily', 1, { z: [1.7, 1.8], c: [0.05, 0.85], ...top }], ['modes:topic', 1.2, { z: [1.75, 1.85], c: [0.1, 0.85], ...top }], ['modes:question', 1, { at: 1, z: [1.08, 1.14], c: [0.4, 0.55], ...top }]],
+  [['ending:admit', 1, { at: 1, ...top }], ['ending:admit', 1, { at: 6, z: [1.55, 1.65], c: [0.5, 1], ...top }]],
   [['card', 1, { cap: null }]],
 ];
 const HOLD = { 6: 0.9, 8: 0.3 }; // extra seconds after a line, for text that has to be read
@@ -84,7 +84,7 @@ if (dry.length && !draft) throw new Error('these takes were recorded with NOAI=1
 /** the closing card: the title screen dimmed, the name and the address large enough for a phone */
 async function endCard(file) {
   const still = path.join(WORK, 'card-bg.jpg');
-  ff('-ss', String((clip('title')?.marks[0]?.t ?? 0) + 2), '-i', path.join(OUT, 'title.mp4'), '-frames:v', '1', '-vf', 'scale=1920:1080', '-q:v', '2', still);
+  ff('-ss', String((clip('title')?.marks[0]?.t ?? 0) + 2), '-i', path.join(OUT, 'title.mp4'), '-frames:v', '1', '-vf', 'scale=1920:1080,gblur=sigma=14', '-q:v', '2', still);
   const browser = await launch();
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   const font = (d, f) => `data:font/woff2;base64,${fs.readFileSync(path.join(root, 'node_modules/@fontsource', d, 'files', f)).toString('base64')}`;

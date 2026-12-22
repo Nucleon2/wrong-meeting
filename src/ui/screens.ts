@@ -297,8 +297,8 @@ export function dailyScreen(host: HTMLElement, s: RunSummary, info: { dailyNumbe
   const save = button('wm-btn ghost', 'Save picture', () => {
     const a = el('a'); a.href = card.toDataURL('image/png'); a.download = `wrong-meeting-${info.dailyNumber}.png`; a.click();
   });
-  return twoWay<'title'>(host, 'wm-result', [el('div', 'wm-paper wm-daily', card,
-    el('pre', '', text), el('div', 'wm-actions', copy, save), answersList(s))], ['Done', 'title'], null);
+  return twoWay<'title'>(host, 'wm-result', [el('div', 'wm-paper wm-daily',
+    el('div', 'wm-share', card, el('pre', '', text), el('div', 'wm-actions', copy, save)), answersList(s))], ['Done', 'title'], null);
 }
 
 export function reportScreen(host: HTMLElement, r: SpeechReport, s: RunSummary) {

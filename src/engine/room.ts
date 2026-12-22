@@ -62,9 +62,8 @@ export class Room {
     this.rim.position.set(1.4,2.6,-9.5);this.rim.target=this.key.target
     this.scene.add(this.rim,this.fill,this.key,this.key.target,this.bounce)
     this.slide.map=canvasMap(1024,576,c=>{
-      c.fillStyle='#dce8ee';c.fillRect(0,0,1024,576);c.fillStyle='#193629';c.textAlign='center'
-      c.font='74px Georgia, serif';c.fillText('Vantage & Pell',512,286)
-      c.font='23px sans-serif'; c.fillText('B O A R D    O F    D I R E C T O R S',512,356)
+      // Behind the title: a resting slide with nothing on it to fight the lettering.
+      c.fillStyle='#12372c';c.fillRect(0,0,1024,576)
       c.strokeStyle='#b08d4c';c.lineWidth=3;c.strokeRect(28,28,968,520)
     })
   }

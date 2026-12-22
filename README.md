@@ -20,16 +20,18 @@ Wrong Meeting is a place to practise it. The things that save you in the game ar
 | The silence meter fills and the room closes in | Silence feels much longer than it is | **Sip water** to buy a few seconds without looking lost |
 | A question about a slide you have never seen | You don't understand what was asked | **Ask it back** so they explain it and you get time to think |
 | A number you can't possibly know | Bluffing a fact you don't have | **Own it:** "I don't know, I'll find out" |
-| A minute alone in the office before each meeting | Walking in cold | Look around first. Clues go in your notebook |
+| Less than a minute alone in the office before each meeting | Walking in cold | Look around first. Clues go in your notebook |
 | They write down every claim and compare | Losing track of your own story | Keep it short and keep it consistent |
 | Floor 40 | "Everyone else knows what they're doing" | They don't |
 
 ## How to play
 
-1. The lift opens. You have about a minute to explore the office and find out what the meeting is about.
+1. The lift opens. You have less than a minute to look around and find out what the meeting is about. Brass markers float over the clues.
 2. Sit down. Each floor asks you three or four questions about slides you have never seen.
-3. Answer in your own words, out loud or on the keyboard. The executives judge what you actually said.
+3. Answer in your own words, out loud or on the keyboard. The executives judge what you actually said, and quote it back at you.
 4. Survive and you are promoted. Your story follows you up: floors 12, 21, 30, 36 and 40.
+
+![Sitting in the meeting: a chart on the screen, a question from Anika, and four faces waiting](docs/img/meeting.jpg)
 
 | Control | Key |
 |---|---|
@@ -37,7 +39,8 @@ Wrong Meeting is a place to practise it. The things that save you in the game ar
 | Pick up, read, sit | `E` |
 | Notebook | `Tab` |
 | Send an answer | `Enter` |
-| Microphone | the Mic button, or `Alt+M` |
+| Breathe, Sip water, Ask it back, Own it | click them, or `F1` to `F4` |
+| Microphone | the Mic button. It sends itself when you stop talking |
 | Settings (quality, volume, captions, reduced motion) | `Esc` |
 
 **The Climb** is the story. **Daily Meeting** is one meeting a day, the same for everyone, with a result you can share. **Right Meeting** is the useful one: type the thing you really have to talk about tomorrow, and the board will question you on it and give you a report.
