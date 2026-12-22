@@ -20,10 +20,11 @@ export class Answer implements AnswerSession {
   private closed = false;
   private born = performance.now();
   private tick: number;
+  private hint: HTMLElement | null = null;
 
   constructor(opts: Opts, private onClose: () => void) {
-    const head = el('div', 'wm-q', el('b', '', `${NAMES[opts.exec]} asks`), el('span', '', opts.question));
-    this.input.rows = 2;
+    const head = el('div', 'wm-q', el('b', '', `${NAMES[opts.exec]} asks`), el('span', '', opts.question), this.silenceText);
+    this.input.rows = 1;
     this.input.maxLength = 600;
     this.input.placeholder = touch() ? 'Tap and say something.' : 'Just start typing. Enter to say it.';
     this.input.setAttribute('aria-label', 'Your answer');
@@ -55,17 +56,18 @@ export class Answer implements AnswerSession {
     });
     this.setMoves(opts.moves);
 
-    const silence = el('div', 'wm-silence', this.silenceText, el('div', 'wm-bar', this.silenceBar));
-    this.root.append(el('div', 'wm-paper wm-slip', head, row, silence), moves);
+    this.root.append(el('div', 'wm-paper wm-slip', el('div', 'wm-bar wm-silencebar', this.silenceBar), head, row, moves));
     if (opts.firstTime) {
-      this.root.prepend(el('div', 'wm-sticky wm-help', touch()
-        ? 'Type anything and send it. The four buttons underneath are your moves.'
-        : 'Type anything and press Enter. While the box is empty, the number keys 1 to 4 are your four moves, written underneath (Alt + number any time).'));
+      this.hint = el('div', 'wm-sticky wm-help', touch()
+        ? 'Type anything and send it. The four tabs are your moves.'
+        : 'Type anything, press Enter. Empty box: keys 1–4 are your moves (or Alt + number).');
+      this.root.prepend(this.hint);
+      this.root.addEventListener('pointerdown', () => this.dropHint());
     }
     this.tick = window.setInterval(() => {
       if (this.busy) return;
       const s = Math.floor((performance.now() - this.born) / 1000);
-      this.silenceText.textContent = this.started ? 'You are talking' : `Silence: ${s}s`;
+      this.silenceText.textContent = this.started ? 'You are talking' : `Silence ${s}s`;
     }, 250);
     window.addEventListener('keydown', this.key);
     // on a phone, wait for a tap so the keyboard does not cover the room unasked
@@ -75,7 +77,10 @@ export class Answer implements AnswerSession {
   focus() { if (!this.closed && !this.busy) this.input.focus({ preventScroll: true }); }
   private refocus() { if (!touch()) this.focus(); }
 
+  private dropHint() { this.hint?.remove(); this.hint = null; }
+
   private key = (e: KeyboardEvent) => {
+    this.dropHint();
     if (this.closed || this.busy || this.root.closest('[inert]') || document.querySelector('.wm-modal, .wm-breathe')) return;
     const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1];
     if (n && (e.altKey || this.input.value === '') && !e.ctrlKey && !e.metaKey) {

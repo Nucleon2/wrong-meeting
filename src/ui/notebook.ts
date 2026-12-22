@@ -11,7 +11,8 @@ export class Notebook {
   private claims: Claim[] = [];
   private fresh = new Set<string>();
   private open = false;
-  private note = el('div', 'wm-written');
+  private peek = el('div', 'wm-peek');
+  private beat: { bad?: Claim; lines: string[]; head: string } | null = null;
   private noteTimer = 0;
   onSound: (open: boolean) => void = () => {};
 
@@ -23,12 +24,13 @@ export class Notebook {
     this.render();
   }
   get isOpen() { return this.open; }
-  elements() { return [this.root, this.tab, this.note]; }
+  elements() { return [this.root, this.tab, this.peek]; }
 
   set(clues: Clue[], claims: Claim[]) {
     this.clues = [...clues];
     this.claims = claims.map((c) => ({ ...c }));
     this.fresh.clear();
+    this.hidePeek();
     this.render();
   }
   write(item: Clue | Claim) {
@@ -38,7 +40,7 @@ export class Notebook {
     } else if (!this.clues.some((c) => c.id === item.id)) this.clues.push(item);
     this.fresh.add(item.id);
     this.render();
-    this.flash('Written down', isClaim(item) ? item.text : item.note);
+    this.show(isClaim(item) ? item.text : item.note);
   }
   contradict(claimId: string) {
     const c = this.claims.find((x) => x.id === claimId);
@@ -46,24 +48,48 @@ export class Notebook {
     c.status = 'contradicted';
     this.fresh.add(claimId);
     this.render();
-    this.flash('That doesn’t match', c.text, true);
+    this.showContradiction(c);
   }
   toggle(open = !this.open) {
     if (open === this.open) return;
     this.open = open;
     this.root.classList.toggle('open', open);
     this.root.inert = !open;
-    this.note.classList.remove('show');
+    if (open) this.hidePeek();
     this.onSound(open);
     if (!open) this.fresh.clear();
   }
-  private flash(head: string, text: string, bad = false) {
+  /** A corner of the yellow pad comes up and the line writes itself. Never takes input. */
+  private show(text: string) {
     if (this.open) return;
-    this.note.replaceChildren(el('b', '', head), el('span', bad ? 'struck' : '', text));
-    this.note.classList.toggle('bad', bad);
-    this.note.classList.add('show');
+    this.beat ??= { head: 'Written down', lines: [] };
+    this.beat.lines = [...this.beat.lines.filter((l) => l !== text), text].slice(-2);
+    this.paint(this.beat.bad ? 3400 : 2500);
+  }
+  private showContradiction(old: Claim) {
+    if (this.open) return;
+    // the line that replaces it is written straight after, and lands beside it
+    this.beat = { head: 'That doesn’t match', bad: old, lines: [] };
+    this.paint(3400);
+  }
+  private paint(ms: number) {
+    const b = this.beat!;
+    const ink = (t: string) => { const s = el('span', 'wm-ink', t); s.style.setProperty('--chars', String(t.length)); return s; };
+    const written = b.lines.map((t) => el('p', 'writing', ink(t)));
+    this.peek.replaceChildren(el('b', 'wm-peekhead', b.head), b.bad
+      ? el('div', 'wm-versus',
+          el('div', '', el('small', '', `Floor ${b.bad.floor} you said`), el('p', 'old', ink(b.bad.text))),
+          written.length ? el('div', '', el('small', '', 'Now'), ...written.slice(-1)) : null)
+      : el('div', '', ...written));
+    this.peek.classList.toggle('bad', !!b.bad);
+    this.peek.classList.add('show');
     clearTimeout(this.noteTimer);
-    this.noteTimer = window.setTimeout(() => this.note.classList.remove('show'), 3800);
+    this.noteTimer = window.setTimeout(() => this.hidePeek(), ms);
+  }
+  private hidePeek() {
+    clearTimeout(this.noteTimer);
+    this.peek.classList.remove('show');
+    this.beat = null;
   }
   private line(id: string, text: string, meta: string, cls = '') {
     const t = el('span', 'wm-ink', text);

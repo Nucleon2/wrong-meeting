@@ -84,9 +84,6 @@ export function titleScreen(host: HTMLElement, data: { bestFloor: number; streak
     };
     let topic: { go: () => void; back: () => void; ta: HTMLTextAreaElement } | null = null;
     const home: Node[] = [
-      el('div', 'wm-paper wm-slipnote',
-        el('h1', '', 'Wrong Meeting'),
-        el('p', '', 'For everyone whose mind goes blank when the room turns to look at them.')),
       el('nav', 'wm-choices',
         choice(1, 'The Climb', 'Bluff your way to floor 40', () => done({ mode: 'climb' })),
         choice(2, 'Daily Meeting', `No. ${data.dailyNumber} · ${data.dailyDone ? 'done today' : 'same for everyone'}${data.streak ? ` · ${data.streak} day streak` : ''}`, () => done({ mode: 'daily' })),
@@ -98,7 +95,12 @@ export function titleScreen(host: HTMLElement, data: { bestFloor: number; streak
     ];
     main.append(...home);
     return {
-      node: [badge, main],
+      node: [
+        el('header', 'wm-masthead',
+          el('h1', '', el('span', '', 'Wrong'), el('span', '', 'Meeting')),
+          el('p', '', 'For everyone whose mind goes blank when the room turns to look at them.')),
+        el('div', 'wm-titlerow', badge, main),
+      ],
       keys: (e) => {
         if (topic?.ta.isConnected) {
           if (e.key === 'Escape') { e.preventDefault(); topic.back(); topic = null; }
@@ -185,19 +187,37 @@ export function caughtScreen(host: HTMLElement, s: RunSummary) {
     el('div', 'wm-stamp', 'Removed'))], ['Try again', 'retry'], [keyed('Front desk', 'Esc'), 'title']);
 }
 
+const LIFT = [12, 21, 30, 36, 40];
 export function promotedScreen(host: HTMLElement, s: RunSummary, nextFloor: number) {
-  const panel = el('div', 'wm-liftpanel');
-  const floors = [...new Set([40, 36, 30, 21, 12, s.floor, nextFloor])].sort((a, b) => b - a).slice(0, 7);
-  if (!floors.includes(nextFloor)) floors[floors.length - 1] = nextFloor;
-  for (const f of floors) panel.append(el('div', `wm-liftbtn${f === nextFloor ? ' lit' : ''}${f === s.floor ? ' was' : ''}`, String(f)));
-  return twoWay<'up' | 'title'>(host, 'wm-result wm-promoted', [el('div', 'wm-promorow',
+  const floors = [...new Set([...LIFT, s.floor, nextFloor])].sort((a, b) => b - a);
+  const shaft = el('div', 'wm-shaft');
+  for (const f of floors) {
+    shaft.append(el('div', `wm-stop${f === nextFloor ? ' next' : f <= s.floor ? ' done' : ''}`,
+      el('div', 'wm-liftbtn', String(f)),
+      el('small', '', f === nextFloor ? 'next' : f === s.floor ? 'survived' : f < s.floor ? '✓' : f === 40 ? 'the top' : '')));
+  }
+  const counter = el('b', '', String(s.floor));
+  const top = LIFT[LIFT.length - 1];
+  const left = LIFT.filter((f) => f > s.floor).length;
+  const panel = el('div', 'wm-liftpanel', el('div', 'wm-indicator', el('i', '', '▲'), counter), shaft,
+    el('div', 'wm-togo', nextFloor >= top ? 'Next stop: the top' : `${left} floors to the top`));
+  const ride = twoWay<'up' | 'title'>(host, 'wm-result wm-promoted', [el('div', 'wm-promorow',
+    panel,
     el('div', 'wm-paper wm-letter',
       el('div', 'wm-formhead', el('b', '', 'You survived'), el('span', '', `${s.deckTitle} · Floor ${s.floor}`)),
       el('p', '', 'Effective immediately, you are our new'),
       el('h2', '', s.jobTitle),
       el('p', 'small', 'Nobody has checked whether this is a real job.'),
-      answersList(s)),
-    panel)], [`Ride to floor ${nextFloor}`, 'up'], [keyed('Leave the building', 'Esc'), 'title']);
+      answersList(s)))], [`Ride to floor ${nextFloor}`, 'up'], [keyed('Leave the building', 'Esc'), 'title']);
+  // the indicator counts up, then the next button lights
+  const t0 = performance.now() + 500;
+  const step = (now: number) => {
+    const k = Math.min(1, Math.max(0, (now - t0) / 1500));
+    counter.textContent = String(Math.round(s.floor + (nextFloor - s.floor) * (1 - (1 - k) ** 2)));
+    if (k < 1) requestAnimationFrame(step); else panel.classList.add('arrived');
+  };
+  requestAnimationFrame(step);
+  return ride;
 }
 
 export function endingScreen(host: HTMLElement, s: RunSummary) {

@@ -15,7 +15,7 @@ export const NAMES = { marjorie: 'Marjorie', dale: 'Dale', anika: 'Anika', colin
 export const MOVES = [
   { id: 'breathe', label: 'Breathe', hint: 'calm your nerves' },
   { id: 'sip', label: 'Sip water', hint: 'buy some time' },
-  { id: 'askback', label: 'Ask it back', hint: 'turn the question round' },
+  { id: 'askback', label: 'Ask it back', hint: 'turn it round' },
   { id: 'own', label: 'Own it', hint: 'say you don’t know yet' },
 ] as const;
 export const clamp01 = (v: number) => Math.max(0, Math.min(1, v || 0));

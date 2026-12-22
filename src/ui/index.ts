@@ -8,7 +8,7 @@ import '@fontsource/courier-prime/400.css';
 import '@fontsource/courier-prime/700.css';
 import '@fontsource/libre-caslon-display/400.css';
 import './style.css';
-import type { Ui, Speaker } from '../contracts';
+import type { Ui, Speaker, Grade } from '../contracts';
 import { el, button, NAMES, clamp01, keyed, touch } from './dom';
 import { SettingsStore } from './settings';
 import { Notebook } from './notebook';
@@ -19,7 +19,7 @@ import { modal, titleScreen, inspectScreen, premiseScreen, caughtScreen, promote
 import { drawSlide } from './slides';
 import { drawPaper } from './papers';
 
-export function createUi(): Ui {
+export function createUi(): Ui & { stamp(grade: Grade, why: string): void } {
   const settings = new SettingsStore();
   const root = el('div', 'wm');
   const fadeLayer = el('div', 'wm-fade');
@@ -41,6 +41,10 @@ export function createUi(): Ui {
   let title: ReturnType<typeof titleScreen> | null = null;
   let answer: Answer | null = null;
   let settingsOpen: { done: (v: void) => void } | null = null;
+  const stampBox = el('div', 'wm-grade');
+  stampBox.setAttribute('aria-live', 'polite');
+  stampBox.hidden = true;
+  let stampTimer = 0;
   let sayTimer = 0;
   let captionText: [Speaker | null, string] = [null, ''];
 
@@ -73,7 +77,7 @@ export function createUi(): Ui {
   return {
     init(host) {
       root.append(fadeLayer, game, screens, loadingBox);
-      game.append(hud.root, lower, ...notebook.elements(), gear);
+      game.append(hud.root, lower, ...notebook.elements(), gear, stampBox);
       host.append(root);
       // nothing behind an open sheet can be focused or clicked
       new MutationObserver(() => { game.inert = screens.childElementCount > 0; }).observe(screens, { childList: true });
@@ -163,9 +167,9 @@ export function createUi(): Ui {
       lower.append(a.root);
       return a;
     },
-    breathe() {
+    breathe(onPhase?: (phase: 'in' | 'out') => void) {
       notebook.toggle(false);
-      return breatheRing(root, settings.value.reducedMotion, () => {}).then((v) => { answer?.focus(); return v; });
+      return breatheRing(root, settings.value.reducedMotion, (p) => onPhase?.(p)).then((v) => { answer?.focus(); return v; });
     },
 
     notebook: {
@@ -190,6 +194,13 @@ export function createUi(): Ui {
       return new Promise((r) => setTimeout(r, Math.max(0, seconds) * 1000));
     },
 
+    stamp(grade, why) {
+      clearTimeout(stampTimer);
+      // a fresh node each time, so the thump plays again
+      stampBox.replaceChildren(el('div', `wm-gradecard ${grade}`, el('b', '', grade), el('p', '', why)));
+      stampBox.hidden = false;
+      stampTimer = window.setTimeout(() => { stampBox.hidden = true; }, Math.min(4200, 2200 + why.length * 25));
+    },
     drawSlide,
     drawPaper,
     settings: () => ({ ...settings.value }),
