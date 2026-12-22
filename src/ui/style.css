@@ -31,7 +31,7 @@
 
 /* HUD */
 .wm-hud>*{position:absolute}
-.wm-nerves{left:1.2em;top:1.2em;padding:.45em .7em .3em;width:13.5em;transform:rotate(-1.2deg)}
+.wm-nerves{left:1.2em;bottom:5.3em;padding:.45em .7em .3em;width:13.5em;transform:rotate(-1.2deg)}
 .wm-nerves canvas{display:block;width:100%;height:3em;background:repeating-linear-gradient(90deg,transparent 0 11px,rgba(23,53,43,.12) 11px 12px),repeating-linear-gradient(transparent 0 11px,rgba(23,53,43,.12) 11px 12px)}
 .wm-cap{display:flex;justify-content:space-between;font-family:var(--type);font-weight:700;font-size:.8em;text-transform:uppercase}
 .wm-nerves.high{color:var(--red);box-shadow:0 0 0 3px var(--red),0 .5em 1em rgba(0,0,0,.4)}
@@ -43,15 +43,16 @@
 .wm-verdict{margin-top:.3em;font-size:.85em}
 .wm-verdict em{font:700 1.3em var(--hand);font-style:normal}
 .wm-sus.high{box-shadow:0 0 0 3px var(--red),0 .5em 1em rgba(0,0,0,.4)}
-.wm-clock{left:50%;top:1em;translate:-50% 0;padding:.3em 1em;text-align:center;border-top:.35em solid var(--brass)}
+.wm-topmid{left:50%;top:1em;translate:-50% 0;display:flex;flex-direction:column;align-items:center;width:max-content;max-width:min(30em,40%)}
+.wm-clock{padding:.3em 1em;text-align:center;border-top:.35em solid var(--brass)}
 .wm-clock span{display:block;font-size:.75em}
 .wm-clock b{font:700 1.9em var(--type)}
 .wm-clock.high b{color:var(--red)}
+.wm-goal{padding:.3em .9em;font:700 .95em var(--type);text-align:center;border-top:2px solid var(--green)}
 .wm-floor{left:1.2em;bottom:.8em;padding:.4em .9em;border-left:.45em solid var(--brass);max-width:15em;display:flex;flex-direction:column}
 .wm-floor b{font-family:var(--serif);font-weight:400;font-size:1.4em}
 .wm-floor span{font:400 .8em var(--type)}
 .wm-gear{position:absolute;right:1.2em;bottom:4.4em;pointer-events:auto;background:var(--paper);border:0;border-radius:2px;padding:.35em .7em;font:400 .8em var(--type)!important;box-shadow:0 .2em .5em rgba(0,0,0,.4)}
-.wm-game.answering .wm-gear{display:none}
 
 /* lower third: guidance, prompt, caption, answer */
 .wm-lower{position:absolute;left:50%;translate:-50% 0;bottom:calc(.7em + var(--kb,0px));width:min(56em,calc(100% - 22em));display:flex;flex-direction:column;align-items:center;gap:.6em}
@@ -74,6 +75,10 @@
 .wm-say{box-shadow:none!important;padding-block:.3em}
 .wm-mic{position:relative;border:1.5px solid var(--green);background:transparent;border-radius:2px;padding:0 1.6em 0 .8em;font-weight:800}
 .wm-mic.on{background:var(--red);border-color:var(--red);color:#fff!important}
+.wm-mic{display:flex;align-items:center;gap:.35em}
+.wm-mic svg{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wm-mic:not(.on){padding-right:.8em}
+.wm-mic:not(.on) .wm-level{display:none}
 .wm-level{position:absolute;right:.4em;top:.3em;bottom:.3em;width:.5em;border:1px solid currentColor;display:flex;align-items:flex-end}
 .wm-level i{display:block;width:100%;height:0;background:currentColor}
 .wm-answer.dire .wm-q>span:last-child{color:var(--red);font-weight:700}
@@ -88,6 +93,14 @@
 .wm-answer.busy .wm-moves{opacity:.6}
 .wm-sticky{background:#F6DE7A;font:700 1.25em/1.15 var(--hand);padding:.45em .8em;transform:rotate(-.8deg);box-shadow:0 .35em .7em rgba(0,0,0,.35)}
 .wm-help{align-self:flex-start;font-size:1.05em;padding:.2em .7em}
+
+.wm-rule{display:block;font:400 2.5em/1.08 var(--serif);color:var(--green);border-block:3px double var(--green);padding:.2em 0 .25em;margin-top:.15em;text-align:center}
+.wm-rule span{display:inline-block}
+.wm-best{margin:.2em 0 .8em;font:700 1.7em/1.1 var(--hand);color:#1d2c5c;border-left:.18em solid var(--brass);padding-left:.5em;overflow-wrap:anywhere}
+.wm-best small{display:block;font:700 .48em var(--type);text-transform:uppercase;color:var(--green)}
+.wm-copytext{font:400 .85em var(--type);background:#fffaf0;padding:.5em .8em;white-space:pre-wrap;user-select:text;-webkit-user-select:text;max-width:30em}
+.wm-pick{margin:.5em 0}
+.wm-pick small{display:block;font-size:.85em}
 
 /* breathing */
 .wm-breathe{position:absolute;inset:0;display:grid;place-items:center;pointer-events:auto;background:rgba(8,12,14,.75);touch-action:none;user-select:none;-webkit-user-select:none;outline:0}
@@ -136,7 +149,7 @@
 .wm-game.answering .wm-peek{bottom:12em}
 
 /* the grade: a rubber stamp over the reason */
-.wm-grade{position:absolute;left:50%;top:13%;translate:-50% 0;width:min(26em,86%);display:flex;justify-content:center}
+.wm-grade{position:absolute;left:1.2em;top:1.6em;z-index:2;width:min(21em,30%);display:flex;justify-content:center}
 .wm-gradecard{display:flex;flex-direction:column;align-items:center;gap:.1em;animation:wm-leave .3s forwards paused}
 .wm-gradecard b{font:400 3em/1.1 var(--elite);text-transform:uppercase;letter-spacing:.04em;color:var(--green);background:var(--paper);border:.12em solid;outline:.05em solid;outline-offset:.1em;border-radius:.12em;padding:0 .45em;rotate:-7deg;box-shadow:0 .2em .7em rgba(0,0,0,.45);animation:wm-stamp .22s ease-in both}
 .wm-gradecard.shaky b{color:#86611f}
@@ -183,7 +196,7 @@
 
 .wm-memo{width:30em;max-width:100%;padding:1.3em 1.6em;position:relative;border-top:.5em solid var(--brass);display:flex;flex-direction:column;gap:.5em}
 .wm-memo small{font:700 .8em var(--type);text-transform:uppercase}
-.wm-memo h2{font:400 2.1em/1.1 var(--serif);color:var(--green)}
+.wm-memo h2{font:400 1.7em/1.1 var(--serif);color:var(--green)}
 .wm-memo p{font:400 1.15em/1.45 var(--elite)}
 .wm-memofoot{display:flex;justify-content:space-between;align-items:center;gap:1em;margin-top:.5em;font:400 .85em var(--type)}
 .wm-timeout{position:absolute;left:0;bottom:0;height:.35em;background:var(--green);width:100%;animation:wm-drain linear forwards}
@@ -259,11 +272,12 @@
 /* phones and narrow windows */
 @media (max-width:760px),(orientation:portrait){
   .wm{font-size:14px}
-  .wm-nerves{left:.5em;top:.5em;width:11.5em}
+  .wm-nerves{left:.5em;top:.5em;bottom:auto;width:11.5em}
   .wm-sus{right:.5em;top:.5em;width:12em}
-  .wm-clock{top:7.6em;left:auto;right:.5em;translate:none}
+  .wm-topmid{top:7.6em;left:auto;right:.5em;translate:none;align-items:flex-end;max-width:13em}
+  .wm-goal{font-size:.9em;text-align:right}
   .wm-floor{left:.5em;bottom:auto;top:7.6em;max-width:11em}
-  .wm-gear{right:.5em;bottom:auto;top:14.5em}
+  .wm-gear{right:auto;left:.5em;bottom:auto;top:17em}
   .wm-lower{bottom:calc(.5em + env(safe-area-inset-bottom) + var(--kb,0px));width:calc(100% - 1em)}
   .wm-moves{grid-template-columns:repeat(2,1fr);margin:.45em -.2em 0}
   .wm-q{flex-wrap:wrap;gap:.1em .6em;justify-content:space-between}
@@ -293,11 +307,11 @@
   .wm-game.answering .wm-caption{font-size:1.05em}
   .wm-caught .typed:first-of-type{padding-right:0;padding-top:2.6em}
   .wm-caught .wm-stamp{top:2.4em;font-size:1.6em}
-  .wm-padtab{right:.5em;bottom:auto;top:15.5em}
+  .wm-padtab{right:.5em;bottom:auto;top:14.5em}
   .wm-peek,.wm-game.answering .wm-peek{bottom:auto;top:18.2em;width:16em;padding:.4em 1em .5em 2em}
   .wm-peek p{font-size:1.2em}
   .wm-peek.bad{width:calc(100% + 0em)}
-  .wm-grade{top:11.2em}
+  .wm-grade{left:50%;translate:-50% 0;top:11.2em;width:86%}
   .wm-gradecard b{font-size:2.1em}
   .wm-gradecard p{font-size:1.15em;margin-top:.15em}
 }

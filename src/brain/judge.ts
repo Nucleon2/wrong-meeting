@@ -3,7 +3,8 @@ import { EXECS } from '../contracts.ts';
 import { notesFor, nearestFloor } from '../content/index.ts';
 import type { QuestionNotes } from '../content/types.ts';
 import * as L from '../content/lines.ts';
-import { extractClaims, findContradiction, personIn } from './claims.ts';
+import { extractClaims, findContradiction, personIn, stillStands } from './claims.ts';
+import { AFTER } from './followup.ts';
 import {
   buzzIn, capital, clip, concrete, find, hash, hedgesIn, isConfession, isInjection, isInsult, isNonsense, matchAny, normalise, numbersIn,
   ownsUp, quotable, rng, similarity, vagueIn, whenIn, wordsOf,
@@ -117,14 +118,14 @@ export function judgeLocally(input: AnswerInput): Verdict {
   // ask it back: they answer themselves, and the player gets something to work with
   if (input.move === 'askback') {
     const give = notes.give ?? `Me? I'd start with what it's for, who it's for, and what it costs. In that order.`;
-    return done('smooth', give, 'neutral', 0, -6, 'You asked it back, and they did some of the work.');
+    return done('smooth', give, 'neutral', 0, -6, 'You asked it back, and they did some of the work. Now use what they said.');
   }
 
   // floor 40 is kind to everybody
   if (floor === 40 && input.mode !== 'right') {
     const list = !text ? notes.bad : isInsult(text) || isNonsense(text) ? notes.meh : vagueIn(n).length > 2 ? notes.meh : notes.ok;
     const move = input.move === 'own' || ownsUp(text);
-    return done('smooth', pick(rand, move ? notes.ok : list), 'warm', -15, -15, !text ? 'You said nothing. Nobody minded.' : 'You said something true, and so did they.', { claims: [] });
+    return done('smooth', pick(rand, move ? notes.ok : list), 'warm', -15, -15, !text ? 'You said nothing. Nobody minded.' : 'You said something true, and so did they. Keep that one.', { claims: [] });
   }
 
   if (!text && input.move !== 'own') {
@@ -143,7 +144,7 @@ export function judgeLocally(input: AnswerInput): Verdict {
     if (input.move === 'own' || promises) {
       const promise = promiseFrom(input, notes);
       const line = fill(pick(rand, L.OWNED[exec]), { when: promise.value });
-      return done('smooth', line.replace(/([.!?]\s+)(by|in) /g, (_, a: string, b: string) => `${a}${capital(b)} `), 'warm', -5, -9, 'You admitted you didn\'t know and said when you would. It\'s in the notebook now.', { claims: [promise] });
+      return done('smooth', line.replace(/([.!?]\s+)(by|in) /g, (_, a: string, b: string) => `${a}${capital(b)} `), 'warm', -5, -9, 'You didn\'t know, and you said when you would. Now keep the date.', { claims: [promise] });
     }
     return done('shaky', pick(rand, exec === 'marjorie' ? ['Honest. And when will you know?'] : exec === 'dale' ? ['Me neither! But, like, are you going to find out, or?'] : exec === 'anika' ? ['Good. And how do you intend to find out?'] : ['No. Well. Somebody ought to. Is it going to be you?']), 'listening', 4 * press, 2, 'Honest, but you didn\'t say when you\'d find out.');
   }
@@ -185,17 +186,17 @@ export function judgeLocally(input: AnswerInput): Verdict {
   // kept a promise or stood by an earlier line
   if (notes.aboutClaim) {
     const old = input.claims.find((c) => c.id === notes.aboutClaim);
-    const good = fact || read.score >= 1.7;
+    const good = fact || read.score >= 1.7 || (!!old && stillStands(old, text)) || (q.id.startsWith('said.') && read.score >= 1.1);
     if (good) {
       if (old) claims = [...claims.filter((c) => c.topic !== old.topic), { ...old, status: 'kept' }];
-      return pileOn(done('smooth', say(notes.ok, L.SMOOTH[exec], 0.6), 'pleased', -11, -10, old?.kind === 'promise' ? 'You kept a promise you made floors ago.' : 'You stood by what you said earlier.', { claims, usedClueIds }), 0.3);
+      return pileOn(done('smooth', say(notes.ok, L.SMOOTH[exec], 0.6), 'pleased', -11, -10, old?.kind === 'promise' ? 'You kept a promise from floors ago. Keep doing that.' : 'You stood by your own words. Keep the story exactly like that.', { claims, usedClueIds }), 0.3);
     }
   }
 
   if (fact && read.score > -0.6) {
     const strong = found.length > 0;
     return pileOn(done('smooth', say(notes.hit, notes.hit ?? [], 1), strong ? 'pleased' : 'shocked', strong ? -16 : -13, -13,
-      strong ? `You used what you found: ${found[0].title.toLowerCase()}.` : 'You got it exactly right.', { claims, usedClueIds }), 0.35);
+      strong ? `You used what you found: ${found[0].title.toLowerCase()}. Keep reading the walls.` : 'You got it exactly right, and nobody told you. Keep trusting that.', { claims, usedClueIds }), 0.35);
   }
 
   // they know the real answer, and this was not it
@@ -204,15 +205,19 @@ export function judgeLocally(input: AnswerInput): Verdict {
     (k === 'number' && numbersIn(n).length > 0) || (k === 'date' && (!!whenIn(n) || numbersIn(n).length > 0)) || (k === 'person' && !!personIn(text))
     || ((k === 'opinion' || k === 'project') && read.onTopic && read.committed));
   if (commitsWrong && !/\b(audit is|out of date|recount|counted again|since then|now its|updated|wrong about)\b/.test(n)) {
+    // Only somebody who had the real fact in their notebook can be blamed for the wrong one. Otherwise they let it slip.
+    if (!found.length) {
+      return pileOn(done('smooth', notes.wrong!, 'amused', -3, -5, k === 'number' ? 'You gave a number without blinking. Keep that nerve.' : 'You picked one and stood by it. Keep that nerve.', { claims, usedClueIds }), 0.3);
+    }
     const soft = read.reason && read.score >= 2.4;
-    return pileOn(done('shaky', pick(rand, [notes.wrong!]), soft ? 'amused' : 'suspicious', (soft ? 5 : 10) * press, soft ? 2 : 7,
-      q.clueId && !found.length ? 'You were sure of yourself, but the real answer was somewhere in the office.' : 'You were sure of yourself, but they had the real figure.', { claims, usedClueIds }), 0.3);
+    return pileOn(done('shaky', notes.wrong!, soft ? 'amused' : 'suspicious', (soft ? 5 : 10) * press, soft ? 2 : 7,
+      `The real answer was in your notebook: ${found[0].title.toLowerCase()}.`, { claims, usedClueIds }), 0.3);
   }
 
   const bar = q.clueId ? 2.2 : 1.85;
   if (read.score >= bar) {
     const lift = Math.min(5, (read.score - bar) * 1.8);
-    const why = numbersIn(n).length ? 'You gave a number and stuck to it.' : read.reason ? 'You picked something and said why.' : read.committed ? 'You committed to an answer. Nobody else does that.' : 'You were specific, and they could picture it.';
+    const why = numbersIn(n).length ? 'You gave a number and stuck to it. Keep giving numbers.' : read.reason ? 'You picked something and said why. Keep the "because".' : read.committed ? 'You committed, and nobody else in there does. Keep that.' : 'You were specific, and they could picture it. Keep the detail.';
     return pileOn(done('smooth', say(input.mode === 'right' ? undefined : notes.ok, L.SMOOTH[exec], 0.42), exec === 'dale' ? 'pleased' : 'amused', -7 - lift, -8 - lift, why, { claims, usedClueIds }), 0.3);
   }
   if (read.score >= 0.35) {
@@ -221,6 +226,12 @@ export function judgeLocally(input: AnswerInput): Verdict {
   }
   const why = read.vague ? 'That was mostly fog.' : similarity(text, q.text) > 0.7 ? 'You gave them their own question back.' : wordsOf(n).length <= 3 ? 'Too little to go on, and they went on it anyway.' : 'It didn\'t touch the question.';
   return pileOn(done(read.score > -0.5 ? 'shaky' : 'busted', say(read.score > -0.5 ? notes.meh : undefined, read.score > -0.5 ? L.SHAKY[exec] : L.BUSTED[exec], 0.5), 'suspicious', (read.score > -0.5 ? 14 : 22) * press, read.score > -0.5 ? 8 : 14, why, { claims, usedClueIds }), 0.4);
+}
+
+/** For when the live judge cried "contradiction" and the notebook says it is the same story. */
+export function steady(input: AnswerInput, old: Claim, claims: Claim[]): Verdict {
+  const exec = input.question.exec, rand = rng(hash(`${input.question.id}|${input.text}`));
+  return { grade: 'smooth', reactions: [{ exec, line: pick(rand, AFTER[exec].ok), mood: 'pleased' }], suspicion: -11, nerves: -10, claims: [...claims.filter((c) => c.topic !== old.topic), { ...old, status: 'kept' }], usedClueIds: [], why: 'You told the same story twice. Keep it exactly like that.', source: 'ai' };
 }
 
 export function reactionFor(exec: ExecId): string[] { return L.HONEST[exec]; }

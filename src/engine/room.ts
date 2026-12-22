@@ -19,6 +19,7 @@ function colors(theme:Theme){
 export class Room {
   scene=new T.Scene()
   baked=new Set<T.Texture>()
+  private lit=new T.MeshBasicMaterial({color:new T.Color(3.1,1.9,.72)})
   uniforms={
     warmLight:uniform(new C()),coolLight:uniform(new C()), skyTop:uniform(new C()), horizon:uniform(new C()), haze:uniform(new C()),
     daylight:uniform(0),flash:uniform(0),power:uniform(1),time:uniform(0),rain:uniform(1),snow:uniform(0),
@@ -314,6 +315,16 @@ export class Room {
   }
   floor(floor:number,theme:Theme,seconds:number){
     this.d.floor=floor
+    // Dressing for one floor is named floor.<n>.*; the lift buttons are lift.button.<n>.
+    this.d.anchors.forEach((o,name)=>{
+      const dress=/^floor\.(\d+)\./.exec(name), press=/^lift\.button\.(\d+)/.exec(name)
+      if(dress)o.visible=Number(dress[1])===floor
+      if(press&&o instanceof T.Mesh){
+        const lit=Number(press[1])===floor
+        o.userData.plain??=o.material
+        o.material=lit?this.lit:o.userData.plain
+      }
+    })
     const before=this.layers.map(c=>c.clone()), after=colors(theme),u=this.uniforms
     const day=u.daylight.value, rain=u.rain.value, snow=u.snow.value
     this.d.tween('theme',seconds,f=>{

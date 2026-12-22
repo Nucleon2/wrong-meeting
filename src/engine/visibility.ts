@@ -77,7 +77,7 @@ export function prepareRoom(root:T.Group,zone:string,scene:T.Scene){
       o.layers.enable(layers.tableImage)
     if(layer!==1&&/^(glass.window|emit\.|plaster|stone|walnut$|ceiling|decals|paint_green)/.test(m.name))
       o.layers.enable(layers.floorImage)
-    if(!name.match(names)||!m.isMeshStandardMaterial||m.map||m.transparent||!m.lightMap||
+    if(!name.match(names)||name.startsWith('lift.button.')||!m.isMeshStandardMaterial||m.map||m.transparent||!m.lightMap||
       m.vertexColors||m.metalness>.3||m.emissiveMap||m.emissive.getHex()||m.normalMap||m.roughnessMap||
       !o.geometry.attributes.normal||!o.geometry.attributes.uv1||o.matrixWorld.determinant()<0||
       o.children.length||o.matrixAutoUpdate||o.layers.isEnabled(5)||o.layers.isEnabled(6))return

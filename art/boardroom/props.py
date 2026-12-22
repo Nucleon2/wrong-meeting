@@ -5,6 +5,7 @@ import bmesh
 import kit as K
 from mathutils import Vector, Matrix, Euler
 HERE = os.path.dirname(os.path.abspath(__file__)); REG = json.load(open(os.path.join(HERE, 'img', 'atlas.json'))); T = .7605
+CUP = ('.b', '.g', '.f', '.h'); GLASS = ('.w', '.r', '.r2', '.r3', '#')   # pieces that leave the table with the hand
 def pic(name, key, w, h, loc, rot=None, up='z', bend=0):
     """Picture from the print atlas. up='y' lies flat, bend lifts one corner like real paper."""
     K.image_mat('print', os.path.join(HERE, 'img', 'atlas.png'), rough=.82)
@@ -43,7 +44,7 @@ class Table:
         a = math.radians(s.a+rot); d = Vector((cos(a), sin(a), 0)); c = Vector(s.p(x, y, .004)); s.add(K.tube(f'pcl{x}{y}', [c-d*.07, c+d*.075], .0038, m, 6), 1); s.add(K.tube(f'pcl.t{x}{y}', [c+d*.075, c+d*.093], .0038, 'pastry.in', 6, radii=[.0038, .0007]), 1); s.add(K.tube(f'pcl.f{x}{y}', [c-d*.082, c-d*.07], .0041, 'brass', 8), 1)
     def glass(s, x, y, fill=.6, name=None):
         p = s.p(x, y); n = f'gl{p[0]:.2f}{p[1]:.2f}'; H = .118; prof = [(.0005, .010), (.026, .010), (.0285, .014), (.0345, H), (.0353, H+.0008), (.0362, H), (.0305, .006), (.029, .001), (.0005, .0008)]
-        s.c.add(K.lathe(n, prof, p, 'glass.water', 36, caps=False)); hh = .014+(H-.02)*fill; r = .0284+(.0345-.0284)*fill
+        s.c.add(K.lathe(n+'#', prof, p, 'glass.water', 36, caps=False)); hh = .014+(H-.02)*fill; r = .0284+(.0345-.0284)*fill
         s.c.add(K.lathe(n+'.w', [(.0005, .0115), (.0262, .0115), (.0283, .0145), (r-.0004, hh), (r-.0012, hh-.0006), (.0005, hh-.0006)], p, 'crystal.water', 36, caps=False)); s.c.add(K.lathe(n+'.r', [(.0344, H-.0006), (.0353, H+.0012), (.0363, H-.0006)], p, 'crystal.edge', 36, caps=False)); s.c.add(K.lathe(n+'.r2', [(.0292, .0010), (.0312, .0050), (.0300, .0100)], p, 'crystal.edge', 36, caps=False)); s.c.add(K.lathe(n+'.r3', [(r-.0006, hh-.0004), (r-.003, hh)], p, 'crystal.edge', 36, caps=False))
         s.add(K.lathe(n+'.c', [(.044, 0), (.046, .001), (.046, .004), (.044, .005), (.0005, .005)], (p[0], p[1], p[2]-.0035), 'leather.tan', 32, caps=False), 1.5)
     def cup(s, x, y, rot=20, m='ceramic.cream', spoon=True, fill=.75):
@@ -82,12 +83,18 @@ def crystal(name, col, alpha):
     m = K.mat(name, color=col, rough=.08); m.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = alpha; m.surface_render_method = 'BLENDED'; return m
 def build(c):
     materials(); tabletop(c); credenza(c); portrait(c); sconces(c); downlights(c); corner(c); telescope(c); clock(c)
+def apart(c, name, make, parts):
+    """Run make(), then lift the pieces whose names end in one of parts out of the room into their own node. Saucer, spoon and coaster stay on the table."""
+    i = len(c.S); make(); new = c.S[i:]; mine = [o for o in new if o.name.endswith(parts)]; assert len(mine) == len(parts), (name, [o.name for o in new])
+    c.S[i:] = [o for o in new if o not in mine]; mine.sort(key=lambda o: o.data.materials[0].name.startswith('glass'))
+    lo = [min(v.co[k] for o in mine for v in o.data.vertices) for k in range(3)]; hi = [max(v.co[k] for o in mine for v in o.data.vertices) for k in range(3)]
+    o = K.join(mine, name); K.pivot(o, ((lo[0]+hi[0])/2, (lo[1]+hi[1])/2, lo[2])); c.SEP[name] = o
 def tabletop(c):
-    M, D, A, W, H = Table(c, 0, 7.02, 180), Table(c, .80, 5.70, 90), Table(c, -.80, 5.70, -90), Table(c, .79, 3.70, 90), Table(c, 0, 2.16, 0)
-    M.pad('pad.marjorie', 0, .165, 0); M.pen(.125, .165, 90); M.card('card.marjorie', 0, .44, 0); M.glass(-.24, .24, .75); bell(c, M.p(.25, .28))
-    D.pad('pad.dale', .03, .15, 9); D.pen(-.105, .19, 62, 'enamel.green'); D.card('card.dale', -.02, .36, 6); D.glass(.27, .20, .35); D.cup(-.24, .17, 200, 'ceramic.green'); D.stain(-.20, .33, .031, 2)
-    A.pad('pad.anika', -.02, .15, -4); A.pencil(.115, .16, 100); A.pencil(.135, .175, 78); A.card('card.anika', .02, .36, -5); A.glass(-.25, .18, .55); A.cup(.27, .16, -30); folders(c, A.p(-.36, .32), -78)
-    W.pad('pad.colin', .02, .14, -6); W.pen(.13, .13, 84); W.card('card.colin', .0, .36, 4); W.cup(-.25, .19, 160, fill=.2); W.stain(-.16, .27, .031, 4); W.stain(-.135, .30, .031, 5); W.stain(-.30, .33, .031, 7); W.sheet('agenda.ring', .23, .20, 14); receipts(c, W)
+    M, D, A, W, H = Table(c, 0, 7.02, 180), Table(c, .80, 5.70, 90), Table(c, -.788, 5.92, -90), Table(c, .79, 3.70, 90), Table(c, 0, 2.16, 0)
+    M.pad('pad.marjorie', 0, .165, 0); M.pen(.125, .165, 90); M.card('card.marjorie', 0, .44, 0); apart(c, 'cup.marjorie', lambda: M.glass(-.24, .24, .75), GLASS); bell(c, M.p(.25, .28))
+    D.pad('pad.dale', .03, .15, 9); D.pen(-.105, .19, 62, 'enamel.green'); D.card('card.dale', -.02, .36, 6); D.glass(.27, .20, .35); apart(c, 'cup.dale', lambda: D.cup(-.24, .17, 200, 'ceramic.green'), CUP); D.stain(-.20, .33, .031, 2)
+    A.pad('pad.anika', -.02, .15, -4); A.pencil(.115, .16, 100); A.pencil(.135, .175, 78); A.card('card.anika', .02, .36, -5); A.glass(-.25, .18, .55); apart(c, 'cup.anika', lambda: A.cup(.27, .16, -30), CUP); folders(c, A.p(-.36, .32), -78)
+    W.pad('pad.colin', .02, .14, -6); W.pen(.13, .13, 84); W.card('card.colin', .0, .36, 4); apart(c, 'cup.colin', lambda: W.cup(-.25, .19, 160, fill=.2), CUP); W.stain(-.16, .27, .031, 4); W.stain(-.135, .30, .031, 5); W.stain(-.30, .33, .031, 7); W.sheet('agenda.ring', .23, .20, 14); receipts(c, W)
     H.pad('pad.blank', -.02, .17, 0); H.pen(.10, .18, 68); H.card('card.harlow', -.01, .42, 0); H.glass(.25, .30, .85); H.sheet('agenda', -.235, .19, 5)
     E = Table(c, -.79, 3.72, -90); E.card('card.gone', .02, .30, 17, flat=True); E.sheet('agenda', .04, .13, -3)
     # shared middle: jug on a brass tray, pastries, conference phone
@@ -128,18 +135,11 @@ def phone(c, p):
         t = pi/2+k*2*pi/3; d = Vector((cos(t), sin(t), 0)); s = Vector((-d.y, d.x, 0))
         for i in range(5): m = Vector((p[0], p[1], T+.0345))+d*(.088+.0085*i); w = .024-.0035*abs(i-1); a(K.tube(f'ph.s{k}{i}', [m-s*w, m+s*w], .0018, 'black.rubber', 6), .5)
     c.add(K.lathe('ph.led', [(.0032, 0), (.0025, .002), (.0005, .003)], (p[0]+.041, p[1]-.045, T+.038), 'emit.led', 12, caps=False))
-    # the cord nobody has ever untangled
-    r = K.rnd('cord'); base = [(-.10, .04), (-.19, .10), (-.27, .02), (-.20, -.07), (-.30, -.10), (-.37, .02), (-.28, .09), (-.33, -.02), (-.42, -.09), (-.45, .04), (-.53, .06), (-.61, -.02), (-.70, .03), (-.775, .02)]; pts = [Vector((p[0]+x, p[1]+y, T+.0090+(.008 if i in (4, 6, 7) else 0))) for i, (x, y) in enumerate(base)]
-    fine = []
-    for i in range(len(pts)-1):
-        g = lambda k: pts[max(0, min(len(pts)-1, k))]; q0, q1, q2, q3 = g(i-1), g(i), g(i+1), g(i+2)
-        for s in range(24): t = s/24; fine.append(.5*((2*q1)+(q2-q0)*t+(2*q0-5*q1+4*q2-q3)*t*t+(3*q1-q0-3*q2+q3)*t**3))
-    coil = []; ang = 0
-    for i in range(len(fine)-1):
-        d = (fine[i+1]-fine[i]); L = d.length; d = d.normalized(); s = Vector((-d.y, d.x, 0)); m = max(2, int(L/.0011))
-        for j in range(m): ang += L/m/.0076*2*pi; coil.append(fine[i]+(fine[i+1]-fine[i])*j/m+(s*cos(ang)+Vector((0, 0, 1))*sin(ang))*.0062)
-    a(K.tube('ph.coil', coil, .0025, 'black.rubber', 6), .35)
-    e = fine[-1]; a(K.tube('ph.drop', [e, e+Vector((-.05, 0, .002)), e+Vector((-.085, 0, -.02)), e+Vector((-.088, .01, -.25)), e+Vector((-.05, .05, -.60)), e+Vector((.1, .12, -.745)), e+Vector((.5, .1, -.752))], .0032, 'black.rubber', 8, smooth_path=10), .6)
+    # short straight cable from the far lobe into a brass grommet, hidden behind the phone from the player's seat
+    x, y = p[0], p[1]+.112*1.26; g = y+.135
+    a(K.lathe('ph.grom', [(.0135, .0006), (.0135, .0036), (.0155, .0048), (.0225, .0044), (.0255, .0022), (.0260, 0)], (x, g, T), 'brass', 36, caps=False), 1.5); a(K.lathe('ph.hole', [(.0136, .0010), (.0005, .0010)], (x, g, T), 'black.rubber', 24, caps=False), .6)
+    a(K.tube('ph.boot', [(x, y-.010, T+.016), (x, y+.012, T+.0145)], .0052, 'black.rubber', 12, radii=[.0058, .0040]), .8)
+    a(K.tube('ph.cable', [(x, y+.008, T+.0145), (x, y+.045, T+.0062), (x, g-.040, T+.0062), (x, g-.012, T+.0110), (x, g-.001, T+.0075), (x, g, T+.0012)], .0031, 'black.rubber', 10, smooth_path=8), .8)
 def folders(c, p, rot):
     for i, (m, t) in enumerate((('felt.green', 0), ('card', 5), ('leather.tan', -3))): c.add(K.rbox(f'folder{i}', (.17, .235, .009), (p[0], p[1], T+.005+i*.0098), m, .002, 2, (0, 0, rot+t)), 1.3)
     a = math.radians(rot-3); c.add(K.rbox('folder.band', (.174, .009, .030), (p[0], p[1], T+.0152), 'brass', .001, 1, (0, 0, rot-3)))

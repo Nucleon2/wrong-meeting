@@ -1,8 +1,8 @@
 import { el } from './dom';
 
 /** Hold while the ring grows, let go while it shrinks. Resolves 0..1: share of time you matched it. */
-export function breatheRing(host: HTMLElement, reduced: boolean, sound: (s: 'in' | 'out') => void): Promise<number> {
-  const IN = 3.6, OUT = 4.4, ROUNDS = 2;
+export function breatheRing(host: HTMLElement, reduced: boolean, sound: (s: 'in' | 'out') => void, ROUNDS = 2): Promise<number> {
+  const IN = 3.6, OUT = 4.4;
   const word = el('b', '', 'Breathe in');
   const hold = matchMedia('(pointer: coarse)').matches ? 'Press and hold' : 'Hold Space (or press and hold)';
   const sub = el('span', '', hold);

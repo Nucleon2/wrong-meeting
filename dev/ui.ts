@@ -14,6 +14,7 @@ function still() {
 }
 still();
 addEventListener('resize', still);
+(window as any).log = [];
 
 const ui = createUi();
 ui.init(document.getElementById('ui')!);
@@ -54,11 +55,12 @@ const slides: Slide[] = [
 ];
 const deck: Deck = { id: 'd', floor: 7, title: 'Project Lantern steering', youAre: 'the consultant from Zurich', premise: 'They have waited three weeks for your view on Lantern. You first heard of Lantern on the way up.', slides, questions: [], clues, source: 'script' };
 const run: RunSummary = {
-  mode: 'climb', floor: 7, bestFloor: 12, jobTitle: 'Interim Head of Forward Momentum', deckTitle: deck.title, claims, suspicion: 1, caughtBy: 'anika',
+  mode: 'climb', floor: 21, bestFloor: 30, jobTitle: 'Interim Head of Forward Momentum', deckTitle: deck.title, claims, suspicion: 1, caughtBy: 'anika', bestLine: 'Twelve percent, and rising. I will send the breakdown.',
   caughtBecause: 'You said Lantern launches in March. On floor 3 you said you had never heard of Zurich. You are from Zurich.',
   answers: [
     { exec: 'marjorie', question: 'What is your honest view of Lantern?', answer: 'Honestly I think it is well lit.', grade: 'shaky', why: 'Confident, but said nothing.' },
     { exec: 'dale', question: 'Can you give me a number on churn?', answer: 'Twelve percent, and rising. I will send the breakdown.', grade: 'smooth', why: 'You gave a number and stuck to it.' },
+    { exec: 'colin', question: 'Do you know the Lantern budget?', answer: '', grade: 'shaky', why: 'Honest. Now you owe them a number.' },
     { exec: 'anika', question: 'Which office did you say you were from?', answer: 'The… other one.', grade: 'busted', why: 'It did not match what you said before.' },
   ],
 };
@@ -84,7 +86,11 @@ function sheet(items: HTMLCanvasElement[], cols: number) {
   document.body.append(box);
 }
 
+ui.onLeave(() => console.log('leave'));
 const states: Record<string, () => void> = {
+  goal: () => { states.walk(); ui.setGoal('Clues 1 of 3, then sit down'); },
+  seated: () => { meeting(false); ui.setClock(null); ui.stamp('busted', 'It did not match what you said before.'); },
+  mathq: () => { ui.hud({ nerves: true }); const s = ui.answer({ exec: 'dale', question: 'How many customers did we lose?', mic: true, seconds: 30, moves: [...moves], firstTime: true }); s.on('submit', (t) => console.log('submit', t)); s.on('move', (id) => console.log('move', id, JSON.stringify(s.text()))); },
   loading: () => ui.loading(0.6, 'Polishing the walnut…'),
   title: () => void ui.title({ bestFloor: 12, streak: 3, dailyDone: false, dailyNumber: 14, ai: true }).then((r) => console.log(r)),
   topic: () => { states.title(); setTimeout(() => (document.querySelectorAll('.wm-choice')[2] as HTMLButtonElement).click(), 400); },
@@ -100,7 +106,7 @@ const states: Record<string, () => void> = {
   promoted: () => void ui.promoted({ ...run, caughtBecause: undefined }, 8),
   ending: () => void ui.ending({ ...run, floor: 40, caughtBecause: undefined }),
   daily: () => void ui.dailyResult({ ...run, mode: 'daily', caughtBecause: undefined }, { dailyNumber: 14, streak: 3 }),
-  report: () => void ui.report({ answers: 4, unanswered: 1, spokenAnswers: 3, wordsPerMinute: 171, fillers: [{ word: 'um', count: 7 }, { word: 'like', count: 4 }], longestPause: 3.4, averageStart: 2.1, notes: ['You start answering with “um”. Try one silent breath instead.', 'Slow down a little: aim for about 150 words a minute.'], strongest: '“I led the soil survey and here is what it showed.”', weakest: '“It was, like, fine.”' }, { ...run, deckTitle: 'Internship interview' }),
+  report: () => void ui.report({ answers: 4, unanswered: 1, spokenAnswers: 3, wordsPerMinute: 171, fillers: [{ word: 'um', count: 7 }, { word: 'like', count: 4 }], longestPause: null, averageStart: 2.1, notes: ['You start answering with “um”. Try one silent breath instead.', 'Slow down a little: aim for about 150 words a minute.'], strongest: 'Can you give me a number on churn?', weakest: 'Which office did you say you were from?' }, { ...run, deckTitle: 'Internship interview' }),
   slides: () => void document.fonts.ready.then(() => setTimeout(() => sheet(slides.map((s, i) => { const c = document.createElement('canvas'); ui.drawSlide(s, c, { deck: deck.title, index: i, total: slides.length }); return c; }), innerWidth > 800 ? 3 : 1), 500)),
   papers: () => void setTimeout(() => sheet(clues.map(paper), innerWidth > 800 ? 4 : 2), 800),
   slide: () => void setTimeout(() => sheet([(() => { const c = document.createElement('canvas'); const i = Number(new URLSearchParams(location.search).get('i') ?? 2); ui.drawSlide(slides[i], c, { deck: deck.title, index: i, total: slides.length }); return c; })()], 1), 600),

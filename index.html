@@ -3,6 +3,15 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<script>
+/* missing script: in the seconds after a deploy a server may not have the new file yet, so ask again */
+(function (n) {
+  addEventListener('error', function again(e) {
+    var t = e.target; if (!t || t.tagName !== 'SCRIPT' || !t.src || n++ > 5) return;
+    setTimeout(function () { var s = document.createElement('script'); s.type = 'module'; s.crossOrigin = ''; s.src = t.src.split('?')[0] + '?again=' + Date.now(); document.head.append(s); }, 1500 * n);
+  }, true);
+})(0);
+</script>
 <title>Wrong Meeting</title>
 <meta name="description" content="You're in the wrong meeting with someone else's badge. Everyone is waiting for you to speak." />
 <meta property="og:type" content="website" />

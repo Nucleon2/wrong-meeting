@@ -1,6 +1,6 @@
 import type { AnswerInput, Claim } from '../contracts.ts';
 import type { QuestionNotes } from '../content/types.ts';
-import { bareClaim, capital, clauses, clip, concrete, normalise, numbersIn, quotable, whenIn } from './text.ts';
+import { bareClaim, capital, clauses, clip, concrete, normalise, numbersIn, quotable, whenIn, wordsOf } from './text.ts';
 
 const CITIES = 'zurich london paris berlin geneva tokyo dubai leeds bristol manchester glasgow edinburgh cardiff dublin belfast new york boston chicago toronto milan rome madrid lisbon oslo stockholm copenhagen helsinki vienna prague munich frankfurt amsterdam brussels singapore sydney melbourne mumbai delhi karachi lahore cairo lagos swindon slough croydon luton hull reading basingstoke'.split(' ');
 const NAMES = ['dale', 'colin', 'anika', 'marjorie', 'greg', 'lorraine', 'ravi', 'tom', 'gerald', 'deborah'];
@@ -33,7 +33,7 @@ export function extractClaims(input: AnswerInput, notes: Partial<QuestionNotes>)
     const city = CITIES.find((c) => new RegExp(`\\b${c}\\b`).test(place[1]));
     const proper = words.find((w) => new RegExp(`\\b${w.charAt(0).toUpperCase()}${w.slice(1)}\\b`).test(raw));
     const c = clauseWith(raw, (x) => x.includes(city ?? proper ?? '\u0000'));
-    if ((city || proper) && c) add(/\boffice\b/.test(normalise(c)) || !/\bwas\b|\bworked\b/.test(place[0]) ? 'office' : 'background', city ?? proper!, 'identity', c);
+    if ((city || proper) && c) add(/\boffice\b/.test(normalise(c)) || /\b(based|transferred|work|working)\b/.test(place[0]) ? 'office' : /^(im|i am|we are|were)\b.*\bfrom\b/.test(place[0]) ? 'home' : 'background', city ?? proper!, 'identity', c);
   }
   const years = /\b(\d+) (years?|months?|weeks?|decades?)\b/.exec(n);
   if (years && firstPerson(raw)) {
@@ -74,28 +74,123 @@ export function extractClaims(input: AnswerInput, notes: Partial<QuestionNotes>)
   return out;
 }
 
+// ---------------------------------------------------------------- does the new answer clash with an old one?
+// The rule of the house: accusing somebody wrongly is far worse than missing a real slip.
+const LOOSELY = /\b(about|around|roughly|nearly|almost|approximately|over|under|more than|less than|give or take|or so|close to|just shy|at least)\b/;
+const near = (a: number, b: number, slack: number) => Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b)) * slack + 1e-9;
+const slackFor = (a: string, b: string) => (LOOSELY.test(a) || LOOSELY.test(b) ? 0.15 : 0.03);
+/** every number said, and what two of them make together: a thousand per grey and forty greys is also forty thousand */
+function amounts(n: string): number[] {
+  const all = numbersIn(n);
+  return all.length > 8 ? all : [...all, ...all.flatMap((a, i) => all.slice(i + 1).map((b) => a * b))];
+}
+const NO = '(?:no|not|never|isnt|wasnt|arent|werent|dont|didnt|havent|hasnt|cant|without)';
+const DATEWORD = /^(monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december|tomorrow|tonight|today|week|month|year|morning|afternoon|evening|day|christmas|easter)$/;
+const DAYS = 'monday tuesday wednesday thursday friday saturday sunday'.split(' '), MONTHS = 'january february march april may june july august september october november december'.split(' ');
+const stem = (w: string) => w.replace(/(ings?|ed|es|s)$/, '').slice(0, 6);
+const words = (n: string) => concrete(n).filter((w) => !/^\d/.test(w) && !DATEWORD.test(w));
+const sharesWord = (a: string, b: string) => { const x = new Set(words(a).map(stem)); return words(b).some((w) => x.has(stem(w))); };
+const citiesIn = (n: string) => CITIES.filter((c) => new RegExp(`\\b${c}\\b`).test(n) && c !== 'new' && c !== 'reading' && c !== 'york');
+function namesIn(raw: string): string[] {
+  const n = normalise(raw), out = NAMES.filter((p) => new RegExp(`\\b${p}\\b`).test(n));
+  for (const m of raw.matchAll(/(?<=[a-z,]\s)([A-Z][a-z]{2,})\b/g)) { const w = m[1].toLowerCase(); if (!DATEWORD.test(w) && !CITIES.includes(w)) out.push(w); }
+  return [...new Set(out)];
+}
+/** what the number counts: "412 staplers" gives staplers */
+function counted(n: string): { v: number; of: string }[] {
+  const w = wordsOf(n);
+  return w.flatMap((x, i) => (/^\d+(\.\d+)?$/.test(x) ? [{ v: Number(x), of: stem(words(w.slice(i + 1, i + 3).join(' '))[0] ?? '') }] : []));
+}
+function dateParts(n: string): { day?: string; month?: string; date?: number } {
+  const day = DAYS.find((d) => new RegExp(`\\b${d}\\b`).test(n)), month = MONTHS.find((d) => new RegExp(`\\b${d}\\b`).test(n) && (d !== 'may' && d !== 'march' || new RegExp(`(in|on|by|\\d|of) ${d}\\b`).test(n)));
+  const m = /\b(?:the|day|january|february|march|april|may|june|july|august|september|october|november|december) (\d{1,2})\b(?! (?:year|week|month|day|hour|minute))|\b(\d{1,2}) (?:of )?(?:january|february|march|april|may|june|july|august|september|october|november|december)\b/.exec(n);
+  return { day, month, date: m ? Number(m[1] ?? m[2]) : undefined };
+}
+
+/** "I have never been to Zurich", "there are no staplers" */
+function denies(old: Claim, n: string): boolean {
+  const o = normalise(old.text);
+  if (new RegExp(`\\b${NO}\\b`).test(o)) return false;
+  for (const c of citiesIn(`${o} ${normalise(old.value)}`)) {
+    if (new RegExp(`\\b${NO}(?: \\w+){0,3} (?:been|from|in|at|to|worked|work|lived|visited|seen|know|near|heard)(?: \\w+){0,2} ${c}\\b(?! (?:any ?more|now|today|currently|at the moment|this))`).test(n)) return true;
+    if (new RegExp(`\\b(?:no such place as|there is no|theres no) ${c}\\b(?! \\w+ without)`).test(n)) return true;
+  }
+  if (old.kind === 'number') return counted(o).some((x) => x.of.length > 2 && new RegExp(`\\b(?:have|has|got|are|is|theres|were) (?:no|0|zero) ${x.of}`).test(n));
+  if (old.kind === 'person' && !old.topic.startsWith('my-')) return namesIn(old.text).some((p) => new RegExp(`\\b(?:it|that) (?:wasnt|isnt|was not|is not|was never) ${p}\\b|\\b${p} (?:didnt|did not|never|had nothing)\\b`).test(n));
+  return false;
+}
+
+/** Everything that could be checked in the old claim turns up again in the new answer, so it is the same story. */
+export function stillStands(old: Claim, text: string): boolean {
+  const n = normalise(text), o = normalise(old.text);
+  if (!n || denies(old, n)) return false;
+  const facts = [...numbersIn(o)], cities = citiesIn(o), names = namesIn(old.text), when = dateParts(o), now = dateParts(n), slack = slackFor(o, n), said = amounts(n);
+  if (!facts.length && old.kind === 'number') facts.push(...numbersIn(normalise(old.value)));
+  if (facts.length || cities.length || names.length || when.day || when.month) {
+    return facts.every((a) => said.some((b) => near(a, b, slack))) && cities.every((c) => n.includes(c)) && names.every((p) => new RegExp(`\\b${p}\\b`).test(n))
+      && (!when.day || when.day === now.day) && (!when.month || when.month === now.month);
+  }
+  const key = words(o).map(stem), here = new Set(words(n).map(stem));
+  return key.length >= 2 && key.filter((w) => here.has(w)).length / key.length >= 0.7 && new RegExp(`\\b${NO}\\b`).test(n) === new RegExp(`\\b${NO}\\b`).test(o);
+}
+
+function clashes(old: Claim, input: AnswerInput, fresh: Claim[], about: boolean): { was: string; now: string } | null {
+  const n = normalise(input.text), o = normalise(old.text), parts = clauses(input.text);
+  const twin = fresh.find((c) => c.topic === old.topic && c.id !== old.id && !['other', '', 'open'].includes(c.topic));
+  const sameThing = about || !!twin;
+  // a clause that talks about the old subject, or about nothing else ("It's Tuesday.")
+  const onIt = (c: string) => sharesWord(o, normalise(c)) || (sameThing && words(normalise(c)).length <= (/^(it|its|that|thats|there|theres|no|actually|only|just)\b/.test(normalise(c)) ? 1 : 0));
+  const was = quotable(old.text) ?? old.value, hit = (c: string | undefined) => ({ was, now: quotable(c ?? input.text) ?? clip(input.text, 7) });
+
+  const cities = citiesIn(`${o} ${normalise(old.value)}`);
+  if (cities.length && ['office', 'home', 'tenure', 'background', 'place', 'location', 'origin', 'identity'].includes(old.topic)) {
+    const place = fresh.find((c) => ['office', 'home'].includes(c.topic));
+    const same = place && (place.topic === old.topic || (/\boffice\b|\bbased\b/.test(o) ? 'office' : 'home') === place.topic);
+    if (same && citiesIn(normalise(place.value)).length && !cities.some((c) => n.includes(c))) return hit(place.text);
+  }
+  if (['name', 'studied'].includes(old.topic) && twin && !normalise(old.value).includes(normalise(twin.value)) && !normalise(twin.value).includes(normalise(old.value))) return hit(twin.text);
+
+  const before = numbersIn(o).length ? amounts(o) : numbersIn(normalise(old.value)), now = amounts(n), slack = slackFor(o, n);
+  if (old.topic === 'tenure' || /\b\d+ (year|month|week)/.test(o) && old.kind === 'identity') {
+    const here = /\b(here|the company|this company|vantage|pell|the firm|this job|the job|the office|office)\b/;
+    const line = parts.find((c) => /\b\d+ (year|month|week)/.test(normalise(c)));
+    if (line && before.length && here.test(o) && (here.test(normalise(line)) || cities.some((c) => normalise(line).includes(c))) && !now.some((a) => before.some((b) => near(a, b, slack)))) return hit(line);
+    return null;
+  }
+  if (old.kind === 'number' && before.length && numbersIn(n).length && !now.some((a) => before.some((b) => near(a, b, slack)))) {
+    const olds = counted(o);
+    for (const c of parts) for (const x of counted(normalise(c))) {
+      const match = olds.some((y) => y.of && y.of === x.of), open = !x.of || olds.every((y) => !y.of);
+      if (match && !/^(year|month|week|day|hour|minute|percen|people|time|pound|dollar|euro)$/.test(x.of) || sameThing && (match || open) && onIt(c)) return hit(c);
+    }
+  }
+  if (old.kind === 'date') {
+    const a = dateParts(`${o} ${normalise(old.value)}`);
+    for (const c of parts) {
+      const b = dateParts(normalise(c)), both = [[a.day, b.day], [a.month, b.month], [a.date, b.date]].filter(([x, y]) => x !== undefined && y !== undefined);
+      if (both.length && both.every(([x, y]) => x !== y) && onIt(c) && !(a.day && dateParts(n).day === a.day)) return hit(c);
+    }
+  }
+  if (old.kind === 'person' && !old.topic.startsWith('my-') && sameThing) {
+    const olds = namesIn(old.text), news = namesIn(input.text);
+    if (olds.length && news.length && !olds.some((p) => new RegExp(`\\b${p}\\b`).test(n))) {
+      const c = parts.find((x) => namesIn(`x, ${x}`).length && (/^(no |actually |sorry )*(it was|its|it is|that was|thats) [a-z]+\b/.test(normalise(x)) || sharesWord(o, normalise(x))));
+      if (c) return hit(c);
+    }
+  }
+  return null;
+}
+
 /** An earlier claim that this answer cannot live with. */
 export function findContradiction(input: AnswerInput, fresh: Claim[], aboutClaim?: string): { claim: Claim; was: string; now: string } | null {
   const n = normalise(input.text);
   if (!n) return null;
   for (const old of input.claims) {
-    if (old.status === 'contradicted') continue;
-    const same = fresh.find((c) => c.topic === old.topic && c.id !== old.id);
-    if (same && ['office', 'tenure', 'name', 'studied'].includes(old.topic) || same && (old.kind === 'number' || old.kind === 'date' || old.kind === 'person') && !old.topic.startsWith('my-')) {
-      const a = numbersIn(normalise(old.value))[0], b = numbersIn(normalise(same!.value))[0];
-      const differs = a !== undefined && b !== undefined ? Math.abs(a - b) > Math.max(a, b) * 0.03 : !normalise(old.value).includes(normalise(same!.value)) && !normalise(same!.value).includes(normalise(old.value));
-      if (differs) return { claim: old, was: quotable(old.text) ?? old.value, now: quotable(same!.text) ?? same!.value };
-    }
-    // "I have never been to Zurich"
-    const keys = concrete(normalise(old.value)).filter((w) => w.length > 3).slice(0, 3);
-    for (const k of keys) {
-      if (new RegExp(`\\b(never|not|didnt|dont|wasnt|havent|isnt|no)\\b(\\s\\w+){0,4}\\s${k}\\b`).test(n) && !/\b(never|not|didnt|dont|wasnt|havent|isnt|no)\b/.test(normalise(old.text))) {
-        return { claim: old, was: old.text, now: clip(input.text, 7) };
-      }
-    }
-    if (aboutClaim === old.id && /\b(i never said|didnt say|never said|i lied|made (that|it) up|wasnt true|isnt true|not true|that was a lie)\b/.test(n)) {
-      return { claim: old, was: old.text, now: clip(input.text, 7) };
-    }
+    if (old.status === 'contradicted' || stillStands(old, input.text)) continue;
+    const about = aboutClaim === old.id;
+    if (denies(old, n) || (about && /\b(i never said|didnt say|never said|i lied|made (that|it) up|wasnt true|isnt true|not true|that was a lie)\b/.test(n))) return { claim: old, was: old.text, now: clip(input.text, 7) };
+    const c = clashes(old, input, fresh, about);
+    if (c) return { claim: old, ...c };
   }
   return null;
 }

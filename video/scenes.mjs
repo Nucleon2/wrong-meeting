@@ -28,7 +28,7 @@ const all = [
 
   scene('arrive', '', async (d) => {
     await title(d); await key(d, '1');
-    await d.skipUntil(Q('.wm-premise'), 120); await d.wait(0.5); await d.rec(); await d.wait(0.5); await key(d, 'Enter'); d.mark('lift'); await d.wait(10);
+    await d.skipUntil(Q('.wm-premise'), 120); await d.wait(0.5); await d.rec(); await d.wait(0.5); await key(d, 'Enter'); await d.wait(4.4); d.mark('lift'); await d.wait(6);
   }),
 
   scene('explore', '?mode=climb&seed=7', async (d) => {
@@ -89,17 +89,22 @@ const all = [
     await d.until(ANSWER, 60); await d.wait(0.3); d.mark('own'); await key(d, '4'); await d.wait(7);
   }),
 
+  // Three bad answers alone only reach about 80 of 100, so the take plays it as a person who freezes: two silences
+  // (a cough, a look at the clock) and then nonsense. All real input, no hooks.
   scene('caught', '?mode=climb&noexplore&seed=7', async (d) => {
     await toMeeting(d);
-    for (let i = 0; i < 8; i++) {
-      await d.skipUntil(`${ANSWER} || window.__wm.game.state === 'after' || window.__wm.game.state === 'caught'`, 120);
-      if (!await d.eval(() => window.__wm.game.state === 'meeting')) break;
-      if (await d.eval(() => window.__wm.game.run.suspicion > 65)) await d.rec();
-      await answer(d, ['banana', 'purple', 'I am the king of this building and I invented money'][i % 3]);
+    const over = `['after', 'caught', 'promoted'].includes(window.__wm.game.state)`;
+    for (let i = 0; i < 6; i++) {
+      await d.skipUntil(`${ANSWER} || ${over}`, 150);
+      if (await d.eval(over)) break;
+      await d.skipUntil(`/clock/.test(document.querySelector('.wm-say-line:not([hidden])')?.textContent ?? '') || ${over}`, 90);
+      if (await d.eval(() => window.__wm.game.run.suspicion > 55)) await d.rec();
+      await answer(d, ['banana', 'purple', 'um, I dunno, like, whatever'][i % 3]);
       await d.wait(0.3);
     }
+    if (await d.eval(() => window.__wm.game.state === 'promoted')) throw new Error('survived: not caught');
     await d.rec();
-    await d.until(`window.__wm.hooks && document.querySelector('.wm-caption:not([hidden])')?.textContent.match(/security|downstairs/i)`, 60); d.mark('drag');
+    await d.until(`/security|downstairs/i.test(document.querySelector('.wm-caption:not([hidden])')?.textContent ?? '')`, 60); d.mark('drag');
     await d.until(Q('.wm-result'), 60); d.mark('report'); await d.wait(5);
   }),
 

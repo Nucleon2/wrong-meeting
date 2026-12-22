@@ -3,7 +3,7 @@ import math
 from math import sin, cos, pi, radians as rad
 import kit as K
 SEATS = {  # hip point (x, y), direction faced (Blender)
-    'marjorie': ((0, 7.75), (0, -1)), 'anika': ((-1.45, 5.7), (1, 0)), 'dale': ((1.45, 5.7), (-1, 0)), 'colin': ((1.45, 3.7), (-1, 0))}
+    'marjorie': ((0, 7.75), (0, -1)), 'anika': ((-1.438, 5.92), (1, 0)), 'dale': ((1.45, 5.7), (-1, 0)), 'colin': ((1.45, 3.7), (-1, 0))}
 SEAT_Z = .485
 def smooth(t): t = max(0, min(1, t)); return t*t*(3-2*t)
 def chair(name, tall=0.0):

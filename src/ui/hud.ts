@@ -11,6 +11,7 @@ export class Hud {
   private susWord = el('em', '', 'no concerns');
   private clock = el('div', 'wm-paper wm-clock');
   private floor = el('div', 'wm-paper wm-floor');
+  private goal = el('div', 'wm-paper wm-goal');
   private parts = { nerves: false, suspicion: false, clock: false, floor: false };
   private hasClock = false;
   private nerves = 0;
@@ -26,7 +27,9 @@ export class Hud {
     const boxes = el('div', 'wm-ticks');
     for (let i = 0; i < 10; i++) { const t = el('i'); this.ticks.push(t); boxes.append(t); }
     this.susBox.append(el('div', 'wm-cap', el('span', '', 'Security · visitor check'), el('span', '', 'VP-2')), boxes, el('div', 'wm-verdict', 'Guard: ', this.susWord));
-    this.root.append(this.nervesBox, this.susBox, this.clock, this.floor);
+    this.goal.hidden = true;
+    this.goal.setAttribute('aria-live', 'polite');
+    this.root.append(this.nervesBox, this.susBox, el('div', 'wm-topmid', this.clock, this.goal), this.floor);
     this.apply();
     requestAnimationFrame(this.draw);
   }
@@ -44,6 +47,10 @@ export class Hud {
     this.ticks.forEach((t, i) => t.classList.toggle('on', i < n));
     this.susWord.textContent = s < 0.2 ? 'no concerns' : s < 0.45 ? 'having a look' : s < 0.7 ? 'taking notes' : s < 0.9 ? 'on the radio' : 'on his way up';
     this.susBox.classList.toggle('high', s >= 0.7);
+  }
+  setGoal(text: string | null) {
+    this.goal.textContent = text ?? '';
+    this.goal.hidden = !text;
   }
   setFloor(floor: number, job: string) {
     this.floor.replaceChildren(el('b', '', `Floor ${floor}`), el('span', '', job));

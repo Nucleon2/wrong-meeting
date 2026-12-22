@@ -9,6 +9,7 @@ import * as T from 'three'
 import type {Engine} from '../contracts'
 import {Director} from './director'
 import {Room} from './room'
+import {Glints} from './glint'
 
 export function createEngine():Engine {
   const d=new Director(), room=new Room(d), {camera}=d, {scene}=room
@@ -18,6 +19,7 @@ export function createEngine():Engine {
   let gpu:Profile,preload:Preload
   let renderer:T.WebGLRenderer, started=false, fixed=params.has('fixed')||params.has('shot'),last=0
   const callbacks=new Set<(dt:number,t:number)=>void>()
+  const glints=new Glints()
   let quality=2,city:City,stage:Stage,shadowPose=-1
   let automatic=true, sampleTime=0, frames=0, settle=.38, calibration=0
   // A single direction per session avoids alternating resolutions near a threshold.
@@ -47,7 +49,7 @@ export function createEngine():Engine {
   }
   function frame(dt:number){
     d.update(dt,d.clock+dt);room.update()
-    callbacks.forEach(f=>f(dt,d.clock))
+    callbacks.forEach(f=>f(dt,d.clock));glints.update(d.clock,camera)
     stage.update()
     visibleRooms(d)
     const pose=Math.floor(d.clock*12+.0001)
@@ -92,6 +94,7 @@ export function createEngine():Engine {
       engine.setQuality('auto');window.addEventListener('resize',resize)
       await Promise.all([room.load(progress),detail.init()])
       room.scene.traverseVisible(o=>{if(o instanceof T.Mesh)detail.add(o)})
+      room.scene.add(glints.group)
       city=new City(room);stage=new Stage(room,detail);resize()
       renderer.shadowMap.needsUpdate=true
       d.teleport('player.seat');room.update()
@@ -120,7 +123,7 @@ export function createEngine():Engine {
     zone:()=>d.zone,
     setSlide:c=>renderer.initTexture(room.setSlide(c)),
     setPaper:(id,c)=>{const texture=room.paper(id,c);if(texture)renderer.initTexture(texture)},
-    setHotspots:ids=>{d.active=ids},
+    setHotspots:(ids,bright=[])=>{d.active=ids;glints.set(bright.map(id=>d.point('hotspot.'+id).clone().add(new T.Vector3(0,id==='whiteboard'||id==='directory'?.82:.42,0))))},
     anchor:name=>d.anchors.get(name)??null,
     addPuppet:(o,seat)=>{shadowPose=-1;stage.add(o,seat);if(!started)preload.actor(o)},
     setNerves:v=>{d.nerves=T.MathUtils.clamp(v,0,1)},

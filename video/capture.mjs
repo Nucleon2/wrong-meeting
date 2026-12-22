@@ -79,6 +79,7 @@ export async function record(scene, { fps = 60, width = 1920, height = 1080, qua
     },
     /** start the take. Call once; cut() pauses it and rec() resumes (sound follows the kept span). */
     rec() {
+      if (recording) return Promise.resolve();
       if (!ff) {
         ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', '-',
           '-vf', 'scale=in_range=pc:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'fast', '-crf', '15', path.join(OUT, name + '.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });

@@ -17,8 +17,11 @@ export function normalise(raw: string): string {
     .replace(/(\d)\s?m\b/g, '$1 million')
     .replace(/(\d+)(st|nd|rd|th)\b/g, '$1')
     .replace(/%/g, ' percent')
-    .replace(/(\d)\.(?!\d)/g, '$1 ')
-    .replace(/[^a-z0-9.\s?]/g, ' ')
+    .replace(/\ba (hundred|thousand|million|billion)\b/g, 'one $1')
+    .replace(/\b(a|one) dozen\b/g, '12')
+    .replace(/\b(thousand|million|billion|hundred),(?=\s+(?:and\s|[a-z]+[\s-]+hundred\b))/g, '$1 ')
+    .replace(/([.!;:,])(?=\s|$)/g, ' | ')
+    .replace(/[^a-z0-9.\s?|]/g, ' ')
     .replace(/\.(?!\d)/g, ' ')
     .replace(/\?/g, ' ? ');
   const out: string[] = [];
@@ -30,22 +33,26 @@ export function normalise(raw: string): string {
     // "second", "first" and "one" are usually not numbers on their own
     const lonely = (w === 'first' || w === 'second' || w === 'one' || w === 'third') && !isNum(words[i + 1]) && !(words[i + 1] in SCALE) && words[i + 1] !== 'hundred' && words[i + 1] !== 'point';
     if (!isNum(w) || lonely) { out.push(w); i++; continue; }
-    let total = 0, cur = 0, seen = false;
+    // room: only something smaller may follow, so "forty thousand, one thousand" stays two numbers
+    let total = 0, cur = 0, room = Infinity, scale = Infinity, from = i, base = 0;
     while (i < words.length) {
-      const x = words[i];
-      if (/^\d+(\.\d+)?$/.test(x)) { if (seen && cur % 100 !== 0) break; cur += parseFloat(x); }
-      else if (x in TENS) { if (seen && cur % 100 !== 0) break; cur += TENS[x]; }
-      else if (x in UNITS) { if (seen && cur % 10 !== 0) break; cur += UNITS[x]; }
-      else if (x === 'hundred' && seen) cur = (cur || 1) * 100;
-      else if (x in SCALE && seen) { total += (cur || 1) * SCALE[x]; cur = 0; }
-      else if (x === 'point' && seen && isNum(words[i + 1])) { cur = parseFloat(`${cur}.${UNITS[words[i + 1]] ?? words[i + 1]}`); i++; }
-      else if (x === 'and' && seen && isNum(words[i + 1]) && (cur % 100 === 0)) { i++; continue; }
+      const x = words[i], v = /^\d+(\.\d+)?$/.test(x) ? parseFloat(x) : TENS[x] ?? UNITS[x];
+      if (v !== undefined) {
+        if (v >= room) break;
+        if (cur === 0) { from = i; base = total; }
+        cur += v; room = x in TENS ? 10 : 1;
+      } else if (x === 'hundred' && cur > 0 && cur < 100) { cur *= 100; room = 100; }
+      else if (x in SCALE && cur > 0) {
+        if (SCALE[x] >= scale) { i = from; total = base; cur = 0; break; }
+        total += cur * SCALE[x]; cur = 0; scale = room = SCALE[x];
+      } else if (x === 'point' && cur > 0 && isNum(words[i + 1])) { cur = parseFloat(`${cur}.${UNITS[words[i + 1]] ?? words[i + 1]}`); room = 1; i++; }
+      else if (x === 'and' && room > 10 && room < Infinity && isNum(words[i + 1]) && (TENS[words[i + 1]] ?? UNITS[words[i + 1]] ?? Number(words[i + 1])) < room) { i++; continue; }
       else break;
-      seen = true; i++;
+      i++;
     }
     out.push(String(+(total + cur).toFixed(4)));
   }
-  s = out.join(' ');
+  s = out.filter((w) => w !== '|').join(' ');
   return s;
 }
 

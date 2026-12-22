@@ -34,8 +34,18 @@ if 'bake' in STEPS:
     hidden = [o for o in bpy.data.objects if o.get('nobake')]
     for o in hidden: o.hide_render = True
     glb0 = os.path.join(K.WORLD, 'boardroom.glb')
+    # Cups leave the table during a sip: they throw half a shadow, so the saucer looks right with and without them
+    swaps = []
+    for n, o in SEP.items():
+        if not n.startswith('cup.'): continue
+        for k, m in enumerate(o.data.materials):
+            if m.name.startswith(('glass', 'crystal')): continue
+            q = m.copy(); nt = q.node_tree; lp = nt.nodes.new('ShaderNodeLightPath'); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); mx = nt.nodes.new('ShaderNodeMixShader'); a = nt.nodes.new('ShaderNodeMath'); a.operation = 'MAXIMUM'; h = nt.nodes.new('ShaderNodeMath'); h.operation = 'MULTIPLY'; h.inputs[1].default_value = .5
+            nt.links.new(lp.outputs['Is Shadow Ray'], a.inputs[0]); nt.links.new(lp.outputs['Is Diffuse Ray'], a.inputs[1]); nt.links.new(a.outputs[0], h.inputs[0]); nt.links.new(h.outputs[0], mx.inputs[0])
+            nt.links.new(nt.nodes['Principled BSDF'].outputs[0], mx.inputs[1]); nt.links.new(tr.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], nt.nodes['Material Output'].inputs[0]); o.data.materials[k] = q; swaps.append((o, k, m))
     files = K.bake_layers(baked, 'boardroom', ('warm', 'cool', 'screen'), res, int(OPT.get('samples', 96)), out=OUT, bounces=int(OPT.get('bounces', 5)))
     for o in hidden: o.hide_render = False
+    for o, k, m in swaps: o.data.materials[k] = m
 K.set_layer({'warm', 'cool', 'screen'})
 VIEWS = lights.VIEWS
 sl = SEP['screen.slide']; keep = sl.data.materials[0]

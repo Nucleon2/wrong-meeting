@@ -21,9 +21,14 @@ export class Answer implements AnswerSession {
   private born = performance.now();
   private tick: number;
   private hint: HTMLElement | null = null;
+  private frozen = false;
+  private pending: string | null = null;
+  /** a lone 1..4 is a move, unless the question is asking for a number */
+  private numeric: boolean;
 
   constructor(opts: Opts, private onClose: () => void) {
     const head = el('div', 'wm-q', el('b', '', `${NAMES[opts.exec]} asks`), el('span', '', opts.question), this.silenceText);
+    this.numeric = /how many|how much|how long|\bwhen\b|what year|\bcost|\bprice|\bspend|\btotal|percent/i.test(opts.question);
     this.input.rows = 1;
     this.input.maxLength = 600;
     this.input.placeholder = touch() ? 'Tap and say something.' : 'Just start typing. Enter to say it.';
@@ -39,7 +44,9 @@ export class Answer implements AnswerSession {
 
     const row = el('div', 'wm-line', this.input);
     if (opts.mic) {
-      this.micBtn = button('wm-mic', el('span', '', 'Mic'), () => this.toggleMic());
+      this.micBtn = button('wm-mic', micIcon(), () => this.toggleMic());
+      this.micBtn.append(el('span', '', 'Mic'));
+      this.micBtn.setAttribute('aria-label', 'Microphone');
       this.micBtn.title = 'Speak your answer (Alt+M)';
       this.micBtn.setAttribute('aria-pressed', 'false');
       this.micBtn.append(el('span', 'wm-level', this.meter));
@@ -49,7 +56,8 @@ export class Answer implements AnswerSession {
 
     const moves = el('div', 'wm-moves');
     MOVES.forEach((m, i) => {
-      const b = button('wm-move', el('kbd', '', String(i + 1)), () => this.move(m.id));
+      const b = button('wm-move', el('kbd', '', `F${i + 1}`), () => this.move(m.id));
+      b.title = this.numeric ? `F${i + 1}` : `F${i + 1}, or type ${i + 1} and press Enter`;
       b.append(el('b', '', m.label), el('small', '', m.hint));
       this.moveButtons.set(m.id, b);
       moves.append(b);
@@ -60,7 +68,9 @@ export class Answer implements AnswerSession {
     if (opts.firstTime) {
       this.hint = el('div', 'wm-sticky wm-help', touch()
         ? 'Type anything and send it. The four tabs are your moves.'
-        : 'Type anything, press Enter. Empty box: keys 1–4 are your moves (or Alt + number).');
+        : this.numeric
+          ? 'Type anything, press Enter. Moves: click one, or press F1–F4.'
+          : 'Type anything, press Enter. Moves: click, F1–F4, or a lone 1–4 then Enter.');
       this.root.prepend(this.hint);
       this.root.addEventListener('pointerdown', () => this.dropHint());
     }
@@ -74,7 +84,14 @@ export class Answer implements AnswerSession {
     if (!touch()) requestAnimationFrame(() => this.focus());
   }
 
-  focus() { if (!this.closed && !this.busy) this.input.focus({ preventScroll: true }); }
+  focus() { if (!this.closed && !this.busy && !this.frozen && !document.querySelector('.wm-breathe')) this.input.focus({ preventScroll: true }); }
+  freeze(on: boolean) {
+    this.frozen = on;
+    this.root.inert = on;
+    if (on) { this.input.blur(); return; }
+    if (this.pending !== null) { this.setText(this.pending); this.pending = null; }
+    this.refocus();
+  }
   private refocus() { if (!touch()) this.focus(); }
 
   private dropHint() { this.hint?.remove(); this.hint = null; }
@@ -82,10 +99,10 @@ export class Answer implements AnswerSession {
   private key = (e: KeyboardEvent) => {
     this.dropHint();
     if (this.closed || this.busy || this.root.closest('[inert]') || document.querySelector('.wm-modal, .wm-breathe')) return;
-    const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1];
-    if (n && (e.altKey || this.input.value === '') && !e.ctrlKey && !e.metaKey) {
+    const f = /^F([1-4])$/.exec(e.key)?.[1];
+    if (f && !e.altKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      if (!e.repeat) this.move(MOVES[Number(n) - 1].id);
+      if (!e.repeat) this.move(MOVES[Number(f) - 1].id);
     } else if (e.altKey && e.code === 'KeyM' && this.micBtn) {
       e.preventDefault();
       this.toggleMic();
@@ -103,7 +120,12 @@ export class Answer implements AnswerSession {
   }
   private submit() {
     const t = this.input.value.trim();
-    if (!t || this.busy || this.closed) return;
+    if (!t || this.busy || this.closed || this.frozen) return;
+    if (!this.numeric && /^[1-4]$/.test(t)) {
+      this.input.value = ''; // the digit chose a move, it is not something they said
+      this.move(MOVES[Number(t) - 1].id);
+      return;
+    }
     for (const cb of this.cbs.submit) cb(t);
   }
   private move(id: MoveId) {
@@ -129,7 +151,9 @@ export class Answer implements AnswerSession {
   on(event: keyof Events, cb: any): void { this.cbs[event].push(cb); }
 
   text() { return this.input.value; }
-  setText(text: string) { this.input.value = text; this.input.scrollTop = this.input.scrollHeight; }
+  setText(text: string) {
+    if (this.frozen) { this.pending = text; return; }
+    this.input.value = text; this.input.scrollTop = this.input.scrollHeight; }
   setMic(on: boolean) {
     this.micOn = on;
     this.micBtn?.classList.toggle('on', on);
@@ -161,4 +185,15 @@ export class Answer implements AnswerSession {
     this.root.remove();
     this.onClose();
   }
+}
+
+function micIcon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8 21h8');
+  svg.append(path);
+  return svg;
 }

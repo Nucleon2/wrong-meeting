@@ -16,7 +16,7 @@ export const MOVES = [
   { id: 'breathe', label: 'Breathe', hint: 'calm your nerves' },
   { id: 'sip', label: 'Sip water', hint: 'buy some time' },
   { id: 'askback', label: 'Ask it back', hint: 'turn it round' },
-  { id: 'own', label: 'Own it', hint: 'say you don’t know yet' },
+  { id: 'own', label: 'Own it', hint: 'admit it, honestly' },
 ] as const;
 export const clamp01 = (v: number) => Math.max(0, Math.min(1, v || 0));
 export function typing(t: EventTarget | null): boolean {

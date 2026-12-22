@@ -2,7 +2,9 @@ import type { AnswerInput, Brain, Claim, Deck, ExecId, Verdict } from '../contra
 import { cloneDeck } from '../content/index.ts';
 import { lineKey, recordingOf } from '../content/voiced.ts';
 import { writtenDeck, type DeckRequest } from './decks.ts';
-import { judgeLocally, notesOf, promiseFrom, resetLines } from './judge.ts';
+import { stillStands } from './claims.ts';
+import { followUp } from './followup.ts';
+import { judgeLocally, notesOf, promiseFrom, resetLines, steady } from './judge.ts';
 import { Mic } from './mic.ts';
 import { buildReport } from './report.ts';
 import { similarity } from './text.ts';
@@ -10,7 +12,7 @@ import { similarity } from './text.ts';
 const hasWords = (s: string) => /[\p{L}\p{N}]/u.test(s);
 const JUDGE_MS = 3400;
 const DECK_MS = 14000;
-const VOICE_MS = 3200;
+const VOICE_MS = 4000;
 
 /** adds the recorded voice to every question that has one */
 function withVoices(deck: Deck): Deck {
@@ -27,6 +29,10 @@ export function createBrain(): Brain {
   let failures = 0, restUntil = 0;
   const decks = new Map<string, Promise<Deck>>();
   const spoken = new Map<string, Promise<Blob | string | null>>();
+  /** the last two reactions, so the next one is built differently */
+  const recent: string[] = [];
+  const grades = new Map<string, Verdict['grade']>();
+  const gradeKey = (a: AnswerInput) => `${a.question.id}|${a.text.trim()}`;
   const aiUp = () => ai && Date.now() > restUntil;
   const failed = () => { if (++failures >= 2) { restUntil = Date.now() + 45000; failures = 0; } };
 
@@ -66,6 +72,34 @@ export function createBrain(): Brain {
     return job;
   }
 
+  async function decide(given: AnswerInput): Promise<Verdict> {
+    // a question built from their own words brings those words along, in case the notebook does not have them
+    const said = (given.question as { said?: Claim }).said;
+    const input = said && !given.claims.some((c) => c.id === said.id) ? { ...given, claims: [...given.claims, said] } : given;
+    let local: Verdict;
+    try { local = judgeLocally(input); } catch { local = { grade: 'shaky', reactions: [{ exec: input.question.exec, line: 'I see. Go on.', mood: 'listening' }], suspicion: 6, nerves: 4, claims: [], usedClueIds: [], why: 'They weren\'t sure what to make of that.', source: 'script' }; }
+    const quiet = !input.text.trim();
+    // silence, the last floor and a plain "own it" or "ask back" already have the right words written down
+    const written = quiet || (input.floor >= 40 && input.mode !== 'right') || (input.move === 'askback' && !!notesOf(input).give);
+    if (written || !aiUp()) return local;
+    const res = await post<{ verdict: Verdict }>('/api/meeting', slim(input, recent), JUDGE_MS);
+    let v = res?.verdict;
+    if (!v?.reactions?.length) return local;
+    // The live judge decides whether a story changed. But if every fact of the old one is in the new one, it did not.
+    const old = input.claims.find((c) => c.id === (v!.contradiction?.claimId ?? notesOf(input).aboutClaim));
+    if (old && (v.contradiction || v.grade === 'busted') && stillStands(old, input.text)) v = steady(input, old, v.claims);
+    else if (v.contradiction && !old) { delete v.contradiction; v.grade = 'shaky'; v.suspicion = 8; v.nerves = 5; }
+    // A committed answer never gets thrown out just because the model wanted a different one.
+    if (v.grade === 'busted' && local.grade === 'smooth' && !v.contradiction) { v.grade = 'shaky'; v.suspicion = 8; v.nerves = 5; v.reactions[0].mood = 'neutral'; }
+    if (input.move === 'own' && !input.ownUsed && !v.claims.some((c) => c.kind === 'promise')) v.claims = [promiseFrom(input, notesOf(input)), ...v.claims].slice(0, 2);
+    // the local reading of the notebook is exact, so it fills in what the model leaves out
+    if (!v.claims.length && local.claims.length) v.claims = local.claims;
+    if (old && v.grade === 'smooth' && notesOf(input).aboutClaim === old.id && !v.claims.some((c) => c.id === old.id)) v.claims = [...v.claims, { ...old, status: 'kept' }];
+    v.usedClueIds = [...new Set([...v.usedClueIds, ...local.usedClueIds])];
+    void speakLine(v.reactions[0].exec, v.reactions[0].line);
+    return v;
+  }
+
   return {
     async init() {
       resetLines();
@@ -102,25 +136,20 @@ export function createBrain(): Brain {
       const late = (await mic.late()).trim();
       if (late && (!hasWords(input.text) || (late.length > input.text.length && similarity(late.slice(0, input.text.length), input.text) > 0.6))) input.text = late;
       else if (!hasWords(input.text)) input.text = '';
-      let local: Verdict;
-      try { local = judgeLocally(input); } catch { local = { grade: 'shaky', reactions: [{ exec: input.question.exec, line: 'I see. Go on.', mood: 'listening' }], suspicion: 6, nerves: 4, claims: [], usedClueIds: [], why: 'They weren\'t sure what to make of that.', source: 'script' }; }
-      const quiet = !input.text.trim();
-      // silence, the last floor and a plain "own it" or "ask back" already have the right words written down
-      const written = quiet || (input.floor >= 40 && input.mode !== 'right') || (input.move === 'askback' && !!notesOf(input).give);
-      if (written || !aiUp()) return local;
-      const res = await post<{ verdict: Verdict }>('/api/meeting', slim(input), JUDGE_MS);
-      const v = res?.verdict;
-      if (!v?.reactions?.length) return local;
-      // The notebook is checked word by word here. If you contradicted yourself and the model let it go, it does not go.
-      if (local.contradiction && !v.contradiction) return local;
-      // A committed answer never gets thrown out just because the model wanted a different one.
-      if (v.grade === 'busted' && local.grade === 'smooth' && !v.contradiction) { v.grade = 'shaky'; v.suspicion = 8; v.nerves = 5; v.reactions[0].mood = 'neutral'; }
-      if (input.move === 'own' && !input.ownUsed && !v.claims.some((c) => c.kind === 'promise')) v.claims = [promiseFrom(input, notesOf(input)), ...v.claims].slice(0, 2);
-      // the local reading of the notebook is exact, so it fills in what the model leaves out
-      if (!v.claims.length && local.claims.length) v.claims = local.claims;
-      v.usedClueIds = [...new Set([...v.usedClueIds, ...local.usedClueIds])];
-      void speakLine(v.reactions[0].exec, v.reactions[0].line);
+      const v = await decide(input);
+      grades.set(gradeKey(input), v.grade);
+      if (v.reactions[0]) recent.push(v.reactions[0].line);
+      if (recent.length > 2) recent.shift();
       return v;
+    },
+
+    followUp(req) {
+      try {
+        const q = followUp(req);
+        // it was written a second ago, so its voice starts now
+        if (q) void speakLine(q.exec, q.text);
+        return q;
+      } catch { return null; }
     },
 
     voice(exec, text, file) {
@@ -135,13 +164,13 @@ export function createBrain(): Brain {
       level: () => mic.level(),
     },
 
-    async report(answers) { return buildReport(answers, (a) => mic.measured(a.text)); },
+    async report(answers) { return buildReport(answers, (a) => mic.measured(a.text), (a) => grades.get(gradeKey(a))); },
   };
 }
 
 /** Only what the judge needs travels to the server. */
 const seconds = (n: number) => (Number.isFinite(n) ? Math.min(600, Math.max(-1, Math.round(n))) : -1);
-export function slim(input: AnswerInput): unknown {
+export function slim(input: AnswerInput, recent: string[] = []): unknown {
   const n = notesOf(input);
   const claim = (c: Claim) => ({ id: c.id, text: c.text.slice(0, 140), topic: c.topic.slice(0, 60), value: c.value.slice(0, 60), kind: c.kind, floor: c.floor });
   return {
@@ -152,6 +181,6 @@ export function slim(input: AnswerInput): unknown {
     text: input.text.slice(0, 700), secondsToStart: seconds(input.secondsToStart), secondsTotal: seconds(input.secondsTotal),
     claims: input.claims.filter((c) => c.status !== 'contradicted').slice(-10).map(claim),
     clues: input.clues.slice(0, 5).map((c) => ({ id: c.id, note: c.note.slice(0, 160) })),
-    needsClue: input.question.clueId, history: input.history.slice(-3).map((h) => ({ q: h.question.slice(0, 140), a: h.answer.slice(0, 160), g: h.grade })),
+    needsClue: input.question.clueId, recent: recent.slice(-2).map((l) => l.slice(0, 200)), history: input.history.slice(-3).map((h) => ({ q: h.question.slice(0, 140), a: h.answer.slice(0, 160), g: h.grade })),
   };
 }

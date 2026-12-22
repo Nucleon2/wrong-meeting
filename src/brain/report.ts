@@ -1,11 +1,11 @@
-import type { AnswerInput, SpeechReport } from '../contracts.ts';
-import { buzzIn, FILLERS, hedgesIn, normalise, numbersIn, wordsOf } from './text.ts';
+import type { AnswerInput, Grade, SpeechReport } from '../contracts.ts';
+import { buzzIn, FILLERS, hedgesIn, normalise, numbersIn, ownsUp, wordsOf } from './text.ts';
 
 /** What the microphone really measured for one spoken answer. */
 export interface Spoken { text: string; speakingSeconds: number; longestPause: number | null; words: number }
 
 /** Only things that were measured. Anything we could not measure is null. */
-export function buildReport(answers: AnswerInput[], spokenFor: (a: AnswerInput) => Spoken | undefined): SpeechReport {
+export function buildReport(answers: AnswerInput[], spokenFor: (a: AnswerInput) => Spoken | undefined, gradeFor: (a: AnswerInput) => Grade | undefined = () => undefined): SpeechReport {
   const given = answers.filter((a) => a.move !== 'askback');
   const said = given.filter((a) => a.text.trim());
   const spoken = said.map((a) => ({ a, s: spokenFor(a) })).filter((x): x is { a: AnswerInput; s: Spoken } => !!x.s);
@@ -32,7 +32,8 @@ export function buildReport(answers: AnswerInput[], spokenFor: (a: AnswerInput) 
   // strongest and weakest, from the words themselves
   const rate = (a: AnswerInput) => {
     const n = normalise(a.text), c = wordsOf(n).length;
-    return numbersIn(n).length * 0.6 + (/\b(because|so that|for example|for instance|when i|last year)\b/.test(n) ? 1 : 0) + (c >= 12 && c <= 80 ? 1 : c < 5 ? -1 : 0) - hedgesIn(n).length * 0.4 - buzzIn(n).length * 0.5;
+    return numbersIn(n).length * 0.6 + (/\b(because|so that|for example|for instance|when i|last year)\b/.test(n) ? 1 : 0) + (c >= 12 && c <= 80 ? 1 : c < 5 ? -1 : 0) - hedgesIn(n).length * 0.4 - buzzIn(n).length * 0.5 - (ownsUp(a.text) ? 1 : 0)
+      + ({ smooth: 2, shaky: 0, busted: -2 } as const)[gradeFor(a) ?? 'shaky'];
   };
   const ranked = [...said].sort((a, b) => rate(b) - rate(a));
   const notes: string[] = [];
@@ -53,6 +54,8 @@ export function buildReport(answers: AnswerInput[], spokenFor: (a: AnswerInput) 
   if (!notes.length) notes.push(said.length ? 'Clear, direct and about the right length. Do it once more out loud, standing up.' : 'There was nothing to measure this time. Say one sentence, even a bad one, and it gets easier.');
   return {
     answers: said.length, unanswered, spokenAnswers: spoken.length, wordsPerMinute: wpm, fillers, longestPause, averageStart, notes: notes.slice(0, 3),
-    ...(ranked.length >= 2 ? { strongest: ranked[0].question.text, weakest: ranked[ranked.length - 1].question.text } : {}),
+    // the best moment is something they said, word for word, not something they were asked
+    ...(ranked.length ? { strongest: ranked[0].text } : {}),
+    ...(ranked.length >= 2 ? { weakest: ranked[ranked.length - 1].question.text } : {}),
   };
 }

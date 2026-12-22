@@ -3,7 +3,7 @@ import math
 from math import sin, cos, pi
 import kit as K
 from mathutils import Vector
-SCR = Vector((-2.95, 7.9, 1.75)); ANG = 22.0; PROJ = Vector((1.9, 3.2, 2.78)); PEND = (2.92, 4.6, 6.28); RIM = 2.27
+SCR = Vector((-2.91, 7.9, 1.98)); ANG = 22.0; PROJ = Vector((1.9, 3.2, 2.78)); PEND = (2.92, 4.6, 6.28); RIM = 2.27
 sn = (sin(math.radians(ANG)), -cos(math.radians(ANG)), 0)   # screen normal
 # name: (position, target, vertical fov) in Blender coords
 VIEWS = {'hero': ((-.62, .12, 1.62), (.12, 6.2, 1.10), 44), 'player': ((0, 1.35, 1.28), (0, 7.7, 1.22), 50), 'door': ((0, -3.2, 1.6), (0, 6, 1.35), 40),
@@ -45,6 +45,7 @@ def screen(c):
     for x in (-1.645, 1.645): add(K.rbox(f'scr.s{x}', (.07, .055, 1.9), at(x, .003, SCR.z), 'walnut', .01, 3, rot, grain='z'))
     for x in (-1.05, 1.05):
         add(K.tube(f'scr.leg{x}', [at(x, .07, .03), at(x, .07, 2.5)], .016, 'brass', 12)); add(K.rbox(f'scr.foot{x}', (.07, .62, .035), at(x, .05, .032), 'walnut', .012, 3, rot, grain='y'))
+    add(K.rbox('scr.bar', (2.1, .028, .055), at(0, .07, .46), 'walnut', .008, 2, rot, grain='x'))
 def projector(c):
     p = PROJ; d = (SCR-p).normalized(); add = c.add; yaw = math.degrees(math.atan2(-d.x, d.y))
     R = lambda x, y, z: (p.x+x*cos(math.radians(yaw))-y*sin(math.radians(yaw)), p.y+x*sin(math.radians(yaw))+y*cos(math.radians(yaw)), p.z+z); rot = (0, 0, yaw)

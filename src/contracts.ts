@@ -157,6 +157,11 @@ export interface Brain {
   getDeck(req: { mode: ModeId; floor: number; seed: number; claims: Claim[]; topic?: string; usedDeckIds: string[] }): Promise<Deck>;
   /** Never rejects: falls back to the local judge. */
   judge(input: AnswerInput): Promise<Verdict>;
+  /**
+   * A question about something they said earlier in THIS meeting, quoting it word for word, or null if nothing is worth quoting.
+   * Used for the last question on floor 12 and in the Daily, so everybody meets their own words within two minutes.
+   */
+  followUp(req: { mode: ModeId; floor: number; seed: number; claims: Claim[]; answers: RunSummary['answers']; taken: ExecId[]; slide: number }): Question | null;
   /** Audio for a line, or null when there is none. Never rejects. */
   voice(exec: ExecId, text: string, recorded?: string): Promise<Blob | string | null>;
   mic: {
@@ -191,7 +196,8 @@ export interface Engine {
 
   setSlide(canvas: HTMLCanvasElement): void;
   setPaper(id: HotspotId, canvas: HTMLCanvasElement | null): void;
-  setHotspots(ids: HotspotId[]): void;
+  /** ids can be used; the ones in `bright` also glint from across the room */
+  setHotspots(ids: HotspotId[], bright?: HotspotId[]): void;
   /** Object3D that seats/anchors refer to, e.g. "seat.marjorie" */
   anchor(name: string): Object3D | null;
   /** register a puppet so it gets character light, shadows and depth of field focus */
@@ -264,6 +270,8 @@ export interface RunSummary {
   claims: Claim[];
   /** set when caught: written from their own words */
   caughtBecause?: string;
+  /** the player's own best answer of the run, for the result cards */
+  bestLine?: string;
   caughtBy?: ExecId;
   suspicion: number;
 }
@@ -281,6 +289,10 @@ export interface Ui {
   setFloor(floor: number, jobTitle: string): void;
   /** seconds left before the meeting, or null */
   setClock(seconds: number | null, label?: string): void;
+  /** one line that stays under the clock while exploring, e.g. "Clues 1 of 3, then sit down"; null hides it */
+  setGoal(text: string | null): void;
+  /** "Leave the building" in Settings; only offered while a run is on */
+  onLeave(cb: () => void): void;
   /** interaction prompt, e.g. "E  Read the printer page" */
   prompt(text: string | null): void;
   /** short line of story or guidance */
@@ -289,7 +301,7 @@ export interface Ui {
 
   answer(opts: { exec: ExecId; question: string; mic: boolean; seconds: number; moves: { id: MoveId; available: boolean }[]; firstTime: boolean }): AnswerSession;
   /** the breathing ring; resolves with how well they followed it, 0..1. onPhase fires as each breath starts */
-  breathe(onPhase?: (phase: 'in' | 'out') => void): Promise<number>;
+  breathe(onPhase?: (phase: 'in' | 'out') => void, rounds?: number): Promise<number>;
 
   /** rubber stamp after an answer, with the one-line reason */
   stamp(grade: Grade, why: string): void;
@@ -305,7 +317,8 @@ export interface Ui {
   inspect(clue: Clue, paper: HTMLCanvasElement): Promise<void>;
 
   premise(deck: Deck, floor: number): Promise<void>;
-  caught(s: RunSummary): Promise<'retry' | 'title'>;
+  /** 'floor' = try this floor again (the main button when floor > 12), 'retry' = a new climb from floor 12 */
+  caught(s: RunSummary): Promise<'floor' | 'retry' | 'title'>;
   promoted(s: RunSummary, nextFloor: number): Promise<'up' | 'title'>;
   ending(s: RunSummary): Promise<'retry' | 'title'>;
   dailyResult(s: RunSummary, info: { dailyNumber: number; streak: number }): Promise<'title'>;

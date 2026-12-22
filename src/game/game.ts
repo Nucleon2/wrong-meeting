@@ -2,7 +2,7 @@ import type { ModeId } from '../contracts';
 import { EXECS } from '../contracts';
 import { JOB_TITLES } from '../content';
 import { DAILY_FLOOR, FLOORS, RIGHT_FLOOR, type FloorPlan } from './floors';
-import { Run, hooks } from './run';
+import { Run, hooks, type Carry } from './run';
 import { load, save, today } from './save';
 import { Talk, wait, type Parts } from './talk';
 
@@ -28,6 +28,7 @@ export class Game {
     addEventListener('pointerdown', () => void audio.unlock(), { once: true });
     addEventListener('keydown', () => void audio.unlock(), { once: true });
 
+    ui.onLeave(() => { void ui.fade(1, 0.3).then(() => location.assign(location.pathname)); });
     let again: { mode: ModeId; topic?: string } | null = null;
     const direct = params.get('mode') as ModeId | null;
     if (direct) again = { mode: direct, topic: params.get('topic') ?? undefined };
@@ -55,7 +56,7 @@ export class Game {
     return choice;
   }
 
-  private async play(mode: ModeId, topic?: string): Promise<'retry' | 'title'> {
+  private async play(mode: ModeId, topic?: string, resume?: { from: number; carry: Carry }): Promise<'retry' | 'title'> {
     const { ui, engine, audio } = this.p;
     const s = load(), d = today();
     save({ runs: s.runs + 1 });
@@ -63,15 +64,22 @@ export class Game {
     const run = (this.run = new Run(this.p, this.talk, { mode, seed, topic, firstTime: !s.seenIntro }));
     try {
       if (mode === 'climb') {
-        const from = Math.max(0, FLOORS.findIndex((f) => f.floor === Number(params.get('floor'))));
+        const from = resume?.from ?? Math.max(0, FLOORS.findIndex((f) => f.floor === Number(params.get('floor'))));
+        if (resume) run.restore(resume.carry);
         for (let i = from; i < FLOORS.length; i++) {
           run.floorIndex = i;
-          const plan = FLOORS[i];
+          const plan = FLOORS[i], carry = run.snapshot();
           const { ok, deck } = await this.floor(run, plan, i === from ? 1 : FLOORS[i - 1].floor);
           const best = Math.max(load().bestFloor, plan.floor);
           save({ bestFloor: best, seenIntro: true });
           const sum = run.summary(plan, deck, best);
-          if (!ok) { this.state = 'caught'; return await ui.caught(sum); }
+          if (!ok) {
+            this.state = 'caught';
+            const next = await ui.caught(sum);
+            if (next !== 'floor') return next;
+            run.dispose(); await ui.fade(1, 0.4);
+            return await this.play(mode, topic, { from: i, carry });
+          }
           if (plan.floor === 40) { this.state = 'ending'; await run.endingScene(); ui.hud({}); return await ui.ending(sum); }
           audio.music('promoted'); audio.play('sting.promoted');
           run.jobTitle = sum.jobTitle = JOB_TITLES[Math.min(JOB_TITLES.length - 1, (i + 1) * 4 - 1 - (seed % 3))] ?? run.jobTitle;
@@ -105,6 +113,7 @@ export class Game {
     audio.setWeather(plan.theme.weather); audio.setZone('lift'); audio.music('none');
     void engine.openBoardroom(false); cast.setPresent(EXECS);
     ui.setFloor(plan.floor, run.jobTitle); ui.hud({});
+    void deckReady.then((deck) => run.showSlide(deck, 0, true));
     void ui.fade(0, 0.8);
     audio.play('lift.ride');
     const riding = engine.lift.ride(from, plan.floor, 6);

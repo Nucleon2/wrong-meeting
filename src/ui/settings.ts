@@ -20,7 +20,7 @@ export class SettingsStore {
     for (const cb of this.cbs) cb(this.value);
   }
   /** The form itself: a facilities request slip. */
-  form(close: () => void): HTMLElement {
+  form(close: () => void, leave?: () => void): HTMLElement {
     const s = this.value;
     const row = (label: string, ctl: HTMLElement) => el('label', 'wm-row', el('span', '', label), ctl);
     const range = (k: 'volume' | 'music') => {
@@ -43,6 +43,7 @@ export class SettingsStore {
       row('Volume', range('volume')), row('Music', range('music')), row('Spoken voices', check('voices')),
       row('Captions', check('captions')), row('Reduced motion', check('reducedMotion')),
       row('Picture quality', q), row('Microphone', check('mic')),
-      button('wm-btn', keyed('Done', 'Esc'), close));
+      button('wm-btn', keyed('Done', 'Esc'), close),
+      leave ? button('wm-btn ghost', 'Leave the building', leave) : '');
   }
 }

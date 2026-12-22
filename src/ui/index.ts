@@ -8,7 +8,7 @@ import '@fontsource/courier-prime/400.css';
 import '@fontsource/courier-prime/700.css';
 import '@fontsource/libre-caslon-display/400.css';
 import './style.css';
-import type { Ui, Speaker, Grade } from '../contracts';
+import type { Ui, Speaker } from '../contracts';
 import { el, button, NAMES, clamp01, keyed, touch } from './dom';
 import { SettingsStore } from './settings';
 import { Notebook } from './notebook';
@@ -19,7 +19,7 @@ import { modal, titleScreen, inspectScreen, premiseScreen, caughtScreen, promote
 import { drawSlide } from './slides';
 import { drawPaper } from './papers';
 
-export function createUi(): Ui & { stamp(grade: Grade, why: string): void } {
+export function createUi(): Ui {
   const settings = new SettingsStore();
   const root = el('div', 'wm');
   const fadeLayer = el('div', 'wm-fade');
@@ -46,13 +46,15 @@ export function createUi(): Ui & { stamp(grade: Grade, why: string): void } {
   stampBox.hidden = true;
   let stampTimer = 0;
   let sayTimer = 0;
+  let inRun = false;
+  const leave: (() => void)[] = [];
   let captionText: [Speaker | null, string] = [null, ''];
 
   function openSettings() {
     if (settingsOpen) return;
     const before = document.activeElement as HTMLElement | null;
     const m = modal<void>(screens, 'wm-settingsmodal', (done) => ({
-      node: [settings.form(() => done())],
+      node: [settings.form(() => done(), inRun && leave.length ? () => { done(); for (const cb of leave) cb(); } : undefined)],
       keys: (e) => { if (e.key === 'Escape') { e.preventDefault(); done(); } },
     }));
     settingsOpen = m;
@@ -118,23 +120,26 @@ export function createUi(): Ui & { stamp(grade: Grade, why: string): void } {
 
     title(data) {
       title?.close();
+      inRun = false;
       loadingBox.hidden = true;
       game.hidden = true;
       notebook.toggle(false);
       title = titleScreen(screens, data, openSettings);
       const p = title.promise;
-      void p.then(() => { game.hidden = false; title = null; });
+      void p.then(() => { game.hidden = false; title = null; inRun = true; });
       return p;
     },
     hideTitle() {
       // the game may leave the title without a choice (deep links, capture)
       title?.close();
       title = null;
+      inRun = true;
       game.hidden = false;
     },
 
     hud(parts) {
       hud.show(parts);
+      if (Object.values(parts).some(Boolean)) inRun = true; // deep links skip the title
       if (parts.notebook !== undefined) {
         notebook.tab.hidden = !parts.notebook;
         if (!parts.notebook) notebook.toggle(false);
@@ -145,6 +150,8 @@ export function createUi(): Ui & { stamp(grade: Grade, why: string): void } {
     setSuspicion(v) { hud.setSuspicion(v); },
     setFloor(floor, jobTitle) { hud.setFloor(floor, jobTitle); },
     setClock(seconds, label) { hud.setClock(seconds, label); },
+    setGoal(text) { hud.setGoal(text); },
+    onLeave(cb) { leave.push(cb); },
     prompt(text) {
       promptBox.hidden = !text;
       if (!text) return;
@@ -167,9 +174,12 @@ export function createUi(): Ui & { stamp(grade: Grade, why: string): void } {
       lower.append(a.root);
       return a;
     },
-    breathe(onPhase?: (phase: 'in' | 'out') => void) {
+    breathe(onPhase?: (phase: 'in' | 'out') => void, rounds = 2) {
       notebook.toggle(false);
-      return breatheRing(root, settings.value.reducedMotion, (p) => onPhase?.(p)).then((v) => { answer?.focus(); return v; });
+      // the box holds still while they breathe: no focus, no keys, no changes
+      const ring = breatheRing(root, settings.value.reducedMotion, (p) => onPhase?.(p), rounds);
+      answer?.freeze(true);
+      return ring.then((v) => { answer?.freeze(false); return v; });
     },
 
     notebook: {

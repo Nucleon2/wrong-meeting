@@ -21,7 +21,7 @@ export class Talk {
     if (!this.voices.has(key)) this.voices.set(key, this.p.brain.voice(exec, text, recorded).catch(() => null));
     return this.voices.get(key)!;
   }
-  async say(exec: ExecId, text: string, mood: Mood, opts: { recorded?: string; hold?: boolean; skippable?: boolean } = {}) {
+  async say(exec: ExecId, text: string, mood: Mood, opts: { recorded?: string; hold?: boolean; skippable?: boolean; began?: () => void } = {}) {
     const { engine, cast, ui, audio } = this.p;
     cast.setMood(exec, mood);
     cast.look(exec, 'player');
@@ -31,6 +31,7 @@ export class Talk {
     ui.caption(exec, text);
     const voice = await audio.speak(exec, { text, src }).catch(() => null);
     const ms = voice?.durationMs ?? 900 + text.length * 55;
+    opts.began?.();
     const mouth = cast.speak(exec, { text, durationMs: ms, level: voice ? () => voice.level() : undefined });
     await Promise.race([
       voice ? voice.done : wait(ms), wait(ms + 1500),
@@ -39,6 +40,16 @@ export class Talk {
     this.skip = null;
     voice?.stop(); mouth.stop();
     if (!opts.hold) { await wait(260); ui.caption(null, ''); }
+  }
+  /** Cuts the current line short. */
+  hush() { this.skip?.(); }
+  /** Asks a question and comes back early, so the answer can start while the last words are still in the air. */
+  async ask(exec: ExecId, text: string, mood: Mood, recorded?: string): Promise<{ done: Promise<void> }> {
+    let began!: () => void;
+    const start = new Promise<void>((r) => (began = r));
+    const done = this.say(exec, text, mood, { recorded, hold: true, began });
+    await Promise.race([start.then(() => wait(1700)), done]);
+    return { done };
   }
   /** Somebody without a puppet: the narrator, or Harlow in the doorway behind you. */
   async offstage(speaker: Speaker, text: string, recorded?: string) {

@@ -133,7 +133,7 @@ export function inspectScreen(host: HTMLElement, clue: Clue, paper: HTMLCanvasEl
 
 export function premiseScreen(host: HTMLElement, deck: Deck, floor: number) {
   // long enough to read, short enough to live inside the lift ride
-  const words = `${deck.youAre} ${deck.premise}`.split(/\s+/).length;
+  const words = `${deck.youAre} ${deck.premise} Say anything. Then stick to it.`.split(/\s+/).length;
   const ms = Math.min(7500, Math.max(4000, words * 230));
   return modal<void>(host, 'wm-premise', (done) => {
     const ok = button('wm-btn', keyed('Skip', 'Enter'), () => done());
@@ -146,6 +146,7 @@ export function premiseScreen(host: HTMLElement, deck: Deck, floor: number) {
         el('small', '', 'They think you are'),
         el('h2', '', deck.youAre),
         el('p', '', deck.premise),
+        el('strong', 'wm-rule', el('span', '', 'Say anything.'), ' ', el('span', '', 'Then stick to it.')),
         el('div', 'wm-memofoot', el('span', '', deck.title), ok), left)],
       keys: (e) => { if (enter(e) || e.key === 'Escape') { e.preventDefault(); done(); } },
       focus: ok,
@@ -154,17 +155,34 @@ export function premiseScreen(host: HTMLElement, deck: Deck, floor: number) {
 }
 
 const GRADE = { smooth: 'Smooth', shaky: 'Shaky', busted: 'Busted' } as const;
+/** what they said; an empty answer that was not a bust is the "Own it" move */
+const said = (a: RunSummary['answers'][number]) => (a.answer ? `“${a.answer}”` : a.grade === 'busted' ? '(you said nothing)' : '“I don’t know. I’ll find out.”');
+const bestLine = (s: RunSummary) => (s.bestLine ? el('blockquote', 'wm-best', el('small', '', 'Your best line:'), `“${s.bestLine}”`) : null);
+function copyButton(label: string, text: string) {
+  const b = button('wm-btn ghost wm-copy', label, () => {
+    const fail = () => { b.after(el('pre', 'wm-copytext', text)); b.remove(); };
+    if (!navigator.clipboard) return fail();
+    navigator.clipboard.writeText(text).then(() => { b.textContent = 'Copied'; }, fail);
+  });
+  return b;
+}
+const resultText = (s: RunSummary, how: string) =>
+  [`Wrong Meeting: ${how} floor ${s.floor}.`, s.bestLine ? `My best line: “${s.bestLine}”` : '', 'https://wrong-meeting.vercel.app'].filter(Boolean).join('\n');
 function answersList(s: RunSummary) {
   return el('ol', 'wm-answers', ...s.answers.map((a) => el('li', a.grade,
     el('div', 'wm-qline', el('b', '', `${NAMES[a.exec]}:`), ` ${a.question}`),
-    el('div', 'wm-aline', a.answer ? `“${a.answer}”` : '(you said nothing)'),
+    el('div', 'wm-aline', said(a)),
     el('div', 'wm-why', el('mark', '', GRADE[a.grade]), ` ${a.why}`))));
 }
 
-function twoWay<T>(host: HTMLElement, cls: string, body: Node[], first: [string, T], second: [string, T] | null, onOpen?: () => void) {
+function twoWay<T>(host: HTMLElement, cls: string, body: Node[], first: [string, T], second: [string, T] | null, onOpen?: () => void, extra: { middle?: [string, T]; also?: HTMLElement } = {}) {
   return modal<T>(host, cls, (done) => {
     const a = button('wm-btn big', keyed(first[0], 'Enter'), () => done(first[1]));
-    const actions = el('div', 'wm-actions', a, second ? button('wm-btn ghost', second[0], () => done(second[1])) : null);
+    const { middle, also } = extra;
+    const actions = el('div', 'wm-actions', a,
+      middle ? button('wm-btn ghost', middle[0], () => done(middle[1])) : null,
+      second ? button('wm-btn ghost', second[0], () => done(second[1])) : null,
+      also ?? null);
     return {
       node: [...body, actions],
       keys: (e) => {
@@ -178,13 +196,16 @@ function twoWay<T>(host: HTMLElement, cls: string, body: Node[], first: [string,
 
 export function caughtScreen(host: HTMLElement, s: RunSummary) {
   const who: ExecId | undefined = s.caughtBy;
-  return twoWay<'retry' | 'title'>(host, 'wm-result wm-caught', [el('div', 'wm-paper wm-report',
+  const again = s.floor > 12;
+  return twoWay<'floor' | 'retry' | 'title'>(host, 'wm-result wm-caught', [el('div', 'wm-paper wm-report',
     el('div', 'wm-formhead', el('b', '', 'Incident report'), el('span', '', 'Pell Building security')),
     el('p', 'typed', `The visitor badged “J. Harlow” was walked out of “${s.deckTitle}”${who ? ` after a question from ${NAMES[who]}` : ''}.`),
     el('p', 'reason', s.caughtBecause ?? 'The visitor could not account for themselves.'),
     el('div', 'wm-floors', el('span', '', 'Floor reached ', el('b', '', String(s.floor))), el('span', '', 'Best ', el('b', '', String(Math.max(s.bestFloor, s.floor))))),
+    bestLine(s),
     answersList(s),
-    el('div', 'wm-stamp', 'Removed'))], ['Try again', 'retry'], [keyed('Front desk', 'Esc'), 'title']);
+    el('div', 'wm-stamp', 'Removed'))], again ? [`Try floor ${s.floor} again`, 'floor'] : ['Try again', 'retry'], [keyed('Front desk', 'Esc'), 'title'], undefined,
+    { middle: again ? ['New climb from 12', 'retry'] : undefined, also: copyButton('Copy result', resultText(s, 'walked out on')) });
 }
 
 const LIFT = [12, 21, 30, 36, 40];
@@ -208,6 +229,7 @@ export function promotedScreen(host: HTMLElement, s: RunSummary, nextFloor: numb
       el('p', '', 'Effective immediately, you are our new'),
       el('h2', '', s.jobTitle),
       el('p', 'small', 'Nobody has checked whether this is a real job.'),
+      bestLine(s),
       answersList(s)))], [`Ride to floor ${nextFloor}`, 'up'], [keyed('Leave the building', 'Esc'), 'title']);
   // the indicator counts up, then the next button lights
   const t0 = performance.now() + 500;
@@ -227,7 +249,9 @@ export function endingScreen(host: HTMLElement, s: RunSummary) {
     el('p', '', 'Marjorie, Dale, Anika, Colin and the real J. Harlow are all making it up as they go. They have been for years. You were never the only one.'),
     el('p', '', 'Next time your mind goes blank: breathe out slowly, say what you do know, and say you’ll find out the rest.'),
     el('p', 'small', `Your final title: ${s.jobTitle}`),
-    answersList(s))], ['Climb again', 'retry'], [keyed('Back to the front desk', 'Esc'), 'title']);
+    bestLine(s),
+    answersList(s))], ['Climb again', 'retry'], [keyed('Back to the front desk', 'Esc'), 'title'], undefined,
+    { also: copyButton('Copy result', resultText(s, 'made it to')) });
 }
 
 /** Picture version of the daily result, safe to post: no answer text. */
@@ -276,20 +300,26 @@ export function dailyScreen(host: HTMLElement, s: RunSummary, info: { dailyNumbe
 }
 
 export function reportScreen(host: HTMLElement, r: SpeechReport, s: RunSummary) {
-  const num = (v: number | null, unit = '') => (v == null ? 'not measured' : `${Math.round(v * 10) / 10}${unit}`);
+  // the report names a question: show what they actually answered to it
+  const pick = (label: string, q?: string) => {
+    const a = q ? s.answers.find((x) => x.question === q || x.answer === q) : undefined;
+    if (!q) return null;
+    return el('div', 'wm-pick', el('b', '', `${label}:`), a ? el('div', 'wm-aline', said(a)) : null, el('small', '', a ? `to “${a.question}”` : q));
+  };
   const stat = (k: string, v: string) => el('tr', '', el('th', '', k), el('td', '', v));
+  const measured = (k: string, v: number | null, unit: string) => (v == null ? null : stat(k, `${Math.round(v * 10) / 10}${unit}`));
   return twoWay<'retry' | 'title'>(host, 'wm-result', [el('div', 'wm-paper wm-report wm-real',
     el('div', 'wm-formhead', el('b', '', 'How you actually did'), el('span', '', s.deckTitle)),
     el('table', '', el('tbody', '',
-      stat('Questions answered', `${r.answers - r.unanswered} of ${r.answers}`),
-      stat('Spoken aloud', String(r.spokenAnswers)),
-      stat('Speaking pace', num(r.wordsPerMinute, ' words a minute')),
-      stat('Time before you started', num(r.averageStart, ' s on average')),
-      stat('Longest pause', num(r.longestPause, ' s')),
-      stat('Filler words', r.fillers.length ? r.fillers.map((f) => `“${f.word}” ×${f.count}`).join(', ') : 'none counted'))),
+      stat('Questions answered', `${r.answers} of ${r.answers + r.unanswered}`),
+      r.spokenAnswers ? stat('Spoken aloud', String(r.spokenAnswers)) : null,
+      measured('Speaking pace', r.wordsPerMinute, ' words a minute'),
+      measured('Time before you started', r.averageStart, ' s on average'),
+      measured('Longest pause', r.longestPause, ' s'),
+      r.fillers.length ? stat('Filler words', r.fillers.map((f) => `“${f.word}” ×${f.count}`).join(', ')) : null)),
     el('h3', '', 'What to try next time'),
     el('ul', '', ...r.notes.map((n) => el('li', '', n))),
-    r.strongest ? el('p', '', el('b', '', 'Your best: '), r.strongest) : null,
-    r.weakest ? el('p', '', el('b', '', 'Work on: '), r.weakest) : null,
+    pick('Your best', r.strongest),
+    pick('Work on', r.weakest),
     el('p', 'small', 'These are measurements from this session only, not a judgement of you.'))], ['Practise again', 'retry'], [keyed('Back to the front desk', 'Esc'), 'title']);
 }

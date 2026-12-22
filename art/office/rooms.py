@@ -81,7 +81,7 @@ with zone('office'):
     box('plaster', (0, 2.92, 10.93), (PW * 2 + .2, .46, .1), r=0)
     for sx in (-1, 1):  # columns
         box('walnut', (sx * 2.62, H / 2, 7.35), (.36, H, .36), r=.02, grain='y')
-        box('brass', (sx * 2.62, .11, 7.35), (.385, .22, .385), r=.01); box('brass', (sx * 2.62, 2.74, 7.35), (.38, .03, .38), r=.006)
+        box('floor.polished', (sx * 2.62, .1, 7.35), (.4, .2, .4), r=.012); box('brass', (sx * 2.62, .212, 7.35), (.384, .024, .384), r=.006); box('brass', (sx * 2.62, 2.74, 7.35), (.38, .03, .38), r=.006)
         col('column.' + ('L' if sx < 0 else 'R'), (sx * 2.62, 1.5, 7.35), (.4, 3, .4))
     for sx in (-1, 1):      # brass sconces on the axis side
         box('brass', (sx * 2.43, 1.95, 7.35), (.02, .2, .09), r=.004); cyl('brass', (sx * 2.352, 1.95, 7.35), .042, .15, seg=24, bev=.006); tube('brass', [(sx * 2.43, 1.95, 7.35), (sx * 2.37, 1.95, 7.35)], .012, 8)
