@@ -4,9 +4,11 @@ import { FLOOR_12 } from './floor12.ts';
 import { FLOOR_21 } from './floor21.ts';
 import { FLOOR_30 } from './floor30.ts';
 import { FLOOR_36 } from './floor36.ts';
-import { FLOOR_40, ENDING } from './floor40.ts';
+import { FLOOR_40, ENDING as CLOSING } from './floor40.ts';
+import { recordingOf } from './voiced.ts';
 
-export { ENDING };
+/** The last lines of the game, with their recordings. */
+export const ENDING = CLOSING.map((l) => { const audio = recordingOf(l.speaker, l.text); return audio ? { ...l, audio } : l; });
 export type { Meeting, WrittenQuestion };
 
 export const FLOORS = [12, 21, 30, 36, 40] as const;

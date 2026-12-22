@@ -4,7 +4,7 @@ import type { ExecId } from '../contracts.ts';
  * Spoken lines the local judge draws from. {q} is a short piece of what the player said, {claim} an earlier claim.
  * Each person has one way of being funny: Marjorie is patient, Dale is delighted, Anika is exact, Colin is tired.
  */
-type Bank = Record<ExecId, string[]>;
+export type Bank = Record<ExecId, string[]>;
 
 export const SMOOTH: Bank = {
   marjorie: ['"{q}." Good. I shall say that at lunch as though it were mine.', '"{q}." I have no further questions, and I had eleven.', '"{q}." How restful, to be answered.', '"{q}." I don\'t agree. But I enjoyed it, which is rarer.', '"{q}." Somebody write that down before Dale improves it.'],

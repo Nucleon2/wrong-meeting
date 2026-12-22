@@ -68,6 +68,7 @@ class Puppet:
                 continue
             v, n = p['v'], p['n']
             occ = np.zeros(len(v), F)
+            buried = np.zeros(len(v), bool)
             for dist, w in ((.35, .30), (.9, .35), (2.0, .38), (4.5, .34)):
                 q = v + n * F(dist)
                 d = np.full(len(v), dist, F)
@@ -75,8 +76,10 @@ class Puppet:
                     m = ((q > lo - dist) & (q < hi + dist)).all(1)
                     if m.any():
                         d[m] = np.minimum(d[m], evalc(f, q[m]))
-                occ += w * np.clip((dist - d) / dist, 0, 1.4)
-            p['ao'] = np.clip(1 - occ, .12, 1)
+                if dist < .4:
+                    buried = d < -.15
+                occ += w * np.clip((dist - d) / dist, 0, 1.25)
+            p['ao'] = np.where(buried, .62, np.clip(1 - occ, .16, 1)).astype(F)
         s.log('ao')
 
     # -------------------------------------------------------------- glb
@@ -312,7 +315,21 @@ def sleeve(p, mat, S, E, W, r, paint, tris=3600, end=1.0, h=.3, folds=1.0, th=.5
         return smax(d, -rcone(P, Z - f_ * 5, Z + f_ * 4, rz - th - .1, rz - th), th * .5)
     pts = np.stack([S, M, E, G, Z])
     R = max(r) + 1.5 + puff
-    return p.add(mat, f, pts.min(0) - R, pts.max(0) + R, h, tris, paint, lambda v: armskin(p, v), mirror=True)
+
+    def uv(v):
+        t = armskin(p, v)['foreL'][:, None]
+        ax = (1 - t) * uu + t * f_.astype(F)
+        ax /= norm(ax)[:, None]
+        s1, t1 = seg(v, S, E)
+        s2, t2 = seg(v, E, Z)
+        c = np.where((s1 < s2)[:, None], S + t1[:, None] * (E - S), E + t2[:, None] * (Z - E)).astype(F)
+        o = v - c
+        k = V(1, .15, 0) - ax * (ax @ V(1, .15, 0))[:, None]
+        k /= norm(k)[:, None]
+        m = np.cross(ax, k)
+        a = np.arctan2((o * m).sum(1), (o * k).sum(1))
+        return np.stack([a * F(round(r[1] / 1.65 * 6.2832) * 1.65 / 6.2832) / 100, t[:, 0]], -1).astype(F)
+    return p.add(mat, f, pts.min(0) - R, pts.max(0) + R, h, tris, paint, lambda v: armskin(p, v), mirror=True, uv=uv)
 
 
 def ring(p, mat, a, b, r1, r2, th, paint, skin, tris=900, h=.2, mirror=False, extra=None):
@@ -551,7 +568,7 @@ def face(p, base, nose, eye, er, M, shapes, paint, tris, lo, hi, neckw, h=.21, n
         return d
 
     zl = hts(np.zeros(1, F), np.full(1, y0, F))[0]
-    dens = lambda v: np.clip(.25 + .75 * blob(v - H, (0, y0, zl), (W0 + 2.2, 3.0, 4)) + .55 * blob(mx(v - H), (0, -2, 9), (2.5, 4.5, 4)) + .3 * blob(mx(v - H), eye, er * 1.7), 0, 1)
+    dens = lambda v: np.clip(.38 + .75 * blob(v - H, (0, y0, zl), (W0 + 2.2, 3.0, 4)) + .55 * blob(mx(v - H), (0, -2, 9), (2.5, 4.5, 4)) + .3 * blob(mx(v - H), eye, er * 1.7), 0, 1)
     v, n, t = sculpt(f, lo, hi, h, tris, dens)
     p.log('face', len(v), len(t))
     p.sdfs.append((f, np.array(lo, F), np.array(hi, F)))

@@ -28,10 +28,12 @@ export class Director {
   private pitch=0
   private field=55
   private walk=0
+  private hasLooked=false
   private bob=0
   private steer=new T.Vector2()
   private joystick=new T.Vector2()
   private keys=new Set<string>()
+  private cancelInput=()=>{}
   private target:Look|HotspotId|null=null
   private tracking=.65
   private lean=new V()
@@ -73,10 +75,11 @@ export class Director {
     nub.style.cssText='margin:27px;width:34px;height:34px;background:#efe6d298;border-radius:50%'
     pad.append(nub); document.body.append(pad)
     const reset=()=>{drag=stick=-1; keys.clear();this.joystick.set(0,0);pad.style.display='none'}
+    this.cancelInput=reset
     window.addEventListener('blur',reset)
     canvas.addEventListener('pointerdown',e=>{
       if(!this.enabled||this.mode!=='walk'||e.button!==0)return
-      canvas.setPointerCapture(e.pointerId)
+      if(document.pointerLockElement!==canvas&&e.isTrusted)canvas.setPointerCapture(e.pointerId)
       if(e.pointerType==='touch'&&e.clientX<innerWidth*.4){
         stick=e.pointerId;origin.set(e.clientX,e.clientY)
         Object.assign(pad.style,{display:'block',left:e.clientX-46+'px',top:e.clientY-46+'px'})
@@ -94,7 +97,7 @@ export class Director {
         const locked=document.pointerLockElement===canvas
         const x=locked?e.movementX:e.clientX-last.x,y=locked?e.movementY:e.clientY-last.y
         const speed=e.pointerType==='touch'?.005:.003
-        this.yaw-=x*speed;this.pitch=clamp(this.pitch-y*speed,-1.26,1.22)
+        this.hasLooked=true;this.yaw-=x*speed;this.pitch=clamp(this.pitch-y*speed,-1.26,1.22)
         travel+=Math.abs(x)+Math.abs(y);last.set(e.clientX,e.clientY)
       }
     })
@@ -108,15 +111,15 @@ export class Director {
   enable(value:boolean){
     this.enabled=value
     if(!value){
-      this.keys.clear();this.joystick.set(0,0)
+      this.cancelInput()
       if(document.pointerLockElement)document.exitPointerLock()
     }
   }
   setMode(mode:Mode){
-    this.mode=mode;this.target=null;this.steer.set(0,0);this.keys.clear()
+    this.mode=mode;this.target=null;this.steer.set(0,0);this.cancelInput()
     if(mode==='walk'&&this.zone==='lift')this.pitch=-.04
+    if(mode==='title'){this.nerves=0;this.suspicion=0;this.teleport('title')}
     if(mode==='seated')this.teleport('player.seat')
-    if(mode==='title')this.teleport('title')
   }
   look(target:Look|HotspotId|null,seconds=.6){
     this.target=target;this.tracking=Math.max(.01,seconds)
@@ -153,7 +156,7 @@ export class Director {
   teleport(name:string){
     this.cancel('camera');this.sliding=false
     const p=this.pose(name)
-    this.pos.copy(p.pos);this.yaw=p.yaw;this.pitch=p.pitch;this.field=p.field
+    this.pos.copy(p.pos);this.yaw=p.yaw;this.pitch=p.pitch;this.field=p.field;this.hasLooked=false
     this.lean.set(0,0,0);this.target=null;this.bob=0
     this.aim.setFromEuler(new T.Euler(this.pitch,this.yaw,0,'YXZ'))
     this.distance=({lift:1.46,'spawn.lift':1.26,harlow:1.28,printer:1.82,table:2.9,seat:3.4,right:2.68} as Record<string,number>)[name]??(name in spots?1.6:5)
@@ -229,6 +232,7 @@ export class Director {
     this.yaw+=dt*1.93*(k('ArrowLeft')-k('ArrowRight'))
     const m=new T.Vector2(k('KeyD')-k('KeyA'),k('KeyS')+k('ArrowDown')-k('KeyW')-k('ArrowUp')).add(this.joystick).clampLength(0,1)
     if(!m.lengthSq())return
+    if(!this.hasLooked&&this.zone==='lift')this.pitch=damp(this.pitch,-.04,6,dt)
     m.rotateAround(new T.Vector2(),-this.yaw).multiplyScalar(dt*2.78)
     const prev=this.pos.clone()
     const pass=(x:number,z:number)=>{

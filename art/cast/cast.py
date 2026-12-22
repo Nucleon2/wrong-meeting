@@ -8,7 +8,7 @@ from puppet import *
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
 os.makedirs(OUT, exist_ok=True)
-Z0 = np.zeros(3)
+XUV = lambda v: np.stack([v[:, 0] / 100, 0 * v[:, 0]], -1).astype(F)
 
 
 # ------------------------------------------------------------------ shared tailoring
@@ -93,7 +93,7 @@ def jacket(p, body, off, vneck, neck, nr, col, sh, sy, hem=-6, mat='wool', xoff=
         d = smax(d, -np.maximum(near, -(d + .45)), .15)
         d = smax(d, F(hem) - P[:, 1], .5)
         return d if extra is None else extra(P, d)
-    return p.add(mat, f, (-sh - 9, hem - 1, -19), (sh + 9, sy + 11, 24), h, tris, col, torsoskin), f
+    return p.add(mat, f, (-sh - 9, hem - 1, -19), (sh + 9, sy + 11, 24), h, tris, col, torsoskin, uv=XUV), f
 
 
 def pattern(p, mat, pts, body, off, th, paint, skin, h=.22, tris=900, sym=True, soft=1, back=False, r=.18, xoff=0, bump=None):
@@ -108,7 +108,7 @@ def pattern(p, mat, pts, body, off, th, paint, skin, h=.22, tris=900, sym=True, 
         if bump is not None:
             d = bump(P, d)
         return np.maximum(d, (P[:, 2] - 2) if back else (-2 - P[:, 2]))
-    return p.add(mat, f, (-x1 if sym else x0 + xoff, y0, -20 if back else -4), (x1 + xoff, y1, 4 if back else 26), h, tris, paint, skin)
+    return p.add(mat, f, (-x1 if sym else x0 + xoff, y0, -20 if back else -4), (x1 + xoff, y1, 4 if back else 26), h, tris, paint, skin, uv=XUV)
 
 
 def tie(p, body, top, bottom, off, w, paint, tris=1500, mat='silk', knot=1.2):
@@ -117,7 +117,7 @@ def tie(p, body, top, bottom, off, w, paint, tris=1500, mat='silk', knot=1.2):
 
     def f(P):
         d = cloth(poly(P[:, 0], P[:, 1], pts), body(P), off, .7, .25)
-        d = d + F(.35) * np.exp(-(P[:, 0] / .5) ** 2) * step(ty - 9, ty - 2, P[:, 1])
+        d = d + F(.16) * np.exp(-(P[:, 0] / .7) ** 2) * step(ty - 9, ty - 2, P[:, 1])
         return np.maximum(d, -P[:, 2]) * .85
     p.add(mat, f, (-w - 1, by - 1, 0), (w + 1, ty + 1, 26), .2, tris, paint, torsoskin)
     c, n = surfpoint(body, 0, ty + knot)
@@ -146,6 +146,7 @@ def marjorie():
         d = ell(q, (0, 5, -1.6), (8.0, 9.5, 9.8))
         d = smin(d, ell(q, (0, -2.2, 1.0), (6.7, 9.6, 8.0)), 2)
         d = smin(d, ell(q, (0, -9.7, 4.6), (2.7, 2.6, 2.7)), 3.6)
+        d = smin(d, tube(a, [(1.3, -1.85, 7.6, .5), (3.5, -2.45, 7.8, .6), (5.8, -1.6, 5.8, .5)]), .9)
         d = smin(d, ell(a, (4.7, -2.9, 4.9), (2.3, 1.5, 2.5)), 2.2)
         d = smax(d, -ell(a, (7.4, -7.2, 5.0), (1.9, 3.2, 2.6)), 3.0)
         d = smin(d, tube(a, [(0, 2.7, 7.2, .9), (3.2, 3.1, 6.9, 1.1), (6.0, 2.0, 4.6, .8)]), 1.8)
@@ -170,7 +171,7 @@ def marjorie():
         c = mixc(c, hx('#e9c3aa'), .5 * step(3, 8, q[:, 1]))
         return c
     sh = shapes(2.3, rest=dict(c=-.22, m=.06, W=2.2), k=.8, cheek=(4.8, -3.6, 5.4), cr=(2.0, 1.7, 2.4))
-    face(p, base, nose, eye, 2.25, M, sh, paint, 15000, H + V(-9.5, -31, -13), H + V(9.5, 16, 14), (H[1] - 20, H[1] - 9), skew=-.25)
+    face(p, base, nose, eye, 2.25, M, sh, paint, 19000, H + V(-9.5, -31, -13), H + V(9.5, 16, 14), (H[1] - 20, H[1] - 9), skew=-.25)
     p.extra['lip'] = '#7c1524'
     eyes(p, 2.25, '#7fa3b4', '#dfae93', lidtint='#6d5a68', open_=(15, 17), lash=.6, roll=-4, lidfat=1.6)
     teeth(p, -6.75, 2.2, 1.0, count=6)
@@ -191,15 +192,16 @@ def marjorie():
         d = (k - 1) * 9.5
         phi = np.arctan2(q[:, 0] - crown[0] * step(2, 13, y), q[:, 2] + 1.0)
         fall = step(15.5, 8, y)
-        d = d + strands(phi, 34, .34, .5 * np.sin(y * .22 + phi * 3)) * (.35 + .65 * fall) + strands(phi, 97, .10, .3 * np.sin(y * .3))
+        win = poly(q[:, 0], y, [(-6.6, -20), (-6.9, -4), (-6.7, 1.5), (-5.2, 5.4), (-1.5, 7.9), (1.9, 9.4), (4.4, 7.6), (6.2, 3.6), (6.9, -3), (6.7, -20)], 1)
+        calm = np.where(q[:, 2] > 0, step(.1, 1.9, win), 1)  # smooth rolled edge round the face
+        d = d + (strands(phi, 30, .36, .5 * np.sin(y * .22 + phi * 3)) * (.35 + .65 * fall) + strands(phi, 90, .09, .3 * np.sin(y * .3))) * (.12 + .88 * calm)
         # the part line
         pl = np.abs(q[:, 0] - crown[0] - .12 * (q[:, 2] - 2))
         d = d + .45 * np.exp(-(pl / .35) ** 2) * step(6, 11, y) * step(-5, 1, q[:, 2])
         # hem: longer at the front, tucked under
         hem = -9.2 - .16 * (q[:, 2] + 2)
         d = smax(d, hem - y, .9)
-        win = poly(q[:, 0], y, [(-6.6, -20), (-6.9, -4), (-6.7, 1.5), (-5.2, 5.4), (-1.5, 7.9), (1.9, 9.4), (4.4, 7.6), (6.2, 3.6), (6.9, -3), (6.7, -20)], 1)
-        d = smax(d, -np.maximum(win, 1.0 - q[:, 2]), 1.1)
+        d = smax(d, -np.maximum(win, 1.0 - q[:, 2]), 1.5)
         inner = np.minimum(ell(q, (0, 4.4, -1.6), (7.7, 9.0, 9.4)), rcone(q, (0, 0, -1.2), (0, -16, -1.2), 7.4, 8.6))
         return smax(d, -inner, .6)
     silver = hx('#b9bcc0')
@@ -210,7 +212,7 @@ def marjorie():
         t = .5 + .5 * np.sin(phi * 17 + 1.3 * np.sin(phi * 5))
         c = mixc(np.repeat(silver[None], len(P), 0), hx('#8b8f96'), t * .55)
         return mixc(c, hx('#dfe2e4'), step(4, 14, q[:, 1]) * .45)
-    p.add('hair', hair, H + V(-14, -13, -15), H + V(14, 17, 13), .23, 13000, hairpaint, 'head')
+    p.add('hair', hair, H + V(-14, -13, -15), H + V(14, 17, 13), .23, 16000, hairpaint, 'head')
     # pearl and brass earrings, just under the hair
     for s in (1, -1):
         c = H + V(7.4 * s, -10.6, 2.2)
@@ -219,14 +221,14 @@ def marjorie():
 
     # clothes: bottle green suit, strong shoulders, tall cream collar
     body = trunk(17, 48, (15.0, 9.8), (12.2, 8.8), (15, 11.5), slope=1.2)
-    pad = ((15.4, 49.2, -1.2), (8.2, 2.9, 6.6))
+    pad = ((13.4, 48.6, -1.2), (8.0, 2.8, 5.0))
     green = noisy('#1f4a3a', .07, .7)
     lin = noisy('#17372c', .04)
     vn = [(-5.4, 60), (-5.2, 52), (-3.4, 40), (0, 27), (3.4, 40), (5.2, 52), (5.4, 60)]
     _, jf = jacket(p, body, 1.4, vn, ((0, 40, -2), (0, 62, -1)), (6.1, 6.8), green, 17, 48, pad=pad)
     big = lambda P: smin(body(P), ell(mx(P), *pad), 2.5)
     pattern(p, 'wool', [(.2, 25.5), (5.6, 33), (10.8, 44.0), (8.6, 46.2), (10.2, 48.2), (7.6, 54.5), (5.4, 53.5), (4.6, 47), (3.2, 39.5)], big, 1.45, .6, green, torsoskin, tris=2400, h=.24)
-    p.add('cotton', lambda P: body(P) - .2, (-13, 20, -4), (13, 53, 16), .5, 1400, '#e9dfc8', torsoskin)
+    p.add('cotton', lambda P: body(P) - .3 + .16 * crease(P[:, 0] * np.pi / 1.15) * step(5, 3.4, np.abs(P[:, 0])) * step(48, 45, P[:, 1]), (-13, 20, 0), (13, 53, 16), .3, 2600, '#e9dfc8', torsoskin)
     # funnel collar with a front slit and a rolled edge
     na, nb = V(0, 48.5, -2.3), V(0, 63.5, -.6)
     u = (nb - na) / np.linalg.norm(nb - na)
@@ -297,6 +299,7 @@ def dale():
         d = ell(q, (0, 3.2, -1.0), (8.9, 8.2, 9.6))
         d = smin(d, ell(q, (0, -5.0, .8), (10.9, 7.6, 8.8)), 3)
         d = smin(d, box(q, (0, -9.6, 5.4), (4.8, 2.6, 3.0), 2.4), 4)
+        d = smin(d, tube(a, [(1.5, -1.75, 9.1, .6), (3.6, -2.35, 9.3, .75), (5.9, -1.5, 7.3, .6)]), .9)
         d = smin(d, ell(a, (6.6, -4.2, 5.4), (3.2, 2.7, 3.2)), 2.5)
         d = smin(d, tube(a, [(0, 2.5, 8.2, 1.0), (3.5, 2.9, 7.8, 1.3), (6.8, 1.6, 5.4, .9)]), 1.8)
         d = smax(d, -ell(a, (3.5, -.1, 10.4), (2.5, 1.7, 1.6)), 1.1)
@@ -313,7 +316,7 @@ def dale():
         d = smin(d, ell(a, (1.9, -3.4, 9.7), (1.15, 1.1, 1.4)), .6)
         d = smax(d, -ell(a, (.95, -4.55, 10.6), (.5, .5, .8), rot(20, 0, 0)), .3)
         return d
-    M = dict(y=-7.3, W=4.9, ru=.50, rl=.72, gap=1.1, out=.65, Ru=2.0, Rl=3.2, chin=-12)
+    M = dict(y=-7.3, W=4.9, ru=.40, rl=.62, gap=1.1, out=.6, Ru=2.0, Rl=3.2, chin=-12)
 
     def paint(q, N):
         a = mx(q)
@@ -322,31 +325,31 @@ def dale():
         c = mixc(c, hx('#c9583c'), .75 * blob(a, (6.6, -3.8, 6.6), (3.4, 2.6, 3.4)))
         c = mixc(c, hx('#c4553c'), .6 * blob(q, (0, 6.5, 6), (6, 2.6, 5)) + .7 * blob(a, (10.2, -1, -1), (1.6, 4, 3)))
         # the ghost of his sunglasses
-        gl = poly(a[:, 0], q[:, 1], [(.7, 1.9), (6.6, 2.1), (6.5, -1.2), (4.6, -2.6), (2.2, -2.3), (1.0, -.6)], 2)
+        gl = poly(a[:, 0], q[:, 1], [(.5, 2.6), (7.4, 2.9), (7.6, -1.6), (5.4, -4.0), (2.4, -3.6), (1.0, -1.0)], 2)
         gl = np.minimum(gl, box(a, (8, .8, 3), (4, .4, 6), .3))
         gl = np.minimum(gl, box(q, (0, 1.2, 9), (1.4, .4, 3), .3))
         c = mixc(c, hx('#eab391'), .85 * step(.35, -.35, gl) * step(-1, 2, q[:, 2]))
         c = mixc(c, hx('#b98467'), .28 * blob(q, (0, -10, 6), (7.5, 2.6, 6)))
         return c
     ck = ((6.4, -4.2, 6.6), (2.8, 2.0, 3.0))
-    sh = shapes(4.9, rest=dict(W=5.9, c=1.25, m=-.45, u=.42, l=.95, pw=3.2, jaw=1, brush=((ck[0], ck[1], (.25, .5, .4)),)), k=1.15, cheek=ck[0], cr=ck[1],
+    sh = shapes(4.9, rest=dict(W=5.9, c=1.25, m=-.45, u=.42, l=.62, pw=3.2, jaw=1, brush=((ck[0], ck[1], (.25, .5, .4)),)), k=1.15, cheek=ck[0], cr=ck[1],
                 extra=dict(smile=dict(W=6.6, c=1.6, m=-.6, u=.5, l=1.2, pw=3.4), grin=dict(W=7.0, c=1.8, m=-.4, u=.62, l=1.9, pw=3.6, jaw=5), frown=dict(W=4.7, c=-.9, m=.45),
                            open=dict(W=5.2, u=.6, l=2.6, jaw=12, c=.3), wide=dict(W=6.2, u=.5, l=1.0, c=.8, jaw=4), small=dict(W=3.2, u=.3, l=.45), round=dict(W=2.7, u=1.0, l=1.4, pr=.8, jaw=7),
                            smirk=dict(W=5.6, cL=1.6, cR=.3, x=.4), press=dict(W=4.8, c=.1)))
-    face(p, base, nose, eye, 1.95, M, sh, paint, 16000, H + V(-13.5, -28, -13), H + V(13.5, 13, 15), (H[1] - 19, H[1] - 9), skew=.3)
-    p.extra['lip'] = '#9c4136'
+    face(p, base, nose, eye, 1.95, M, sh, paint, 20000, H + V(-13.5, -28, -13), H + V(13.5, 13, 15), (H[1] - 19, H[1] - 9), skew=.3)
+    p.extra['lip'] = '#b04f3a'
     eyes(p, 1.95, '#4f93bd', '#e2a582', lidtint='#cf8461', open_=(31, 15), roll=5, lidfat=.8, pupil=.46, irisr=.64, liner='#4a2114')
-    teeth(p, -6.65, 6.0, 1.75, count=8, bend=.045, tris=1600, inset=1.0, dep=.8)
-    teeth(p, -8.9, 5.2, 1.3, lower=True, count=8, bend=.04, inset=1.3)
+    teeth(p, -6.75, 6.3, 2.0, count=8, bend=.045, tris=1700, inset=.95, dep=.8)
+    teeth(p, -9.75, 5.0, 1.3, lower=True, count=8, bend=.045, inset=1.5)
     tongue(p, -9.2, 2.6, 5.6)
     brow(p, [(1.3, 3.2, 9.8, .55), (3.4, 4.4, 9.4, .74), (5.7, 4.2, 7.8, .58), (7.4, 2.9, 5.7, .2)], noisy('#8a5520', .12, 3), asym=(0, .3, 0), depth=.7, fuzz=.09)
 
     # pompadour: fat combed locks climb off the forehead, roll over and run to the back
     locks = []
-    for i, x in enumerate(np.linspace(-6.6, 6.6, 8)):
+    for i, x in enumerate((-6.7, -5.2, -3.1, -1.2, 1.3, 3.0, 5.0, 6.6)):
         k = x / 6.6
-        up = 1 - .30 * k * k + .10 * k
-        r = 1 - .22 * abs(k)
+        up = (1.06, 1.12, 1.16, 1.02, 1.0, .88, .78, .60)[i]
+        r = (.85, 1.08, 1.12, .92, 1.15, .85, .95, .7)[i]
         locks.append(curve([(x * .98, 6.3 - 1.5 * k * k, 7.4 - 2.6 * k * k, .75 * r), (x * 1.0 - .5, 8.8, 9.2 - 2.6 * k * k, 1.35 * r), (x * 1.02 - .2, 7.4 + 5.2 * up, 8.6 - 2.4 * k * k, 1.75 * r),
                             (x * 1.02 + .7, 7.6 + 6.6 * up, 4.2 - 1.2 * k * k, 1.9 * r), (x * 1.0 + 1.0, 7.6 + 5.2 * up, -1.6, 1.8 * r), (x * .92 + .7, 7.4 + 2.6 * up, -6.8, 1.5 * r), (x * .8, 4.4, -9.6, .9 * r)], 18))
 
@@ -373,7 +376,7 @@ def dale():
         c = mixc(np.repeat(gold[None], len(P), 0), hx('#7d4d18'), .5 * t)
         c = mixc(c, hx('#e6b95e'), .6 * step(9, 14, q[:, 1]))
         return mixc(c, hx('#8a6238'), .75 * step(4.5, 0, q[:, 1]))
-    p.add('hair', hair, H + V(-13, -7, -13.5), H + V(13, 19, 13.5), .22, 13000, hairpaint, 'head')
+    p.add('hair', hair, H + V(-13, -7, -13.5), H + V(13, 19.5, 13.5), .22, 15000, hairpaint, 'head')
 
     # shirt, braces, loud tie, big belly
     body = trunk(21, 45, (19.5, 13.0), (19.5, 15.5), (19, 14), belly=((0, 17, 5.5), (18.0, 14.5, 14.0)), slope=2.4)
@@ -394,7 +397,7 @@ def dale():
     def stripe(P, N):
         c = np.repeat(hx('#dfeaf0')[None], len(P), 0)
         return c
-    p.add('cotton.stripe', cloth_, (-30, -6, -18), (30, 56, 24), .34, 8500, stripe, torsoskin)
+    p.add('cotton.stripe', cloth_, (-30, -6, -18), (30, 56, 24), .34, 8500, stripe, torsoskin, uv=XUV)
     # collar: stand, then two pressed leaves
     na, nb = V(0, 45.5, .3), V(0, 55, 1.9)
     ring(p, 'cotton', na, nb, 8.5, 8.3, .5, '#e3edf2', 'chest', tris=1000, h=.26)
@@ -444,19 +447,20 @@ def anika():
     p = Puppet('anika')
     S, E, W = (13.0, 40.4, -.5), (17.6, 18, 7), (14.2, 23.5, 30)
     eye = (3.95, 0, 5.9)
-    rig(p, (0, 47, -1), (0, 70, 4), S, E, W, eye, hs=.86, browy=3.6)
+    rig(p, (0, 46.5, -1), (0, 67.8, 4), S, E, W, eye, hs=.86, browy=3.6)
     H = p.H
-    skin = hx('#a06745')
+    skin = hx('#b27a55')
 
     def base(q):
         a = mx(q)
         d = ell(q, (0, 4.2, -1.4), (8.3, 8.6, 9.4))
         d = smin(d, ell(q, (0, -2.4, 1.2), (7.0, 7.9, 7.4)), 2.5)
         d = smin(d, ell(q, (0, -9.0, 5.0), (2.0, 2.0, 2.2)), 3.8)
+        d = smin(d, tube(a, [(1.6, -2.0, 7.4, .5), (4.0, -2.65, 7.6, .65), (6.4, -1.7, 5.2, .5)]), .9)
         d = smin(d, ell(a, (4.9, -3.4, 4.8), (2.3, 1.8, 2.5)), 2.2)
         d = smin(d, tube(a, [(0, 2.9, 7.2, .7), (3.6, 3.3, 6.6, .8), (6.4, 2.0, 4.0, .6)]), 1.8)
         d = smax(d, -ell(a, (4.0, -.2, 8.9), (3.0, 2.3, 1.7)), 1.3)
-        d = smin(d, rcone(q, (0, -6, -2.0), (0, -26, -5), 3.5, 4.1), 2.5)
+        d = smin(d, rcone(q, (0, -6, -2.0), (0, -26, -5), 3.8, 4.2), 2.5)
         return smin(d, ear(a, (7.5, -1.6, -1.6), .78, yaw=-15, tilt=-8), .5)
 
     def nose(q):
@@ -476,9 +480,9 @@ def anika():
         c = mixc(c, hx('#b67b56'), .5 * blob(q, (0, 6, 7), (4, 3, 4)))
         return c
     sh = shapes(2.7, rest=dict(W=2.7, c=.02, m=0), k=.95, cheek=(4.9, -3.7, 5.2), cr=(2.0, 1.7, 2.2))
-    face(p, base, nose, eye, 2.35, M, sh, paint, 15000, H + V(-10.5, -26, -13), H + V(10.5, 14, 13), (H[1] - 17, H[1] - 8), skew=.18)
+    face(p, base, nose, eye, 2.35, M, sh, paint, 19000, H + V(-10.5, -26, -13), H + V(10.5, 14, 13), (H[1] - 17, H[1] - 8), skew=.18)
     p.extra['lip'] = '#8f2f33'
-    eyes(p, 2.35, '#5a3216', '#97603f', lidtint='#5a2c1f', open_=(31, 24), lash=.5, roll=4, pupil=.5, irisr=.62)
+    eyes(p, 2.35, '#5a3216', '#a86f4b', lidtint='#693626', open_=(31, 24), lash=.5, roll=4, pupil=.5, irisr=.62)
     teeth(p, -5.95, 2.8, 1.15, count=6)
     teeth(p, -7.7, 2.3, .9, lower=True, count=6, bend=.1)
     tongue(p, -8.1, 1.6, 4.6)
@@ -524,7 +528,8 @@ def anika():
         v = q - bun
         phi = np.arctan2(v[:, 0], v[:, 2] * .8 + 0 * v[:, 1])
         psi = np.arctan2(np.sqrt(v[:, 0] ** 2 + v[:, 2] ** 2), -v[:, 1])
-        d = d + strands(phi, 44, .26, .5 * np.sin(psi * 4)) * step(2.0, 5, norm(v)) + strands(phi, 120, .06)
+        calm = step(.0, 1.6, line) * .85 + .15
+        d = d + (strands(phi, 38, .28, .5 * np.sin(psi * 4)) * step(2.0, 5, norm(v)) + strands(phi, 110, .05)) * calm
         b = ell(q, bun, (4.9, 4.3, 4.7))
         w = np.arctan2(v[:, 1] + .3 * v[:, 0], np.sqrt(v[:, 0] ** 2 + v[:, 2] ** 2))
         az = np.arctan2(v[:, 0], v[:, 2])
@@ -539,7 +544,7 @@ def anika():
         phi = np.arctan2(v[:, 0], v[:, 2] * .8)
         t = .5 + .5 * np.sin(phi * 22)
         return mixc(np.repeat(hx('#2a1a16')[None], len(P), 0), hx('#4a2c20'), .6 * t)
-    p.add('hair', hair, H + V(-11.5, -10, -14), H + V(11.5, 20, 11), .22, 12000, hairpaint, 'head')
+    p.add('hair', hair, H + V(-11.5, -10, -14), H + V(11.5, 20, 11), .21, 15000, hairpaint, 'head')
     a, b = H + V(-7.2, 11.6, -3.2), H + V(9.2, 16.4, -4.6)
     u = (b - a) / np.linalg.norm(b - a)
 
@@ -589,7 +594,7 @@ def anika():
     sleeve(p, 'knit', S, E, W, (5.0, 4.5, 4.2, 3.4), mus, end=.88, folds=.95, puff=.2)
     f_ = (V(*W) - V(*E)) / np.linalg.norm(V(*W) - V(*E))
     az = lambda P: np.arctan2(P[:, 0] - W[0], P[:, 1] - W[1])
-    ring(p, 'knit', V(*W) - f_ * 5.2, V(*W) - f_ * .2, 3.45, 2.95, .8, noisy('#b97d17', .05), 'foreL', mirror=True, tris=1500, extra=lambda P, d: d + strands(az(P), 30, .16))
+    ring(p, 'knit', V(*W) - f_ * 5.2, V(*W) - f_ * .2, 3.45, 2.95, .8, noisy('#b97d17', .05), 'foreL', mirror=True, tris=1500, extra=lambda P, d: d + strands(az(P), 22, .14))
     hand(p, W, .86, lambda P, N: handpaint(P, N, W, .86, skin, hx('#a35a3f'), hx('#b9785a')), fat=.86)
     legs(p, 'wool', '#2b2f38', w=7, r=7.0)
     p.export(f'{OUT}/anika.glb')
@@ -616,8 +621,9 @@ def colin():
         # bags under the eyes: two soft rolls
         d = smin(d, tube(a, [(1.5, -2.3, 7.35, .30), (3.3, -3.15, 7.45, .48), (5.2, -2.5, 6.0, .30)]), .7)
         # worry lines
-        wl = q[:, 1] + .10 * np.abs(q[:, 0]) - .15 * np.sin(q[:, 0] * .9)
-        d = d + F(.42) * crease((wl - 5.7) * np.pi / 1.45) * step(4.4, 5.4, q[:, 1]) * step(10.4, 9.0, q[:, 1]) * step(4.6, 2.2, a[:, 0]) * step(2, 5, q[:, 2])
+        for y, w in ((5.9, 4.2), (7.4, 3.7), (8.9, 2.8)):
+            e = (q[:, 1] - y + .035 * q[:, 0] ** 2 - .22 * np.sin(q[:, 0] * .8 + y)) / F(.26)
+            d = d + F(.34) * np.exp(-e * e) * step(w, w * .45, a[:, 0]) * step(1, 4, q[:, 2])
         # stringy neck
         d = smin(d, rcone(q, (0, -6, -2.6), (0, -23, -10), 3.5, 4.0), 2.2)
         d = smin(d, ell(q, (0, -13.2, -1.6), (1.0, 1.4, 1.5)), .9)
@@ -644,7 +650,7 @@ def colin():
         c = mixc(c, hx('#e2c0a2'), .5 * step(6, 13, q[:, 1]))
         return c
     sh = shapes(2.7, rest=dict(W=2.8, c=-.35, m=.12), k=.9, cheek=(4.2, -3.8, 5.0), cr=(1.9, 1.6, 2.2), extra=dict(frown=dict(c=-1.1, m=.35), smile=dict(c=.45, m=-.2, W=3.3)))
-    face(p, base, nose, eye, 2.25, M, sh, paint, 16000, H + V(-12, -23, -15), H + V(12, 17, 13), (H[1] - 15, H[1] - 7), skew=-.35)
+    face(p, base, nose, eye, 2.25, M, sh, paint, 21000, H + V(-12, -23, -15), H + V(12, 17, 13), (H[1] - 15, H[1] - 7), skew=-.35)
     p.extra['lip'] = '#93574a'
     eyes(p, 2.25, '#7d7a5a', '#cda084', lidtint='#8f5c5c', open_=(11, 21), roll=-9, lidfat=1.8, pupil=.42, irisr=.56, white='#f6ecdc')
     teeth(p, -7.1, 2.7, 1.0, count=6, col='#e4d6b4')
@@ -680,7 +686,7 @@ def colin():
     hunch = lambda P: P - np.stack([0 * P[:, 0], 0 * P[:, 0], 5.5 * step(18, 46, P[:, 1])], -1).astype(F)
     b0 = trunk(14.5, 40, (13.0, 9.2), (11.5, 8.2), (13.5, 11), slope=3.6)
     body = lambda P: b0(hunch(P))
-    pad = ((14.6, 41.2, 3.0), (7.6, 2.5, 6.6))
+    pad = ((11.6, 40.4, 3.0), (7.0, 2.6, 4.6))
     grey = noisy('#565c66', .05, .7)
     light = noisy('#646b76', .04, .7)
     vn = [(-7.4, 56), (-6.8, 45), (-4.4, 34), (0, 20), (4.4, 34), (6.8, 45), (7.4, 56)]

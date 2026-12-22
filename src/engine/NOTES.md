@@ -1,15 +1,23 @@
-Greybox geometry, colliders, specials and fallback anchors are in greybox.ts. No third-party assets. Next up controller, renderer, and dev harness on port 5181.
+# Engine handoff
 
-Director handles WASD, arrows, touch, drag, pointer lock, E/click, anchor lookup, seated gaze, doors and cinematics. Door proximity also counts as seat proximity for the director's explore loop. Pending scene hookup and checks.
+The public entry point is `createEngine()` in `index.ts`. No new dependencies or changes to contracts. All generated surfaces and city geometry are original. No external downloads.
 
-Working createEngine(), dev/engine.html, per-zone GLTF load and UV1 warm/cool decode, fallback procedural lighting, paper and slide maps, lift, theme controls, deterministic step. No packages needed. Vite on 5181. At 1600x900 the first seated shot rendered, and a fixed-step W from lift + E triggered lobby, office, seat:near/use and boardroom ending at (0,1.28,-1.35). Still to do city, reflections, projector effects, character lights, lens, weather and performance. No production models present yet.
+## Running and capture
 
-city.ts and reflection.ts active. Skyline is an instanced, height-adjusted city pass projected onto glass.window. Table and lobby floor use an oblique clipped planar render with blurred mip taps. Checked title and player.seat as PNGs, opened sky in central sightline.
+Run `npx vite --port 5181 --strictPort` and open `/dev/engine.html`. The default starts in the lift and opens it. W/A/S/D and arrows, drag to look, double click for pointer lock, E or tap to use. On touch, the left side controls movement. Escape exits the test inspection. Keys 1–4 select title, office walk, seated, and drag-out. Keys 5–7 flash, cut power, and restore it.
 
-stage.ts contains visible projection volume/dust, puppet-only shadow casters, seat lights, contact planes and a room PMREM cube. Dev ?standins uses simple test shapes. New public/world/boardroom.glb without bakes loaded with greybox office. Adapted slide orientation, hinged doors, cam.* transforms/fov and .485 m seat anchor heights to that GLB. ?greybox forces both fallbacks. Lens and wet glass next.
+- `?cast` loads the public cast factory. Use `?standins` for simple light probes or `?greybox` to force both fallback rooms.
+- `?shot=hero&cast&q=high` gives a repeatable frame. Other shots include player.seat, spawn.lift, title and all cam.* names with or without the prefix. The dev page exposes window.engine and, with cast loaded, window.cast.
+- `?fixed` or `?shot` freezes the clock from frame zero. `window.__step(ms)` advances by a delta, in milliseconds, and renders. Yield between steps when driving chained promises such as dragOut(). Calling __step on a live page switches to fixed time.
+- `?q=low|medium|high` overrides the game's quality setting. Without a forced quality, auto steps resolution, planar update rate and size, city, water detail, MSAA, and DOF. Current level is in canvas.dataset.quality.
 
-lens.ts adds HDR, bloom threshold, depth-aware focus, nerves, grain and edge filtering. City window pass now includes refracting beads, trails and snow. Dev server is responding on 5181.
+## Files
 
-Tested all 12 original named views, W/E and focus/use for each hotspot. Auto quality active, q overrides. The screenshot GPU measured ~60 fps at 1920x1080 with stand-ins. Office GLB has appeared. Fixed spawn.lift floor-level anchor via extras.eye. Next inspect new cameras and adapt to paper.* and separate lobby/lift bakes.
+- director.ts owns the timeline, input, col.* boxes, seat and hotspot state, camera and door motion. The closed boardroom entrance counts as near the seat. Boardroom GLB door pivots swing and lift doors slide.
+- greybox.ts provides both fallback zones, all camera and seat defaults, and procedural veneer. room.ts registers GLB names from userData.name, loads shared lightmaps once and applies UV1 warm, cool and optional screen contributions. Moving doors and trays use live lighting to avoid black baked faces. Paper meshes use paper.* where available.
+- city.ts projects a separate 3D city pass on the window surfaces. reflection.ts uses a clipped mirrored camera for one active plane. stage.ts handles projector dust and beam, puppet lights, room capture and contact shadows. index.ts refreshes live shadow maps at the puppet pose rate.
+- lens.ts does depth focus, edge filtering, bloom, tone mapping, grain and nerves. The bloom pass rejects invalid highlights before they can spread through the mip chain.
 
-Both GLBs working together. Meshopt decoder enabled. Tested shared office/lobby/lift GLB with synthetic textures, 110 mapped meshes, three separate atlases. Mapped paper.* nodes, verified upright printer and whiteboard. Dev ?cast loads the public cast and animates via onFrame. Boardroom real warm/cool/screen bakes now work. Invalid highlights guarded in bloom. Cast lane clamped vertex alpha as well. Re-run the camera and speed checks when final bakes are in.
+## Checks
+
+1600×900 GPU Chromium screenshots in shots/engine include final-* (all 18 model cameras plus spawn.lift and player.seat), tuned-* (moving doors and shadow detail), and real-* (weather, power, panic, drag-out). The boardroom and office assets are still changing. Verify new exports against their matching lightmaps, especially after any UV repack. The 1080p service ran near 60 fps with the cast. This is a short headless sample on the shared GPU, not a midrange laptop benchmark. Tested the W/E route and hotspot callbacks with fixed time. Touch checks use simulated pointer events. Hardware pointer lock, physical phones and sustained frame pacing remain unverified.

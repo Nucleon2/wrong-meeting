@@ -1,14 +1,11 @@
 import type { AnswerInput, Brain, Claim, Deck, ExecId, Verdict } from '../contracts.ts';
 import { cloneDeck } from '../content/index.ts';
-import { VOICES as files } from '../content/voices.ts';
+import { lineKey, recordingOf } from '../content/voiced.ts';
 import { writtenDeck, type DeckRequest } from './decks.ts';
 import { judgeLocally, notesOf, promiseFrom, resetLines } from './judge.ts';
 import { Mic } from './mic.ts';
 import { buildReport } from './report.ts';
-import { hash } from './text.ts';
 
-export const lineKey = (exec: ExecId, text: string) => hash(`${exec}|${text.trim()}`).toString(36);
-const fileFor = (exec: ExecId, text: string): string | null => (files[lineKey(exec, text)] ? `/audio/lines/${files[lineKey(exec, text)]}` : null);
 
 const JUDGE_MS = 3400;
 const DECK_MS = 14000;
@@ -17,7 +14,7 @@ const VOICE_MS = 3200;
 /** adds the recorded voice to every question that has one */
 function withVoices(deck: Deck): Deck {
   for (const q of deck.questions) {
-    const f = fileFor(q.exec, q.text);
+    const f = recordingOf(q.exec, q.text);
     if (f) q.audio = f; else delete q.audio;
   }
   return deck;
@@ -47,7 +44,7 @@ export function createBrain(): Brain {
   }
 
   function speakLine(exec: ExecId, text: string): Promise<Blob | string | null> {
-    const file = fileFor(exec, text);
+    const file = recordingOf(exec, text);
     if (file) return Promise.resolve(file);
     if (!voices || !text.trim()) return Promise.resolve(null);
     const key = lineKey(exec, text);

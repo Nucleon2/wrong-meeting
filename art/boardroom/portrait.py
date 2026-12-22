@@ -27,7 +27,7 @@ for x in (-1, 1):
         K.tube(f'mo{x}{i}', pts, .04, hair, 10, smooth_path=6, radii=[.022+.034*sin(pi*min(1, k/18*.9+.1)) for k in range(19)])
     for i in range(8):  # side tufts
         a = i/7; K.tube(f'tuft{x}{i}', [(x*.47, .0+.15*a, .28-.34*a), (x*(.60+.03*sin(i*2)), .04+.15*a, .34-.33*a), (x*(.66+.05*sin(i*3)), .12+.15*a, .22-.36*a)], .05, hair, 10, smooth_path=6, radii=[.02+.045*sin(pi*(k/12*.85+.12)) for k in range(13)])
-ball('mouth', (0, -.50, -.44), (.10, .06, .025), skin); ball('chin', (0, -.42, -.58), (.17, .13, .11), skin)
+ball('mouth', (0, -.50, -.44), (.10, .06, .025), skin); ball('chin', (0, -.40, -.60), (.15, .11, .085), skin); K.light('low', 'AREA', (-.6, -3.2, -2.4), 70, '#FFE0B8', size=1.6, aim=(0, 0, -.5))
 K.tube('monocle', [(.21+.125*cos(a), -.56+.01*sin(a), .15+.125*sin(a)) for a in [i*2*pi/40 for i in range(40)]], .012, 'brass', 10, cyclic=True); K.tube('chain', [(.33, -.55, .12), (.42, -.50, -.25), (.36, -.52, -.6), (.28, -.62, -.95)], .006, 'brass', 8, smooth_path=8)
 K.lathe('neck', [(.26, -.9), (.27, -.55), (.30, -.4)], (0, .02, 0), skin, 40)
 for x in (-1, 1): K.grid(f'collar{x}', lambda u, v, x=x: (x*(.03+.33*u), -.36+.36*u*u-.05*v, -.60-.24*v*(1-.5*u)+.05*u), 12, 8, shirt, thickness=.02)
@@ -37,5 +37,5 @@ ball('body', (0, .08, -1.55), (1.02, .56, .95), coat, f=lambda p: Vector((p.x*(1
 for x in (-1, 1): K.grid(f'lapel{x}', lambda u, v, x=x: (x*(.10+.20*u+.16*(1-v)*(.4+u)), -.40-.17*v-.05*u*(1-u)*4+.12*u*u, -.72-.72*v+.10*u*(1-v)), 10, 14, coat, thickness=.03)
 K.lathe('pin', [(.03, 0), (.028, .015), (.001, .022)], (0, -.56, -.78), 'brass', 16, (90, 0, 0)); K.text('lbl', '', .1, (0, 0, 0)) if False else None
 K.grid('bg', lambda u, v: ((u-.5)*7, 1.6, (v-.5)*6), 2, 2, clay('bg', '#26382C', .9, 0))
-K.light('key', 'AREA', (-2.3, -2.6, 2.2), 230, '#FFDCA8', size=.9, aim=(0, 0, 0)); K.light('fill', 'AREA', (2.8, -2, .2), 16, '#7FA39A', size=2, aim=(0, 0, 0)); K.light('rim', 'AREA', (1.8, 1.2, 1.7), 90, '#FFC98A', size=.6, aim=(0, 0, 0)); K.light('bgl', 'AREA', (-1.2, .9, -.3), 14, '#E8D9A0', size=.8, aim=(-.6, 1.6, .2))
+K.light('key', 'AREA', (-2.3, -2.6, 2.2), 230, '#FFDCA8', size=.9, aim=(0, 0, 0)); K.light('fill', 'AREA', (2.8, -2, .2), 90, '#C9B89A', size=2.4, aim=(0, 0, -.5)); K.light('rim', 'AREA', (1.8, 1.2, 1.7), 90, '#FFC98A', size=.6, aim=(0, 0, 0)); K.light('bgl', 'AREA', (-1.2, .9, -.3), 14, '#E8D9A0', size=.8, aim=(-.6, 1.6, .2))
 K.render(K.camera('p', (0, -6.6, -.14), (0, 0, -.32), 19.5), os.path.join(os.path.dirname(os.path.abspath(__file__)), 'img', 'portrait_raw.png'), 1360, 1720, 64, .2)

@@ -16,7 +16,7 @@ export async function POST(req: Request): Promise<Response> {
   const v = VOICES[parsed.data.exec];
   try {
     const { audio } = await generateSpeech({
-      model: MODELS.speech, text: parsed.data.text, voice: v.voice, maxRetries: 0, abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(3000)]),
+      model: MODELS.speech, text: parsed.data.text, voice: v.voice, ...(v.speed ? { speed: v.speed } : {}), maxRetries: 0, abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(3000)]),
       providerOptions: { ...(v.style ? { azure: { style: v.style } } : {}), gateway: { tags: ['wrong-meeting', 'speak'] } },
     });
     return new Response(Buffer.from(audio.uint8Array), { headers: { 'content-type': audio.mediaType || 'audio/mpeg', 'cache-control': 'private, max-age=3600' } });

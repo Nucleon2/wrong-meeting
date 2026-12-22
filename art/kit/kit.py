@@ -189,6 +189,9 @@ def uv_box(ob, grain=None, scale=None, offset=None):
 MINW = .022   # metres: about 4 texels in a 4096 atlas for one room
 def set_uv1(ob, arr):
     me = ob.data; l = me.uv_layers.get(UV1) or me.uv_layers.new(name=UV1); l.data.foreach_set('uv', np.asarray(arr, 'f').ravel()); me.uv_layers.active = me.uv_layers[UV0]; return ob
+def lm_box(ob):
+    """Replace the light map layout by a plain box projection (for pillows and pebbles whose poles pinch)."""
+    me = ob.data; keep = np.empty(len(me.loops)*2, 'f'); me.uv_layers[UV0].data.foreach_get('uv', keep); uv_box(ob); me.uv_layers[UV0].data.foreach_set('uv', keep); return ob
 def _wide(total): return max(1.0, MINW/max(total, 1e-6))
 def _strip(d, L=3.6): k = int(d/L+1e-6); return k*L, k*7.0
 def place(ob, loc=None, rot=None):
@@ -249,6 +252,7 @@ def lathe(name, profile, loc=(0, 0, 0), material='brass', segs=32, rot=None, flu
                 f = bm.faces.new(ring[::-1] if flip else ring)
                 for l in f.loops: l[uvl].uv = (l.vert.co.x/t, l.vert.co.y/t); l[lm].uv = (l.vert.co.x*wu+50, l.vert.co.y*wu+50+(9 if flip else 0))
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
+    if full and profile[0][0] < .001 and profile[-1][0] < .001: bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     ob = _obj(name, bm, material, sharp=38); return place(ob, loc, rot)
 def cyl(name, r, h, loc, material='brass', segs=24, bevel=.003, rot=None):
     """Cylinder standing on loc (loc = centre of the bottom)."""
@@ -563,7 +567,7 @@ def by_material(ob, prefix):
         used = {p.material_index for p in o.data.polygons}; m = o.data.materials[next(iter(used))] if used else None
         o.data.materials.clear(); o.data.materials.append(m); o.data.polygons.foreach_set('material_index', [0]*len(o.data.polygons)); o.name = f'{prefix}.{m.name}'; o.data.name = o.name
     return res
-def export_glb(path, obs, quality=82):
+def export_glb(path, obs, quality=90, pack=None):
     """Selected objects to GLB: +Y up, WebP textures, custom props as extras."""
     bpy.ops.object.select_all(action='DESELECT')
     hidden = [o for o in obs if o.hide_render]
@@ -571,7 +575,11 @@ def export_glb(path, obs, quality=82):
     tmp = path+'.tmp.glb'
     bpy.ops.export_scene.gltf(filepath=tmp, export_format='GLB', use_selection=True, export_yup=True, export_apply=False, export_extras=True, export_image_format='WEBP', export_image_quality=quality,
                               export_texcoords=True, export_normals=True, export_tangents=False, export_materials='EXPORT', export_animations=False, export_lights=False, export_cameras=False, export_attributes=False)
-    os.replace(tmp, path)
+    if pack:
+        import subprocess
+        print(subprocess.run(['node', pack, tmp, path], cwd=ROOT, capture_output=True, text=True, env={k: v for k, v in os.environ.items() if not k.startswith('PYTHON')}).stdout)
+        os.remove(tmp)
+    else: os.replace(tmp, path)
     for o in hidden: o.hide_render = True
     print(f'[kit] {os.path.basename(path)} {os.path.getsize(path)/1e6:.2f} MB')
 def update_manifest(zone, entry):

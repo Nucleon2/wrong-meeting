@@ -8,8 +8,8 @@ export const shared = { detail: { value: null as T.Texture | null }, boil: { val
 
 interface Kind { rough: number; metal?: number; ch?: [number, number, number]; tile?: number; bump?: number; tone?: number; sss?: number; sheen?: [string, number]; coat?: number; env?: number; boil?: number; gain?: number }
 const kinds: Record<string, Kind> = {
-  skin: { rough: 0.56, ch: [1, 0, 0], tile: 0.09, bump: 0.00042, tone: 0.1, sss: 1, boil: 1 },
-  face: { rough: 0.5, ch: [1, 0, 0], tile: 0.09, bump: 0.00045, tone: 0.12, sss: 1, boil: 1 },
+  skin: { rough: 0.54, ch: [1, 0, 0], tile: 0.10, bump: 0.0009, tone: 0.16, sss: 1, boil: 1 },
+  face: { rough: 0.5, ch: [1, 0, 0], tile: 0.10, bump: 0.0009, tone: 0.16, sss: 1, boil: 1 },
   hair: { rough: 0.46, ch: [1, 0, 0], tile: 0.07, bump: 0.00022, tone: 0.1, sss: 0.15 },
   felt: { rough: 0.95, ch: [0, 1, 0], tile: 0.03, bump: 0.0003, tone: 0.35, sheen: ['#6d6258', 0.5] },
   wool: { rough: 0.92, ch: [0, 1, 0], tile: 0.065, bump: 0.00055, tone: 0.42, sheen: ['#8f9a92', 0.45] },
@@ -46,8 +46,8 @@ float detailAt(vec3 p, vec3 w){
 
 /** cloth printed in the shader from the rest pose, so stripes stay razor sharp */
 const prints: Record<string, string> = {
-  stripe: 'float s = abs(fract(vRest.x / .0165) - .5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.10, .24, .42), smoothstep(.17, .11, s) * .8);',
-  pin: 'float s = abs(fract(vRest.x / .0185) - .5) * 1.85; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .44, .47), (1. - smoothstep(.03, .075, s)) * .55);',
+  stripe: 'float s = abs(fract(vLip.x / .0165) - .5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.10, .24, .42), smoothstep(.17, .11, s) * .8);',
+  pin: 'float s = abs(fract(vLip.x / .0165) - .5) * 1.85; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .44, .47), (1. - smoothstep(.03, .075, s)) * .55);',
   loud: `float t = (vRest.x * .8 + vRest.y) / .046; float f = fract(t);
     vec3 a = vec3(.72, .13, .015), b = vec3(.012, .13, .125), y = vec3(.88, .60, .16);
     vec3 col = mix(a, b, smoothstep(.49, .51, f)); col = mix(col, y, smoothstep(.49, .5, f) * (1. - smoothstep(.57, .58, f))); col = mix(col, y, smoothstep(.92, .93, f));
@@ -68,7 +68,7 @@ export function clay(name: string, lip = '#8f3a36'): T.Material {
 
 function solid(full: string, lip: string): T.Material {
   const [name, print] = full.split('.');
-  const k = kinds[name] ?? kinds.cotton, face = name === 'face';
+  const k = kinds[name] ?? kinds.cotton, face = name === 'face', uv = face || print === 'stripe' || print === 'pin';
   const m = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: k.rough, metalness: k.metal ?? 0 });
   if (k.sheen) { m.sheen = 1; m.sheenColor = new T.Color(k.sheen[0]).multiplyScalar(0.55); m.sheenRoughness = k.sheen[1]; }
   if (k.coat) { m.clearcoat = k.coat; m.clearcoatRoughness = 0.12; }
@@ -78,9 +78,9 @@ function solid(full: string, lip: string): T.Material {
       detailMap: shared.detail, boil: shared.boil, detailCh: { value: new T.Vector3(...ch) }, detailTile: { value: k.tile ?? 0.05 },
       detailBump: { value: k.bump ?? 0 }, detailTone: { value: k.tone ?? 0 }, sssAmount: { value: k.sss ?? 0 }, lipColor: { value: new T.Color(lip) },
     });
-    s.vertexShader = s.vertexShader.replace('#include <common>', (face ? 'varying vec2 vLip;\n#ifndef USE_UV\n#define FACE_UV\n#endif\n' : '') + vertexPars).replace('#include <begin_vertex>', `#include <begin_vertex>\nvRest = position; vRestN = normal;${face ? 'vLip = uv;' : ''}`);
+    s.vertexShader = s.vertexShader.replace('#include <common>', (uv ? 'varying vec2 vLip;\n' : '') + vertexPars).replace('#include <begin_vertex>', `#include <begin_vertex>\nvRest = position; vRestN = normal;${uv ? 'vLip = uv;' : ''}`);
     let f = s.fragmentShader;
-    f = f.replace('#include <common>', '#include <common>\n' + (face ? 'varying vec2 vLip; uniform vec3 lipColor;\n' : '') + detailPars);
+    f = f.replace('#include <common>', '#include <common>\n' + (uv ? 'varying vec2 vLip; uniform vec3 lipColor;\n' : '') + detailPars);
     f = f.replace('#include <color_fragment>', `
       diffuseColor.rgb *= max(vColor.rgb, vec3(0.)) * ${(k.gain ?? 1).toFixed(2)};
       clayAO = clamp(vColor.a, .03, 1.);
@@ -120,7 +120,7 @@ function solid(full: string, lip: string): T.Material {
     }
     f = f.replace('#include <aomap_fragment>', `
       {
-        vec3 tint = pow(vec3(clayAO), ${k.sss ? 'vec3(.72, 1.12, 1.22)' : 'vec3(1.)'});
+        vec3 tint = pow(vec3(clayAO), ${k.sss ? 'vec3(.80, 1.10, 1.16)' : 'vec3(1.)'});
         reflectedLight.indirectDiffuse *= tint;
         reflectedLight.indirectSpecular *= clayAO * clayAO;
         reflectedLight.directDiffuse *= mix(vec3(1.), tint, .62);

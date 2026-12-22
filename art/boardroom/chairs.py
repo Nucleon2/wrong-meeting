@@ -6,10 +6,10 @@ SEATS = {  # hip point (x, y), direction faced (Blender)
     'marjorie': ((0, 7.75), (0, -1)), 'anika': ((-1.45, 5.7), (1, 0)), 'dale': ((1.45, 5.7), (-1, 0)), 'colin': ((1.45, 3.7), (-1, 0))}
 SEAT_Z = .485
 def smooth(t): t = max(0, min(1, t)); return t*t*(3-2*t)
-def chair(name, detail=1.0):
+def chair(name, tall=0.0):
     """Local space: hip at the origin, faces -Y."""
     ob = []; A = rad(112); n = 11
-    top = lambda a: .69+.33*smooth((cos(a)+.18)/1.05)      # rim height by angle: high back, low arms
+    top = lambda a: .69+(.33+tall)*smooth((cos(a)+.18)/1.05)      # rim height by angle: high back, low arms
     def base(a, r): return (sin(a)*(r+.012), .03+cos(a)*(r-.0)*1.02 if cos(a) > 0 else .03+cos(a)*(r+.02)*1.25)
     z0 = .40
     def inner(u, v):
@@ -30,7 +30,7 @@ def chair(name, detail=1.0):
     def cushion(u, v):
         a = 2*pi*u; e = .5; cs, sn = cos(a), sin(a); m = 4.2; r = (abs(cs)**m+abs(sn)**m)**(-1/m); ph = -pi/2+pi*v; k = abs(cos(ph))**.45; h = math.copysign(abs(sin(ph))**.8, sin(ph))
         x, y = cs*r*.262*k, sn*r*.262*k-.055; dome = .016*(1-min(1, (x/.26)**2+((y+.055)/.26)**2)) if v > .5 else 0; return (x, y, .425+.052*h+dome)
-    ob.append(K.grid(name+'.seat', cushion, 48, 16, 'leather.green', tile_uv=(1.9/.55, .7/.55)))
+    ob.append(K.lm_box(K.grid(name+'.seat', cushion, 48, 16, 'leather.green', tile_uv=(1.9/.55, .7/.55))))
     pipe = []
     for i in range(48): a = 2*pi*i/48; cs, sn = cos(a), sin(a); r = (abs(cs)**4.2+abs(sn)**4.2)**(-1/4.2); pipe.append((cs*r*.2555, sn*r*.2555-.055, .4585))
     ob.append(K.tube(name+'.pipe', pipe, .0048, 'leather.green', 6, cyclic=True))
@@ -48,13 +48,13 @@ def chair(name, detail=1.0):
     for i in range(1, 20): a = -A+2*A*i/20; x, y = base(a, .318); pts.append((x, y, .385))
     o = K.join(ob, name); return o
 def build(c):
-    proto = chair('chair'); r = K.rnd('chairs')
+    proto = chair('chair'); boss = chair('boss', .17); r = K.rnd('chairs')
     def put(name, x, y, face, turn=0, sep=False):
-        a = math.degrees(math.atan2(face[0], -face[1]))+turn; o = K.clone(proto, name, (x, y, 0), (0, 0, a)); K.weight(o, .8)
+        a = math.degrees(math.atan2(face[0], -face[1]))+turn; o = K.clone(boss if name == 'chair.marjorie' else proto, name, (x, y, 0), (0, 0, a)); K.weight(o, .8)
         if sep: K.pivot(o, (x, y, 0)); c.SEP[name] = o
         else: c.add(o)
     for k, ((x, y), f) in SEATS.items(): put('chair.'+k, x, y, f, r.uniform(-3, 3))
     put('chair.empty', -1.56, 3.62, (1, 0), 13)
     put('chair.player', 0, 1.35, (0, 1), 0, sep=True)
-    import bpy; bpy.data.objects.remove(proto)
+    import bpy; bpy.data.objects.remove(proto); bpy.data.objects.remove(boss)
     for k, ((x, y), f) in SEATS.items(): K.empty('seat.'+k, (x, y, SEAT_Z), (f[0], f[1], 0), 'seat')

@@ -1,2 +1,2 @@
 /** Written by tests/brain/record.ts: line key to file in public/audio/lines. */
-export const VOICES: Record<string, string> = {};
+export const VOICES: Record<string, string> = {"bz3voxz05":"bz3voxz05.mp3","sikvf0ak8":"sikvf0ak8.mp3","zxhj741oa":"zxhj741oa.mp3","pwr9j6qiw":"pwr9j6qiw.mp3","1x33uvc7bw":"1x33uvc7bw.mp3","occ1mgmik":"occ1mgmik.mp3","1wos9c8sj6":"1wos9c8sj6.mp3","1bl4u8c8ok":"1bl4u8c8ok.mp3","149l5j9kz1":"149l5j9kz1.mp3","1rddcm7iil":"1rddcm7iil.mp3","1vdrubybq8":"1vdrubybq8.mp3","1mr07gev32":"1mr07gev32.mp3","1czr4hy99c":"1czr4hy99c.mp3","1qb7t08fai":"1qb7t08fai.mp3"};

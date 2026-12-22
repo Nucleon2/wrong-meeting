@@ -26,11 +26,11 @@ def pendant(c):
 def flip(o):
     o.data.flip_normals()
 def coves(c):
-    K.mat('emit.cove', emit='#FFCE94', strength=110); K.mat('emit.shade', emit='#96795A', strength=3)
+    K.mat('emit.cove', emit='#FFCE94', strength=64); K.mat('emit.shade', emit='#96795A', strength=3)
     b = K.mat('emit.bulb', emit='#FFDDB0', strength=4); K.mat('emit.sconce', emit='#FFD29E', strength=3); K.mat('emit.spot', emit='#FFE0B4', strength=5); K.mat('emit.led', emit='#7CFFB0', strength=4); K.mat('emit.projector', emit='#DCEBFF', strength=12)
 def fill(c):
     """Room bounce: big soft sources nobody sees. Lifts the darkest third without flattening the pools."""
-    for n, p, w, aim, sx, sy in (('fill.down', (0, 4.5, 2.95), 34, (0, 4.5, 0), 8, 8), ('fill.up', (0, 4.6, 1.15), 36, (0, 4.6, 3), 7.5, 7.5), ('fill.left', (-1.6, 4.3, 1.5), 16, (-4.5, 4.3, 1.4), 7, 1.6), ('fill.right', (1.6, 5.2, 1.5), 17, (4.5, 5.2, 1.5), 7, 1.6), ('fill.back', (1.6, 7.2, 1.3), 13, (1.8, 9, 1.0), 5, 1.4)):
+    for n, p, w, aim, sx, sy in (('fill.down', (0, 4.5, 2.95), 34, (0, 4.5, 0), 8, 8), ('fill.up', (0, 4.6, 1.15), 24, (0, 4.6, 3), 7.5, 7.5), ('fill.left', (-1.6, 4.3, 1.5), 16, (-4.5, 4.3, 1.4), 7, 1.6), ('fill.right', (1.6, 5.2, 1.5), 17, (4.5, 5.2, 1.5), 7, 1.6), ('fill.back', (1.6, 7.2, 1.3), 13, (1.8, 9, 1.0), 5, 1.4)):
         o = K.light(n, 'AREA', p, w, '#FFE2C0', 'warm', sx, aim, size_y=sy); hide(o)
 def screen(c):
     rot = (0, 0, ANG); at = lambda x, y, z: (SCR.x+x*cos(math.radians(ANG))-y*sin(math.radians(ANG)), SCR.y+x*sin(math.radians(ANG))+y*cos(math.radians(ANG)), z)
@@ -54,7 +54,7 @@ def hide(o):
     o.visible_camera = o.visible_transmission = o.visible_glossy = False
 def sky(c):
     """Blue hour for bakes and stills. Not exported."""
-    for i, (x, w) in enumerate(((-3.55, 1.4), (-2.0, 1.4), (0, 2.3), (2.0, 1.4), (3.2, .9))): o = K.light(f'sky{i}', 'AREA', (x, 9.12, 1.75), 21*w/1.4, '#4E7BD0', 'cool', w, (x*.8, 5, .1), size_y=2.1); hide(o)
+    for i, (x, w) in enumerate(((-3.55, 1.4), (-2.0, 1.4), (0, 2.3), (2.0, 1.4), (3.2, .9))): o = K.light(f'sky{i}', 'AREA', (x, 9.12, 1.75), 58*w/1.4, '#4E7BD0', 'cool', w, (x*.8, 5, .1), size_y=2.1); hide(o)
     import os
     m = K.image_mat('backdrop', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'img', 'city.png'), emit=1.1); m['layer'] = 'cool'; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Specular IOR Level'].default_value = 0; m.node_tree.links.remove(b.inputs['Base Color'].links[0]); b.inputs['Base Color'].default_value = (0, 0, 0, 1)
     q = K.quad('backdrop', 46, 18, (0, 30, 2.6), 'backdrop'); q['nobake'] = 1; q.visible_diffuse = False

@@ -33,7 +33,8 @@ if 'bake' in STEPS:
     K.set_layer({'warm', 'cool', 'screen'})
     hidden = [o for o in bpy.data.objects if o.get('nobake')]
     for o in hidden: o.hide_render = True
-    files = K.bake_layers(baked, 'boardroom', ('warm', 'cool', 'screen'), res, int(OPT.get('samples', 96)), bounces=int(OPT.get('bounces', 5)))
+    glb0 = os.path.join(K.WORLD, 'boardroom.glb')
+    files = K.bake_layers(baked, 'boardroom', ('warm', 'cool', 'screen'), res, int(OPT.get('samples', 96)), out=OUT, bounces=int(OPT.get('bounces', 5)))
     for o in hidden: o.hide_render = False
 K.set_layer({'warm', 'cool', 'screen'})
 VIEWS = lights.VIEWS
@@ -47,7 +48,9 @@ if 'save' in STEPS: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'boar
 if 'export' in STEPS or 'bake' in STEPS:
     parts = K.by_material(room_ob, 'bd'); g = K.by_material(glass_ob, 'bd') if glass_ob else []
     anchors = [o for o in bpy.data.objects if o.type == 'EMPTY']; cols = [o for o in bpy.data.objects if o.get('collider')]
-    K.export_glb(os.path.join(K.WORLD, 'boardroom.glb'), parts+g+seps+anchors+cols)
+    K.export_glb(os.path.join(K.WORLD, 'boardroom.glb'), parts+g+seps+anchors+cols, pack=os.path.join(HERE, 'pack.mjs'))
+    import shutil
+    for f in files.values(): shutil.copy(os.path.join(OUT, f), os.path.join(K.WORLD, f+'.part')); os.replace(os.path.join(K.WORLD, f+'.part'), os.path.join(K.WORLD, f))
     e = {'glb': 'boardroom.glb', 'range': K.RANGE, 'gamma': K.GAMMA, 'meshes': [o.name for o in parts]+[o.name for o in baked[1:]],
          'note': 'lightmap texel = (diffuse light / range)^(1/gamma): colour out = albedo * light. three.js divides by PI, so use lightMapIntensity PI. GLTFLoader strips dots from node.name, the original is in userData.name.'}
     if files: e.update({k: v for k, v in files.items()})
