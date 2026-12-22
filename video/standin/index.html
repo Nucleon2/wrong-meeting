@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>capture stand-in</title>
+<style>body{margin:0;background:#14181C;color:#EFE6D2;font:40px Georgia;overflow:hidden}canvas{position:fixed;inset:0}
+#bar{position:fixed;top:900px;left:0;width:100px;height:60px;background:#B08D4C;transition:left 2s linear}
+#spin{position:fixed;top:100px;left:100px;width:80px;height:80px;background:#C8402F;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+#n{position:fixed;top:400px;left:760px;font-size:120px}</style>
+<canvas id="c" width="1920" height="1080"></canvas><div id="spin"></div><div id="bar"></div><div id="n"></div>
+<script>
+// Counts frames in binary blocks (read back from the video to prove none are dropped) and beeps once a second.
+const gl = c.getContext('webgl2'); let f = 0, ctx;
+function draw(t){ f++; gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(0,0,1920,1080); gl.clearColor(.09,.2,.17,1); gl.clear(gl.COLOR_BUFFER_BIT);
+  for(let b=0;b<12;b++){ gl.scissor(100+b*100,0,80,80); const v=(f>>b)&1; gl.clearColor(v,v,v,1); gl.clear(gl.COLOR_BUFFER_BIT); }
+  n.textContent=(t/1000).toFixed(3); requestAnimationFrame(draw); }
+requestAnimationFrame(draw);
+window.go=()=>{ bar.style.left='1700px'; ctx=new AudioContext(); ctx.resume(); setInterval(()=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;g.gain.value=.3;o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.1);},1000); };
+</script>

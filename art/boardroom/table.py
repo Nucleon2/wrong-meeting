@@ -33,11 +33,7 @@ def build(c):
             v = me.loops[li].vertex_index; i = v % n; inner = v >= n; d = ds[i]
             if p.index == n-1 and i == 0: d = per
             uvl.data[li].uv = ((.1 if inner else 0)/t+.2+.13*math.floor(d/.42), d/t)
-    add(rim, 2.2)
-    add(K.flat('table.line', [band, line], TOP, 'brass'), 1)
-    add(K.flat('table.field', [line, L0], TOP, 'top.table', uv=book), 2.2)
-    add(K.flat('table.line2', [L0, L1], TOP, 'brass'), 1)
-    add(K.flat('table.leather', [L1], TOP+.0004, 'leather.green', uv=lambda x, y: (y/.55, x/.55)), 2.2)
+    add(K.weld([rim, K.flat('table.line', [band, line], TOP, 'brass'), K.flat('table.field', [line, L0], TOP, 'top.table', uv=book), K.flat('table.line2', [L0, L1], TOP, 'brass'), K.flat('table.leather', [L1], TOP, 'leather.green', uv=lambda x, y: (y/.55, x/.55))], 'table.top'), 2.6)
     st = K.inset(L1, .012); add(K.stitches('table.stitch', [(x, y, TOP+.0008) for x, y in st+[st[0]]], 'thread', .008, .005, .0007), 1)
     # edge profile: bullnose, brass band, undercut
     prof = [(.012, TOP), (.0035, TOP-.0035), (0, TOP-.012), (0, TOP-.020), (.003, TOP-.022)]
@@ -54,10 +50,11 @@ def sweep(name, outline, prof, material):
     for i in range(n): ds.append(ds[-1]+math.dist(P[i], P[(i+1) % n]))
     v = [0]
     for a, b in zip(prof, prof[1:]): v.append(v[-1]+math.dist(a, b))
+    lm = bm.loops.layers.uv.new(K.UV1); uvl = bm.loops.layers.uv[K.UV0]; wv = K._wide(v[-1])
     for r in range(len(rows)-1):
         for i in range(n):
-            j = (i+1) % n; f = bm.faces.new((rows[r+1][i], rows[r+1][j], rows[r][j], rows[r][i]))
-            for l, uv in zip(f.loops, ((ds[i], v[r+1]), (ds[i+1], v[r+1]), (ds[i+1], v[r]), (ds[i], v[r]))): l[uvl].uv = (uv[0]/t, uv[1]/t+.3)
+            o, oy = K._strip(ds[i], 2.0); j = (i+1) % n; f = bm.faces.new((rows[r+1][i], rows[r+1][j], rows[r][j], rows[r][i]))
+            for l, uv in zip(f.loops, ((ds[i], v[r+1]), (ds[i+1], v[r+1]), (ds[i+1], v[r]), (ds[i], v[r]))): l[uvl].uv = (uv[0]/t, uv[1]/t+.3); l[lm].uv = (uv[0]-o, uv[1]*wv+oy)
     return K._obj(name, bm, material, sharp=50)
 def pedestal(c, i, y):
     add = c.add; n = 26; sx, sy = 1.0, 1.25

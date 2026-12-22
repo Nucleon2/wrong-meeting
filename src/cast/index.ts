@@ -58,6 +58,7 @@ export function createCast(): Cast & { actors: Partial<Record<ExecId, Actor>>; f
         pup.root.rotation.y = face;
         pup.root.scale.setScalar(SCALE);
         const st = { ...styles[id], table: (0.762 - p.y) / SCALE, edge: ((id === 'marjorie' ? 0.65 : 0.6) - s.forward) / SCALE };
+        pup.bones.head.scale.setScalar(st.head);
         const act = new Actor(id, pup, st, world);
         actors[id] = act;
         e.addPuppet(pup.root, 'seat.' + id);

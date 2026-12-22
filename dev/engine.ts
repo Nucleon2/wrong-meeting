@@ -1,4 +1,3 @@
-import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import {createEngine} from '../src/engine'
 import {spots} from '../src/engine/greybox'
 import type {HotspotId} from '../src/contracts'
@@ -43,23 +42,11 @@ if(params.has('standins')){
   if(shot)(window as any).__step(0)
 }
 
-// Load the public cast factory when available. Raw rigs are useful for lighting
-// checks on branches where only the binary models have landed.
 if(params.has('cast')){
-  const loaders=import.meta.glob<{createCast:()=>import('../src/contracts').Cast}>('../src/cast/index.ts')
-  const factory=Object.values(loaders)[0]
-  if(factory){
-    const cast=(await factory()).createCast()
-    await cast.load(engine)
-    engine.onFrame((dt,t)=>cast.update(dt,t))
-    Object.assign(window,{cast})
-  }else{
-    const {GLTFLoader}=await import('three/examples/jsm/loaders/GLTFLoader.js')
-    await Promise.all(['marjorie','anika','dale','colin'].map(async id=>{
-      const {scene}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/cast/'+id+'.glb')
-      scene.traverse(o=>{if('material' in o&&(o.material as {name:string}).name==='lens')o.visible=false})
-      engine.addPuppet(scene,'seat.'+id)
-    }))
-  }
+  const {createCast}=await import('../src/cast')
+  const cast=createCast()
+  await cast.load(engine)
+  engine.onFrame((dt,t)=>cast.update(dt,t))
+  Object.assign(window,{cast})
   if(shot)(window as any).__step(0)
 }

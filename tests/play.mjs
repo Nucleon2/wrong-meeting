@@ -27,6 +27,7 @@ async function open(name, o = {}) {
   const browser = await launch(['--autoplay-policy=no-user-gesture-required', ...(o.args ?? [])]);
   const context = await browser.newContext({ viewport: o.viewport ?? { width: 1600, height: 900 }, hasTouch: !!o.touch, isMobile: !!o.touch, permissions: o.permissions ?? [] });
   const page = await context.newPage();
+  for (const f of fs.readdirSync(SHOTS)) if (f.startsWith(name + '-')) fs.rmSync(path.join(SHOTS, f)); // this run's shots only
   const s = { name, browser, context, page, problems: [], shots: [], shortcuts: new Set(), notes: [], n: 0, lastKey: '', aiCalls: [] };
   await page.addInitScript(([settings, sv]) => {
     addEventListener('unhandledrejection', (e) => console.error('UNHANDLED REJECTION: ' + (e.reason?.stack ?? e.reason)));
@@ -193,27 +194,20 @@ export const scenarios = {
     need(Math.hypot(b[0] - a[0], b[2] - a[2]) > 0.8, `holding W for 2.5s moved the camera only ${Math.hypot(b[0] - a[0], b[2] - a[2]).toFixed(2)} m (${a} -> ${b})`);
     s.notes.push(`W walks ${Math.hypot(b[0] - a[0], b[2] - a[2]).toFixed(1)} m in 2.5 s`);
     await s.page.mouse.move(800, 450); await s.page.mouse.down(); await s.page.mouse.move(1150, 450, { steps: 15 }); await s.page.mouse.up(); await sleep(400); await shot(s, 'looked-right');
-    // use a real clue: stand in front of it, look at it, press E
-    const spots = await s.page.evaluate(() => { const w = window.__wm, out = []; for (const id of ['printer', 'whiteboard', 'stickynote', 'fridge', 'calendar', 'phone', 'directory', 'deskphoto', 'trophy', 'bin', 'coffee', 'watercooler']) { const a = w.engine.anchor('hotspot.' + id); if (a) { const v = a.getWorldPosition(a.position.clone()); out.push([id, v.x, v.y, v.z]); } } return out; });
-    s.shortcuts.add('camera moved next to hotspots (walking there by script is impractical); E pressed for real');
+    // use real clues: stand in front of each, then press E
+    s.shortcuts.add('engine.teleport(<prop>) to stand in front of props (walking there by script is impractical); E pressed for real');
     let read = 0, focused = 0;
-    for (const [id, x, y, z] of spots) {
-      let hit = false;
-      for (const [dx, dz] of [[0, 1.1], [0, -1.1], [1.1, 0], [-1.1, 0]]) {
-        await s.page.evaluate(([x, y, z, dx, dz]) => { const c = window.__wm.engine.camera; c.position.set(x + dx, 1.6, z + dz); c.lookAt(x, y, z); }, [x, y, z, dx, dz]);
-        await s.page.evaluate((id) => window.__wm.engine.lookAt(id, 0.2), id);
-        await sleep(450);
-        const p = await probe(s.page);
-        if (p.prompt && p.state === 'explore') { hit = true; break; }
-        if (p.state !== 'explore') break;
-      }
-      if (!hit) continue;
+    for (const id of ['printer', 'whiteboard', 'stickynote', 'fridge', 'calendar', 'phone', 'directory', 'deskphoto', 'trophy', 'bin', 'coffee', 'watercooler']) {
+      await s.page.evaluate((id) => window.__wm.engine.teleport(id), id);
+      await sleep(350);
+      let p = await probe(s.page);
+      if (p.state !== 'explore') break;
+      if (!p.prompt) continue;
       focused++;
       await shot(s, 'hotspot-' + id);
       await s.page.keyboard.press('KeyE'); await sleep(900);
-      const p = await note(s, await probe(s.page));
+      p = await note(s, await probe(s.page));
       if (p.modal?.includes('inspect')) { read++; await shot(s, 'paper-' + id); await checkLayout(s); await s.page.keyboard.press('KeyE'); await sleep(600); }
-      if ((await probe(s.page)).state !== 'explore') break;
     }
     s.notes.push(`${focused} hotspots showed a prompt, ${read} opened a paper`);
     need(focused > 0, 'no hotspot ever showed a prompt');

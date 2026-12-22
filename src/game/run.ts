@@ -152,7 +152,7 @@ export class Run {
         cast.gesture(q.exec, 'lean');
         for (const e of EXECS) if (e !== q.exec) cast.gesture(e, this.r() < 0.5 ? 'write' : 'glance');
         const v = await this.p.brain.judge(input);
-        if (a.move === 'askback') { askUsed = true; await this.react(v, false); ui.caption(q.exec, q.text); continue; }
+        if (a.move === 'askback') { askUsed = true; await this.react(v, false); continue; }
         if (a.move === 'own') ownUsed = true;
         this.answers.push(input);
         this.graded.push({ exec: q.exec, question: q.text, answer: a.text, grade: v.grade, why: v.why });
@@ -207,6 +207,7 @@ export class Run {
         { id: 'own' as MoveId, available: true },
       ];
       const box = ui.answer({ exec: q.exec, question: q.text, mic: brain.mic.available && ui.settings().mic, seconds: plan.silence, moves: moves(), firstTime: this.opts.firstTime && this.answers.length === 0 });
+      ui.caption(null, '');
       const t0 = engine.now();
       let started = -1, silence = 0, warnings = 0, paused = false, micOn = false, over = false, bonus = 0;
       const stop = engine.onFrame((dt) => {
@@ -240,7 +241,7 @@ export class Run {
       };
       const breathe = async () => {
         paused = true;
-        const quality = await ui.breathe();
+        const quality = await ui.breathe((phase) => audio.play(phase === 'in' ? 'breath.in' : 'breath.out'));
         this.nerves = clamp(this.nerves - 12 - 26 * quality); silence = Math.min(plan.silence * 0.8, silence + 1.5);
         paused = false;
       };

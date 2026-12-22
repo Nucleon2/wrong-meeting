@@ -13,7 +13,7 @@ export function createEngine():Engine {
   const params=new URLSearchParams(location.search)
   let renderer:T.WebGLRenderer, started=false, fixed=params.has('fixed')||params.has('shot'),last=0
   const callbacks=new Set<(dt:number,t:number)=>void>()
-  let quality=2,city:City,stage:Stage
+  let quality=2,city:City,stage:Stage,shadowPose=-1
   let automatic=true, sampleTime=0, frames=0, fastSeconds=0, settle=2
   // Measure several seconds at a time, and wait longer before increasing cost.
   function adapt(dt:number){
@@ -44,6 +44,11 @@ export function createEngine():Engine {
     callbacks.forEach(f=>f(dt,d.clock))
     stage.update()
     city.render(renderer)
+    // Puppets move at twelve poses per second. Reuse the same shadow for
+    // both views and between poses.
+    const pose=Math.floor(d.clock*12+.0001)
+    renderer.shadowMap.needsUpdate=pose!==shadowPose||dt===0
+    shadowPose=pose
     reflection.render(renderer)
     lens.render(renderer,room)
     adapt(dt)
@@ -64,11 +69,13 @@ export function createEngine():Engine {
       progress(.02,'Switching on the lights')
       renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
       renderer.shadowMap.enabled=true
+      renderer.shadowMap.autoUpdate=false
       renderer.shadowMap.type=T.PCFShadowMap
       renderer.toneMapping=T.ACESFilmicToneMapping
       engine.setQuality('auto');window.addEventListener('resize',resize)
       await room.load(progress)
       city=new City(room);stage=new Stage(room);resize()
+      renderer.shadowMap.needsUpdate=true
       d.teleport('player.seat');room.update();city.render(renderer);stage.capture(renderer)
       d.input(canvas);d.teleport(params.get('shot')||'title')
       Object.assign(window,{__step:step})

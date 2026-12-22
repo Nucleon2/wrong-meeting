@@ -286,8 +286,8 @@ export interface Ui {
   caption(speaker: Speaker | null, text: string): void;
 
   answer(opts: { exec: ExecId; question: string; mic: boolean; seconds: number; moves: { id: MoveId; available: boolean }[]; firstTime: boolean }): AnswerSession;
-  /** the breathing ring; resolves with how well they followed it, 0..1 */
-  breathe(): Promise<number>;
+  /** the breathing ring; resolves with how well they followed it, 0..1. onPhase fires as each breath starts */
+  breathe(onPhase?: (phase: 'in' | 'out') => void): Promise<number>;
 
   notebook: {
     set(clues: Clue[], claims: Claim[]): void;

@@ -1,0 +1,136 @@
+// The takes named in shots.md, played on the real game with real keys.   node video/capture.mjs video/scenes.mjs
+// ONLY=meeting,title re-records some of them. Marks are what edit.mjs cuts to.
+// Recording is paused while the camera is moved next to a prop; nothing is staged on screen.
+const Q = (s) => `!!document.querySelector('${s}')`;
+const ANSWER = Q('.wm-answer:not(.busy)');
+const SAVE = { bestFloor: 30, runs: 3, seenIntro: true, daily: null, streak: 2 };
+const base = { audioSeconds: 300, save: SAVE, settings: { music: 0 } };
+const TOPIC = 'My viva on how monsoon floods change farming in Bengal';
+
+const title = async (d) => { await d.skipUntil(Q('.wm-title'), 120); await d.tapSounds(); await d.skipUntil('true', 1); await d.wait(0.5); }; // sheets ignore keys for their first 250 ms
+const key = async (d, k) => { await d.page.keyboard.press(k); };
+/** through the memo to the first answer box; records from the meeting if rec */
+async function toMeeting(d, { rec = false } = {}) {
+  await d.skipUntil(Q('.wm-premise'), 120); await d.tapSounds(); await d.skipUntil('true', 1); await key(d, 'Enter');
+  await d.skipUntil(`window.__wm.game.state === 'meeting' || !!window.__wm.hooks.sit`, 90);
+  await d.eval(() => window.__wm.hooks.sit?.());
+  await d.skipUntil(`window.__wm.game.state === 'meeting'`, 90);
+  if (rec) await d.rec();
+}
+async function answer(d, text, { cps = 22 } = {}) {
+  await d.until(ANSWER, 90);
+  await d.type(text, cps); await d.wait(0.4); await key(d, 'Enter'); await d.wait(0.2);
+}
+const scene = (name, url, run) => ({ ...base, name, url, run });
+
+const all = [
+  scene('title', '', async (d) => { await title(d); await d.skipUntil('true', 2); await d.wait(2); await d.rec(); d.mark('badge'); await d.wait(14); }),
+
+  scene('arrive', '', async (d) => {
+    await title(d); await key(d, '1');
+    await d.skipUntil(Q('.wm-premise'), 120); await d.wait(0.5); await d.rec(); await d.wait(0.5); await key(d, 'Enter'); d.mark('lift'); await d.wait(10);
+  }),
+
+  scene('explore', '?mode=climb&seed=7', async (d) => {
+    await d.skipUntil(Q('.wm-premise'), 120); await d.tapSounds(); await d.skipUntil('true', 1); await key(d, 'Enter');
+    await d.skipUntil(`window.__wm.game.state === 'explore'`, 60);
+    await d.rec(); d.mark('walk'); await d.hold('KeyW', 5);
+    await d.cut();
+    // stand in front of the first prop that gives a prompt
+    let found = null;
+    for (const id of ['printer', 'whiteboard', 'stickynote', 'calendar', 'fridge', 'bin', 'phone', 'directory', 'deskphoto', 'trophy']) {
+      await d.eval((id) => window.__wm.engine.teleport(id), id);
+      await d.skipUntil('true', 1); for (let i = 0; i < 6; i++) await d.skipUntil('true', 1);
+      if (await d.eval(() => !!document.querySelector('.wm-prompt:not([hidden])'))) {
+        await d.rec(); await d.wait(0.6); await key(d, 'KeyE'); await d.wait(1);
+        if (await d.eval(() => !!document.querySelector('.wm-inspect'))) { found = id; break; }
+        await d.cut();
+      }
+      if (found) break;
+    }
+    if (!found) throw new Error('no prop opened a paper');
+    d.mark('paper'); await d.wait(4); await key(d, 'KeyE'); await d.wait(0.6); await key(d, 'Tab'); d.mark('notebook'); await d.wait(4);
+  }),
+
+  scene('meeting', '?mode=climb&noexplore&seed=7', async (d) => {
+    await toMeeting(d, { rec: true }); d.mark('question');
+    await d.until(ANSWER, 60); await d.wait(4); d.mark('silence'); await d.wait(8);
+    d.mark('typing'); await answer(d, 'Honestly, I have only just got here, but the thing I would fix first is how long customers wait for a reply.', { cps: 24 });
+    await d.until(`!!document.querySelector('.wm-caption:not([hidden])') && !document.querySelector('.wm-answer')`, 60); d.mark('reaction'); await d.wait(9);
+  }),
+
+  scene('contradict', '?mode=climb&noexplore&seed=7', async (d) => {
+    await toMeeting(d);
+    await d.skipUntil(ANSWER, 60); await d.rec();
+    await answer(d, 'I am from the Zurich office, and we launch in March.'); d.mark('claim');
+    await d.wait(5); await d.cut(); await d.skipUntil(ANSWER, 90); await d.rec();
+    await answer(d, 'As I said, I am from the Singapore office, and the launch is in October.');
+    await d.until(Q('.wm-written.bad.show, .wm-pad .contradicted'), 45); d.mark('noticed'); await d.wait(7);
+  }),
+
+  scene('nerves', '?mode=climb&noexplore&seed=7', async (d) => {
+    await toMeeting(d); await d.skipUntil(`window.__wm.game.run.nerves > 70`, 90);
+    await d.rec(); d.mark('closing'); await d.wait(8);
+  }),
+
+  scene('moves', '?mode=climb&noexplore&seed=7', async (d) => {
+    await toMeeting(d); await d.skipUntil(ANSWER, 60); await d.skipUntil(`window.__wm.game.run.nerves > 55`, 40);
+    await d.rec(); await d.wait(0.5); await key(d, '1'); d.mark('breathe');
+    let down = false;
+    for (let i = 0; i < 100; i++) {
+      const w = await d.eval(() => document.querySelector('.wm-breathe b')?.textContent ?? null);
+      if (w === null) break;
+      if (w.includes('in') !== down) { down = w.includes('in'); await d.page.keyboard[down ? 'down' : 'up']('Space'); }
+      await d.wait(0.1);
+    }
+    if (down) await d.page.keyboard.up('Space');
+    await d.wait(0.6); d.mark('sip'); await key(d, '2'); await d.wait(3);
+    d.mark('askback'); await key(d, '3'); await d.wait(5);
+    await d.until(ANSWER, 60); await d.wait(0.3); d.mark('own'); await key(d, '4'); await d.wait(7);
+  }),
+
+  scene('caught', '?mode=climb&noexplore&seed=7', async (d) => {
+    await toMeeting(d);
+    for (let i = 0; i < 8; i++) {
+      await d.skipUntil(`${ANSWER} || window.__wm.game.state === 'after' || window.__wm.game.state === 'caught'`, 120);
+      if (!await d.eval(() => window.__wm.game.state === 'meeting')) break;
+      if (await d.eval(() => window.__wm.game.run.suspicion > 65)) await d.rec();
+      await answer(d, ['banana', 'purple', 'I am the king of this building and I invented money'][i % 3]);
+      await d.wait(0.3);
+    }
+    await d.rec();
+    await d.until(`window.__wm.hooks && document.querySelector('.wm-caption:not([hidden])')?.textContent.match(/security|downstairs/i)`, 60); d.mark('drag');
+    await d.until(Q('.wm-result'), 60); d.mark('report'); await d.wait(5);
+  }),
+
+  scene('promoted', '?mode=climb&noexplore&seed=7', async (d) => {
+    await toMeeting(d);
+    for (let i = 0; i < 8; i++) {
+      await d.skipUntil(`${ANSWER} || ${Q('.wm-result')}`, 150);
+      if (await d.eval(() => !!document.querySelector('.wm-result'))) break;
+      await answer(d, 'I do not want to guess. Here is what I know, and I will send you the rest in writing by Friday.', { cps: 60 });
+    }
+    if (!await d.eval(() => !!document.querySelector('.wm-promoted'))) throw new Error('did not get promoted');
+    await d.rec(); d.mark('letter'); await d.wait(6);
+  }),
+
+  scene('modes', '', async (d) => {
+    await title(d); await d.skipUntil('true', 2); await d.wait(2); await d.rec();
+    await d.page.locator('.wm-choice').nth(1).focus(); d.mark('daily'); await d.wait(3.5);
+    await key(d, '3'); await d.wait(0.6); d.mark('topic'); await d.type(TOPIC, 22); await d.wait(0.8); await key(d, 'Enter');
+    await d.cut(); await d.skipUntil(Q('.wm-premise'), 120); await key(d, 'Enter');
+    await d.skipUntil(`window.__wm.game.state === 'meeting'`, 90); await d.rec(); d.mark('question'); await d.wait(9);
+  }),
+
+  scene('ending', '?mode=climb&floor=40&noexplore&seed=7', async (d) => {
+    await toMeeting(d);
+    for (let i = 0; i < 6; i++) {
+      await d.skipUntil(`${ANSWER} || window.__wm.game.state === 'ending'`, 150);
+      if (await d.eval(() => window.__wm.game.state === 'ending')) break;
+      await answer(d, 'I do not know yet. I would rather say so than make it up, and I will find out.', { cps: 60 });
+    }
+    await d.rec(); d.mark('admit'); await d.wait(14);
+  }),
+];
+const only = process.env.ONLY?.split(',');
+export default only ? all.filter((s) => only.includes(s.name)) : all;

@@ -37,6 +37,7 @@ export class Room {
   private glow:T.Sprite
   private fill=new T.HemisphereLight()
   private key=new T.DirectionalLight()
+  private rim=new T.DirectionalLight()
   private bounce=new T.PointLight(0xdfeaff,8,8)
   constructor(public d:Director){
     const texture=canvasMap(128,128,c=>{
@@ -54,7 +55,8 @@ export class Room {
     this.key.shadow.mapSize.set(1024,1024)
     this.key.shadow.normalBias=.018;this.key.shadow.bias=-.00035;this.key.shadow.radius=3.2
     this.bounce.position.set(-2.25,1.77,-6.29)
-    this.scene.add(this.fill,this.key,this.key.target,this.bounce)
+    this.rim.position.set(1.4,2.6,-9.5);this.rim.target=this.key.target
+    this.scene.add(this.rim,this.fill,this.key,this.key.target,this.bounce)
     this.slide.map=canvasMap(1024,576,c=>{
       c.fillStyle='#dce8ee';c.fillRect(0,0,1024,576);c.fillStyle='#193629';c.textAlign='center'
       c.font='74px Georgia, serif';c.fillText('Vantage & Pell',512,286)
@@ -70,15 +72,20 @@ export class Room {
       if(!location.search.includes('greybox')&&r.ok&&r.headers.get('Content-Type')?.includes('json'))zones=(await r.json()).zones||{}
     } catch { /* standalone greybox */ }
     const gltf=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), textures=new T.TextureLoader()
+    const loaded=new Map<string,Promise<T.Texture>>()
+    const lightmap=(path:string)=>{
+      if(!loaded.has(path))loaded.set(path,textures.loadAsync(assets(path)))
+      return loaded.get(path)!
+    }
     const bakes=new Map<string,Bakes>()
     const meshZones=new Map<string,string>()
     const loadBakes=async (id:string,entry:Entry)=>{
       entry.meshes?.forEach(name=>meshZones.set(name,id))
       if(!entry.warm||!entry.cool)return
       try{
-        const [warm,cool]=await Promise.all([entry.warm,entry.cool].map(path=>textures.loadAsync(assets(path))))
+        const [warm,cool]=await Promise.all([entry.warm,entry.cool].map(lightmap))
         for(const m of [warm,cool]){m.flipY=false;m.channel=1;m.colorSpace=T.NoColorSpace}
-        const screen=entry.screen?await textures.loadAsync(assets(entry.screen)).catch(()=>undefined):undefined
+        const screen=entry.screen?await lightmap(entry.screen).catch(()=>undefined):undefined
         if(screen){screen.flipY=false;screen.channel=1;screen.colorSpace=T.NoColorSpace}
         bakes.set(id,{warm,cool,screen,range:entry.range??8,gamma:entry.gamma??2.2})
       }catch{console.warn('Using procedural lighting for',id)}
@@ -102,7 +109,9 @@ export class Room {
         o.receiveShadow=true
         const parentName=o.parent?.userData.name
         const id=meshZones.get(name)??meshZones.get(parentName)??o.userData.zone??o.parent?.userData.zone??zone
-        const b=o.geometry.hasAttribute('uv1')?bakes.get(id):undefined
+        // Door leaves and trays leave their baked positions.
+        const moving=/^(lift\.door\.|door\.|printer\.tray)/.test(name)||/^(lift\.door\.|door\.|printer\.tray)/.test(parentName)
+        const b=!moving&&o.geometry.hasAttribute('uv1')?bakes.get(id):undefined
         const prep=(m:T.MeshStandardMaterial)=>{
           const key=m.uuid+(b?id:'')
           if(mats.has(key))return mats.get(key)!
@@ -158,8 +167,26 @@ export class Room {
           #include <colorspace_fragment>
         }`})
     }
-    if(name==='glass.clear'||name==='glass.window'||name==='glass.water'){
-      return new T.MeshBasicMaterial({name,color:0x92bbc8,transparent:true,opacity:name==='glass.water'?.23:.056,depthWrite:false})
+    if(name==='glass.water'){
+      return new T.ShaderMaterial({transparent:true,depthWrite:false,
+        uniforms:this.uniforms,
+        vertexShader:`varying vec3 nGlass,vGlass;
+        void main(){
+          vec4 v=modelViewMatrix*vec4(position,1.);
+          vGlass=-v.xyz;nGlass=normalMatrix*normal;
+          gl_Position=projectionMatrix*v;
+        }`,
+        fragmentShader:`varying vec3 nGlass,vGlass;uniform vec3 warmLight,coolLight;
+        void main(){
+          vec3 eye=normalize(vGlass),n=normalize(nGlass),r=reflect(-eye,n);
+          float edge=pow(1.-abs(dot(n,eye)),3.);
+          float stripe=pow(max(0.,1.-abs(r.x+.5)),32.);
+          vec3 col=coolLight*.46+warmLight*(stripe+edge);
+          gl_FragColor=vec4(col,.1+.61*edge+.31*stripe);
+        }`})
+    }
+    if(name==='glass.clear'||name==='glass.window'){
+      return new T.MeshBasicMaterial({name,color:0x92bbc8,transparent:true,opacity:.056,depthWrite:false})
     }
     if(!m.isMeshStandardMaterial)return m
     if(name.startsWith('emit.')){
@@ -191,11 +218,15 @@ export class Room {
         vec3 p=worldP;
         vec3 n=inverseTransformDirection(normal,viewMatrix);
         vec3 eye=normalize(cameraPosition-p);
-        float grazing=1.-max(dot(n,eye),0.);
+        float grazing=1.-clamp(dot(n,eye),0.,1.);
         vec3 lighting;
         ${b?`
           lighting=decodeRange*(warmLight*pow(texture2D(lightMap,vLightMapUv).rgb,vec3(decodeGamma))+
             coolLight*pow(texture2D(coolMap,vLightMapUv).rgb,vec3(decodeGamma)));
+          // Keep enough indirect light in dark corners to read clues.
+          float office=smoothstep(-.2,.5,p.z);
+          lighting+=warmLight*mix(.066,.133,office)+coolLight*mix(.045,.107,office);
+          lighting+=metalnessFactor*warmLight*.12;
         `:`
           vec3 source=p.z<0.?vec3(0.,2.68,clamp(floor((p.z+4.75)/2.05+.5),-1.,1.)*2.05-4.75):
             p.z<11.?vec3(sign(p.x)*3.24,2.87,clamp(floor((p.z-1.65)/3.65+.5),0.,2.)*3.65+1.65):
@@ -213,7 +244,7 @@ export class Room {
           'decodeRange*pow(texture2D(screenMap,vLightMapUv).rgb,vec3(decodeGamma))':
           'pool(p,n,vec3(-2.4,1.8,-6.9))*2.8'};
         float r=length(p-focusPoint);
-        outgoingLight+=vec3(1.,.74,.29)*(1.-smoothstep(.12,.73,r))*(.17+pow(grazing,2.));
+        outgoingLight+=vec3(1.,.74,.29)*(1.-smoothstep(.12,.73,r))*(.17+pow(max(0.,grazing),2.));
         ${table?`
           if(reflectMix==${table}. && ${table===3?'true':'n.y>.95'}){
             vec4 clip=reflectMatrix*vec4(p,1.);
@@ -292,7 +323,9 @@ export class Room {
     u.coolLight.value.copy(this.layers[1]).multiplyScalar(1+flash*5)
     u.skyTop.value.copy(this.layers[2]);u.horizon.value.copy(this.layers[3]);u.haze.value.copy(this.layers[4])
     this.fill.color.copy(u.coolLight.value);this.fill.groundColor.copy(u.warmLight.value);this.fill.intensity=.83
-    this.key.color.copy(u.warmLight.value);this.key.intensity=2.8
+    this.rim.color.copy(u.coolLight.value);this.rim.intensity=1.82
+    this.key.color.copy(u.warmLight.value).lerp(u.projector.value,.24).multiplyScalar(power)
+    this.key.intensity=2.46
     this.bounce.color.copy(u.projector.value);this.bounce.intensity=12*power
     for(const [m,base] of this.lampMats)m.emissive.copy(base).multiply(u.warmLight.value)
     this.slide.color.setScalar(.03+power*1.19)

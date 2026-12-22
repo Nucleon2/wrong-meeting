@@ -297,12 +297,17 @@ def sleeve(p, mat, S, E, W, r, paint, tris=3600, end=1.0, h=.3, folds=1.0, th=.5
         d = smin(d, np.minimum(rcone(P, E, G, r[2], rm), rcone(P, G, Z + f_ * 3, rm, rz)), 2.0)
         a = (P - E.astype(F)) @ f_.astype(F)
         u = (P - S.astype(F)) @ uu
-        w = wob(P, .22, 2) * 2.2
-        near = np.exp(-((a - 1) / 5.5) ** 2)
-        inner = step(-3, 3, (P - E.astype(F)) @ V(-.2, .55, .3))
-        fold = np.sin((a * .8 + (u - F(L)) * .55) * 1.25 + w) * near * (.28 + .3 * inner)
-        fold = fold + np.sin(u * .75 + w * 1.4) * .16 * step(2, 8, u) + np.sin(a * .9 + w * 1.5 + 1) * .14 * step(4, 9, a)
-        d = d - fold * F(folds)
+        w = wob(P, .16, 2) * 1.5
+        # creases fan out from the inside of the elbow, plus a few long drapes
+        side = (P - E.astype(F)) @ V(-.35, .75, .45)
+        near = np.exp(-((a - .5) / 4.6) ** 2)
+        m1 = near * step(-2.5, 3.5, side)
+        d = d + F(.62 * folds) * m1 * crease(((a - .35 * side) - (u - F(L)) * .6) * .85 + w)
+        d = d - F(.35 * folds) * m1 * .6
+        m2 = step(3, 9, u) * step(L - 1, L - 8, u) * step(-.5, .5, wob(P, .19, 3))
+        d = d + F(.36 * folds) * m2 * crease(u * .42 + side * .30 + w * 1.6)
+        m3 = step(5, 9, a) * step(-.4, .6, wob(P, .2, 1))
+        d = d + F(.34 * folds) * m3 * crease(a * .55 - side * .35 + w * 1.7 + 1)
         d = smax(d, a - F(np.linalg.norm(Z - E)), th * .7)
         return smax(d, -rcone(P, Z - f_ * 5, Z + f_ * 4, rz - th - .1, rz - th), th * .5)
     pts = np.stack([S, M, E, G, Z])
@@ -327,8 +332,38 @@ def ring(p, mat, a, b, r1, r2, th, paint, skin, tris=900, h=.2, mirror=False, ex
     return p.add(mat, f, np.minimum(a, b) - R, np.maximum(a, b) + R, h, tris, paint, skin, mirror=mirror)
 
 
+def leaf(p, mat, na, nb, r0, pts, paint, skin, flare=.5, th=.5, tris=1500, h=.2, squash=.92, bump=None):
+    """collar leaf cut flat (arc length from centre front, height up the neck) and wrapped round the neck.
+    It rolls outwards below its top edge, the way a pressed collar falls."""
+    na, nb = np.asarray(na, float), np.asarray(nb, float)
+    L = np.linalg.norm(nb - na)
+    Y = (nb - na) / L
+    X_ = np.array([1., 0, 0])
+    R = np.stack([X_, Y, np.cross(X_, Y)], 1).astype(F)
+    top = max(y for _, y in pts)
+
+    def f(P):
+        q = (P - na.astype(F)) @ R
+        z = q[:, 2] / F(squash)
+        r = np.sqrt(q[:, 0] ** 2 + z ** 2)
+        s = np.arctan2(np.abs(q[:, 0]), z) * F(r0)
+        t = q[:, 1]
+        dn = np.maximum(top - t, 0)
+        rr = F(r0) + F(flare) * (dn - F(1.1) * (1 - np.exp(-dn / 1.1)))
+        e = np.stack([poly(s, t, pts) + F(.16), np.abs(r - rr) - F(th / 2 - .16)], -1)
+        d = norm(np.maximum(e, 0)) + np.minimum(e.max(-1), 0) - F(.16)
+        if bump is not None:
+            d = bump(P, d)
+        return d * F(.8)
+    lo_t = min(y for _, y in pts)
+    R1 = r0 + flare * (top - lo_t) + 1.2
+    c0, c1 = na + Y * (lo_t - .8), na + Y * (top + .8)
+    lo, hi = np.minimum(c0, c1) - [R1, 1.5, R1], np.maximum(c0, c1) + [R1, 1.5, R1]
+    return p.add(mat, f, lo, hi, h, tris, paint, skin)
+
+
 # ------------------------------------------------------------------ eyes
-def eyes(p, r, iris, skin, pupil=.42, irisr=.62, lidtint=None, open_=(26, 20), thick=.13, lash=0, white='#f3ecdd', roll=0, lidfat=1.0):
+def eyes(p, r, iris, skin, pupil=.42, irisr=.62, lidtint=None, open_=(26, 20), thick=.13, lash=0, white='#fbf6ea', roll=0, lidfat=1.0, liner='#2a1613'):
     """Bead eyes with a separate painted iris, plus rolled clay lids that really turn over them."""
     er = r
     for s, n in ((1, 'L'), (-1, 'R')):
@@ -350,8 +385,8 @@ def eyes(p, r, iris, skin, pupil=.42, irisr=.62, lidtint=None, open_=(26, 20), t
         col[m] = hx('#0b0a0c')
         ao = np.where(m, 1, .72 + .28 * step(.95, .1, nn[:, 1])).astype(F)
         p.raw('eye', v + c, nn, t, col_const(col), 'eye' + n, ao=ao)
-        lid(p, c, er, n, s, True, thick, lidtint, skin, lash, lidfat)
-        lid(p, c, er, n, s, False, thick, lidtint, skin, 0, lidfat)
+        lid(p, c, er, n, s, True, thick, lidtint, skin, lash, lidfat, liner)
+        lid(p, c, er, n, s, False, thick, lidtint, skin, 0, lidfat, None)
         p.sdfs.append((lambda P, c=c: ball(P, c, er), c - er, c + er))
     p.extra['eye'] = dict(r=er / 100, up=open_[0], down=open_[1], roll=roll)
 
@@ -364,7 +399,7 @@ def orient(v, t, want):
     return t, n
 
 
-def lid(p, c, er, n, s, upper, thick, tint, skin, lash, fat):
+def lid(p, c, er, n, s, upper, thick, tint, skin, lash, fat, liner=None):
     nb = 25
     R0, R1 = er * 1.025, er * (1.025 + thick)
     prof = [(a, R0) for a in (60, 30, 10)]  # (angle from the lid edge, radius): inside, round the rim, outside
@@ -395,6 +430,9 @@ def lid(p, c, er, n, s, upper, thick, tint, skin, lash, fat):
         col = mixc(col, hx(tint), step(46, 8, np.abs(ang)) * (1 if upper else .55))
     inner = np.repeat(np.arange(m) < 6, nb)
     col[inner] = col[inner] * V(.80, .55, .52)
+    if liner:
+        row = np.repeat(np.arange(m), nb)
+        col = mixc(col, hx(liner), np.where((row >= 3) & (row <= 9), .92, np.where(row == 10, .35, 0)))
     ao = np.where(inner, .55, 1).astype(F)
     ao = ao * step(95, 34, np.abs(ang)) * .55 + ao * .45
     p.raw('skin', v + c, nn, t, col_const(col), ('lidU' if upper else 'lidD') + n, ao=ao)
@@ -466,7 +504,7 @@ class Heights:
 MOUTH = dict(W=None, c=0, cL=0, cR=0, u=0, l=0, m=0, pr=0, pw=2.0, jaw=0, x=0, brush=())
 
 
-def face(p, base, nose, eye, er, M, shapes, paint, tris, lo, hi, neckw, h=.21, nk=1.0, socket=1.17):
+def face(p, base, nose, eye, er, M, shapes, paint, tris, lo, hi, neckw, h=.21, nk=1.0, socket=1.17, skew=0.0, lipedge=.10):
     """M: mouth layout dict(y,W,ru,rl,gap). shapes: name -> mouth params, 'rest' is the neutral closed face.
     The head is sculpted with the mouth slightly open, then every expression is a new lip curve the flesh follows."""
     H = p.H
@@ -486,10 +524,17 @@ def face(p, base, nose, eye, er, M, shapes, paint, tris, lo, hi, neckw, h=.21, n
         return np.stack([x, y, z, r], -1)
     LU, LL = lipcurve(True), lipcurve(False)
 
+    def bend(q):
+        """nobody is symmetrical: the jaw and nose drift to one side"""
+        q = q.copy()
+        q[:, 0] -= F(skew) * step(0, -11, q[:, 1]) * step(-24, -13, q[:, 1])
+        return q
+
     def f(P):
-        q = P - H
+        r_ = P - H
+        q = bend(r_)
         d = smin(base(q), nose(q), nk)
-        d = smax(d, -(ball(mx(q), eye, er * socket)), .35)
+        d = smax(d, -(ball(mx(r_), eye, er * socket)), .35)
         near = (np.abs(q[:, 0]) < W0 + 4) & (np.abs(q[:, 1] - y0) < 5) & (q[:, 2] > -1)
         if near.any():
             k = q[near]
@@ -510,7 +555,7 @@ def face(p, base, nose, eye, er, M, shapes, paint, tris, lo, hi, neckw, h=.21, n
     v, n, t = sculpt(f, lo, hi, h, tris, dens)
     p.log('face', len(v), len(t))
     p.sdfs.append((f, np.array(lo, F), np.array(hi, F)))
-    q = v - H
+    q = bend(v - H)
     ch = M.get('chin', y0 - 5)
     hinge = V(0, -3, -1)
     s = np.clip(q[:, 0] / W0, -1, 1)
@@ -555,14 +600,17 @@ def face(p, base, nose, eye, er, M, shapes, paint, tris, lo, hi, neckw, h=.21, n
     dep = hts(q[:, 0], np.full(len(q), y0, F)) - q[:, 2]
     gapm = (np.abs(q[:, 1] - y0) < g0 * .5 * (1 - s * s) + 1.2) & (np.abs(q[:, 0]) < W0 + .6)
     inside = np.where(gapm, step(.75, 1.7, dep), 0)
-    lip = step(.32, .05, np.minimum(tube(q, LU, smooth=False), tube(q, LL, smooth=False))) * (np.abs(q[:, 0]) < W0 + .3)
-    col = mixc(paint(q, n0, lip), hx('#3a0f10'), inside)
+    # distance to the painted lip edge goes to the shader, so the line stays crisp at any distance
+    ld = np.minimum(tube(q, LU, smooth=False), tube(q, LL, smooth=False)) - F(lipedge)
+    ld = np.where((np.abs(q[:, 0]) < W0) & (dep < 2.2) & (np.abs(q[:, 1] - y0) < g0 * .5 * (1 - s * s) + .12), np.minimum(ld, -.42), ld)
+    col = mixc(paint(q, n0), hx('#3a0f10'), inside)
+    uv = np.stack([np.clip(ld, -1, 1), np.clip(inside, 0, 1)], -1)
     ny, hy = neckw
 
     def sk(v_):
         w = step(ny, hy, v_[:, 1] + .35 * (v_[:, 2] - H[2]))
         return {'neck': 1 - w, 'head': w}
-    p.raw('skin', b, n0, t, col_const(col), sk, morph=morph, face=True)
+    p.raw('face', b, n0, t, col_const(col), sk, morph=morph, face=True, uv=uv)
     p.hts = hts
     return hts
 
@@ -601,6 +649,11 @@ def ear(q, c, sc, yaw=-20, tilt=-12):
     d = smax(d, -tube(k, [(.75, 1.9, .6, .28), (.8, 2.1, -.5, .3), (.75, .9, -1.2, .25)], n=8), .3)
     d = smin(d, ell(k, (.35, -.3, 1.25), (.4, .7, .4)), .4)
     return d * F(sc)
+
+
+def crease(phi):
+    """0 on the full cloth, 1 in a narrow valley: thick wool folds, not balloon rings"""
+    return 1 - np.sqrt(np.abs(np.sin(phi)) + F(.015))
 
 
 def strands(phi, n, depth, warp=0):

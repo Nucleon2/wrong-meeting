@@ -45,6 +45,8 @@ export class Puppet {
   faces: { mesh: T.Mesh; dict: Record<string, number> }[] = [];
   eye = { r: 0.02, up: 25, down: 18, roll: 0 };
   constructor(public id: ExecId | string, gltf: T.Object3D) {
+    let lip = '#8f3a36';
+    gltf.traverse((o) => { if (o.userData.lip) lip = o.userData.lip; });
     this.root.name = 'puppet.' + id;
     this.root.add(gltf);
     gltf.updateMatrixWorld(true);
@@ -54,7 +56,7 @@ export class Puppet {
       const m = o as T.SkinnedMesh;
       if (m.isMesh) {
         const kind = (m.material as T.Material).name;
-        m.material = clay(kind);
+        m.material = clay(kind, lip);
         m.castShadow = kind !== 'lens' && kind !== 'lash';
         m.receiveShadow = kind !== 'lens';
         m.frustumCulled = false;

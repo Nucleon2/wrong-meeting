@@ -69,7 +69,7 @@ MATS = {
     'black.rubber':  (None, 1, '#121314', .62, 0, 0),
     'plastic.cream': (None, 1, '#D9CDB2', .42, 0, 0),
     'plastic.black': (None, 1, '#15171A', .35, 0, 0),
-    'enamel.green':  (None, 1, '#12382B', .18, 0, 0),
+    'enamel.green':  (None, 1, '#1D5442', .18, 0, 0),
     'enamel.cream':  (None, 1, '#EFE3C6', .30, 0, 0),
     'ceramic.cream': (None, 1, '#E9DFC9', .22, 0, 0),
     'ceramic.green': (None, 1, '#24503F', .20, 0, 0),
@@ -180,7 +180,17 @@ def uv_box(ob, grain=None, scale=None, offset=None):
         if gi is not None and gi in t: t = [gi]+[i for i in t if i != gi]
         elif a != 2: t = [1 if a == 0 else 0, 2]
         k = la == a; out[k, 0] = co[k, t[0]]*s+o[0]; out[k, 1] = co[k, t[1]]*s+o[1]
-    uv.data.foreach_set('uv', out.ravel()); return ob
+    uv.data.foreach_set('uv', out.ravel())
+    # light map layout: metres, every direction its own island, thin parts widened so they own a few texels
+    ext = np.maximum(co.max(0)-co.min(0), 1e-6); w = np.maximum(1, MINW/ext); sg = np.repeat((fn.reshape(-1, 3)[np.arange(n), ax] > 0).astype(int), lt); lm = np.empty((nl, 2))
+    for a in range(3):
+        t = [i for i in range(3) if i != a]; k = la == a; lm[k, 0] = co[k, t[0]]*w[t[0]]+100*a+40*sg[k]; lm[k, 1] = co[k, t[1]]*w[t[1]]+300*a+60*sg[k]
+    set_uv1(ob, lm); return ob
+MINW = .022   # metres: about 4 texels in a 4096 atlas for one room
+def set_uv1(ob, arr):
+    me = ob.data; l = me.uv_layers.get(UV1) or me.uv_layers.new(name=UV1); l.data.foreach_set('uv', np.asarray(arr, 'f').ravel()); me.uv_layers.active = me.uv_layers[UV0]; return ob
+def _wide(total): return max(1.0, MINW/max(total, 1e-6))
+def _strip(d, L=3.6): k = int(d/L+1e-6); return k*L, k*7.0
 def place(ob, loc=None, rot=None):
     """Move into place and bake the transform into the mesh."""
     M = Matrix.Translation(Vector(loc or (0, 0, 0)))
@@ -225,19 +235,19 @@ def lathe(name, profile, loc=(0, 0, 0), material='brass', segs=32, rot=None, flu
             a = (2*math.pi if full else math.radians(arc))*i/segs; rr = r-(flute*(.5+.5*math.cos(a*flutes))*(r/rmax) if flutes else 0)
             ring.append(bm.verts.new((rr*math.cos(a)*sx, rr*math.sin(a)*sy, z)))
         rings.append(ring)
-    k = 2*math.pi*rmax/t
+    k = 2*math.pi*rmax/t; C = 2*math.pi*rmax*(1 if full else arc/360)*max(sx, sy); wu, wv = _wide(C), _wide(L[-1]); lm = bm.loops.layers.uv.new(UV1); uvl = bm.loops.layers.uv[UV0]
     for j in range(len(rings)-1):
         for i in range(segs):
             i2 = (i+1) % n if full else i+1
             q = [rings[j][i], rings[j][i2], rings[j+1][i2], rings[j+1][i]]
             try: f = bm.faces.new(q)
             except ValueError: continue
-            for l, (u, v) in zip(f.loops, ((i, j), (i+1, j), (i+1, j+1), (i, j+1))): l[uvl].uv = (u/segs*k, L[v]/t)
+            for l, (u, v) in zip(f.loops, ((i, j), (i+1, j), (i+1, j+1), (i, j+1))): l[uvl].uv = (u/segs*k, L[v]/t); l[lm].uv = (u/segs*C*wu, L[v]*wv)
     if caps and full:
         for ring, flip in ((rings[0], True), (rings[-1], False)):
             if (ring[0].co.xy.length > 1e-4):
                 f = bm.faces.new(ring[::-1] if flip else ring)
-                for l in f.loops: l[uvl].uv = (l.vert.co.x/t, l.vert.co.y/t)
+                for l in f.loops: l[uvl].uv = (l.vert.co.x/t, l.vert.co.y/t); l[lm].uv = (l.vert.co.x*wu+50, l.vert.co.y*wu+50+(9 if flip else 0))
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
     ob = _obj(name, bm, material, sharp=38); return place(ob, loc, rot)
 def cyl(name, r, h, loc, material='brass', segs=24, bevel=.003, rot=None):
@@ -262,12 +272,16 @@ def tube(name, pts, r, material='brass', segs=10, cyclic=False, smooth_path=0, c
         up = (up-tan*up.dot(tan)).normalized(); side = tan.cross(up); rr = radii[i] if radii else r
         rings.append([bm.verts.new(p+(up*math.cos(k)+side*math.sin(k))*rr) for k in (2*math.pi*j/segs for j in range(segs))]); ds.append(d)
         if i < n-1: d += (pts[i+1]-p).length
+    lm = bm.loops.layers.uv.new(UV1); uvl = bm.loops.layers.uv[UV0]; ds.append(d+(pts[0]-pts[-1]).length); R0 = 2*math.pi*(max(radii) if radii else r); wv = _wide(R0); wu = _wide(ds[-1 if cyclic else -2])
     for i in range(n if cyclic else n-1):
-        A, B = rings[i], rings[(i+1) % n]
+        A, B = rings[i], rings[(i+1) % n]; o, oy = _strip(ds[i]*wu)
         for j in range(segs):
             f = bm.faces.new((A[j], A[(j+1) % segs], B[(j+1) % segs], B[j]))
-            for l, (u, v) in zip(f.loops, ((ds[i], j), (ds[i], j+1), (ds[i]+.02, j+1), (ds[i]+.02, j))): l[uvl].uv = (u/t, v/segs*2*math.pi*r/t)
-    if caps and not cyclic: bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1])
+            for l, (u, v) in zip(f.loops, ((ds[i], j), (ds[i], j+1), (ds[i+1], j+1), (ds[i+1], j))): l[uvl].uv = (u/t, v/segs*2*math.pi*r/t); l[lm].uv = (u*wu-o, v/segs*R0*wv+oy)
+    if caps and not cyclic:
+        for e, ring in enumerate((rings[0][::-1], rings[-1])):
+            f = bm.faces.new(ring)
+            for q, l in enumerate(f.loops): l[lm].uv = (90+e*9+MINW*.5*math.cos(2*math.pi*q/segs), 90+MINW*.5*math.sin(2*math.pi*q/segs))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     return _obj(name, bm, material, sharp=60)
 def quad(name, w, h, loc, material, rot=None, up='z'):
@@ -275,16 +289,21 @@ def quad(name, w, h, loc, material, rot=None, up='z'):
     bm = bmesh.new(); uvl = bm.loops.layers.uv.new(UV0); c = [(-w/2, -h/2), (w/2, -h/2), (w/2, h/2), (-w/2, h/2)]
     f = bm.faces.new([bm.verts.new((x, 0, y) if up == 'z' else (x, y, 0)) for x, y in c])
     for l, uv in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): l[uvl].uv = uv
-    ob = _obj(name, bm, material, smooth=False); return place(ob, loc, rot)
+    ob = _obj(name, bm, material, smooth=False); set_uv1(ob, [c for x, y in ((0, 0), (1, 0), (1, 1), (0, 1)) for c in (x*max(w, MINW), y*max(h, MINW))]); return place(ob, loc, rot)
 def grid(name, fn, nu, nv, material, tile_uv=None, thickness=0, sharp=None):
     """Surface from fn(u, v) -> (x, y, z), u and v in 0..1. For cushions, curtains, page curls."""
     bm = bmesh.new(); uvl = bm.loops.layers.uv.new(UV0); V = [[bm.verts.new(fn(i/nu, j/nv)) for i in range(nu+1)] for j in range(nv+1)]
     t = tile(mat(material)); w = tile_uv or (sum((V[0][i+1].co-V[0][i].co).length for i in range(nu))/t, sum((V[j+1][nu//2].co-V[j][nu//2].co).length for j in range(nv))/t)
+    m = lambda P: [0]+list(np.cumsum([(b.co-a.co).length for a, b in zip(P, P[1:])]))
+    gu = max((m(V[j]) for j in {0, nv//4, nv//2, 3*nv//4}), key=lambda q: q[-1]); gv = max((m([V[j][i] for j in range(nv+1)]) for i in {0, nu//4, nu//2, 3*nu//4}), key=lambda q: q[-1]); wu, wv = _wide(gu[-1]), _wide(gv[-1]); lm = bm.loops.layers.uv.new(UV1); uvl = bm.loops.layers.uv[UV0]
     for j in range(nv):
         for i in range(nu):
             f = bm.faces.new((V[j][i], V[j][i+1], V[j+1][i+1], V[j+1][i]))
-            for l, (u, v) in zip(f.loops, ((i, j), (i+1, j), (i+1, j+1), (i, j+1))): l[uvl].uv = (u/nu*w[0], v/nv*w[1])
-    if thickness: bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=thickness)
+            for l, (u, v) in zip(f.loops, ((i, j), (i+1, j), (i+1, j+1), (i, j+1))): l[uvl].uv = (u/nu*w[0], v/nv*w[1]); l[lm].uv = (gu[u]*wu, gv[v]*wv)
+    if thickness:
+        nf = len(bm.faces); bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=thickness); bm.faces.ensure_lookup_table()
+        for f in bm.faces[nf:]:
+            for l in f.loops: l[lm].uv.x += 70
     return _obj(name, bm, material, sharp=sharp)
 def text(name, body, size, loc, material='brass', rot=(90, 0, 0), depth=.004, font=None, align='CENTER', bevel=.0006):
     """Raised letters. Default stands upright facing -Y."""
@@ -313,7 +332,7 @@ def stitches(name, pts, material='paper', length=.007, gap=.005, r=.0009, lift=.
             c = a+t*(nxt-d+length/2)+nrm*lift; M = Matrix.Translation(c) @ Matrix((t, nrm.cross(t).normalized(), nrm)).transposed().to_4x4() @ Matrix.Diagonal((length, r*2.2, r*2, 1))
             bmesh.ops.create_cube(bm, size=1, matrix=M); nxt += length+gap
         d += L
-    return _obj(name, bm, material, smooth=False)
+    ob = _obj(name, bm, material, smooth=False); return uv_box(ob)
 def cut(ob, dirs):
     """Delete faces nobody sees, so they cost no lightmap space. dirs like '-z' or '-z+x' (world axes, after placing)."""
     vs = [Vector([(1 if dirs[i] == '+' else -1) if 'xyz'[k] == dirs[i+1] else 0 for k in range(3)]) for i in range(0, len(dirs), 2)]
@@ -334,21 +353,26 @@ def flat(name, rings, z, material, uv=None):
         f.normal_update()
         if f.normal.z < 0: f.normal_flip()
         for l in f.loops: l[uvl].uv = uv(l.vert.co.x, l.vert.co.y)
-    return _obj(name, bm, material, smooth=False)
+    ob = _obj(name, bm, material, smooth=False); return set_uv1(ob, [c for l in ob.data.loops for c in ob.data.vertices[l.vertex_index].co.xy])
 def ring_wall(name, outline, z0, z1, material):
     """Vertical band along a closed outline, facing outwards."""
     bm = bmesh.new(); uvl = bm.loops.layers.uv.new(UV0); t = tile(mat(material)); n = len(outline); a = [bm.verts.new((x, y, z0)) for x, y in outline]; b = [bm.verts.new((x, y, z1)) for x, y in outline]; d = 0
     for i in range(n):
         j = (i+1) % n; L = (a[j].co-a[i].co).length; f = bm.faces.new((a[i], a[j], b[j], b[i]))
-        for l, uv in zip(f.loops, ((d, z0), (d+L, z0), (d+L, z1), (d, z1))): l[uvl].uv = (uv[0]/t, uv[1]/t)
+        o, oy = _strip(d); lm = bm.loops.layers.uv.get(UV1) or bm.loops.layers.uv.new(UV1); uvl = bm.loops.layers.uv[UV0]; hh = _wide(z1-z0)
+        for l, uv in zip(f.loops, ((d, z0), (d+L, z0), (d+L, z1), (d, z1))): l[uvl].uv = (uv[0]/t, uv[1]/t); l[lm].uv = (uv[0]-o, (uv[1]-z0)*hh+oy)
         d += L
     return _obj(name, bm, material, sharp=40)
 def ledge(name, outer, inner, z0, z1, material):
     """Frame between two outlines seen from below: underside at z0 plus the inner upright face."""
     bm = bmesh.new(); uvl = bm.loops.layers.uv.new(UV0); t = tile(mat(material)); n = len(outer)
     o = [bm.verts.new((x, y, z0)) for x, y in outer]; i0 = [bm.verts.new((x, y, z0)) for x, y in inner]; i1 = [bm.verts.new((x, y, z1)) for x, y in inner]
+    lm = bm.loops.layers.uv.new(UV1); uvl = bm.loops.layers.uv[UV0]; w = max(math.dist(a, b) for a, b in zip(outer, inner)); h = abs(z1-z0); ww, wh = _wide(w), _wide(h); d = 0
     for k in range(n):
-        j = (k+1) % n; bm.faces.new((o[j], o[k], i0[k], i0[j])); bm.faces.new((i0[j], i0[k], i1[k], i1[j]))
+        j = (k+1) % n; L = math.dist(outer[k], outer[j]); oo, oy = _strip(d); f = bm.faces.new((o[j], o[k], i0[k], i0[j])); g = bm.faces.new((i0[j], i0[k], i1[k], i1[j]))
+        for l, q in zip(f.loops, ((d+L, 0), (d, 0), (d, w*ww), (d+L, w*ww))): l[lm].uv = (q[0]-oo, q[1]+oy)
+        for l, q in zip(g.loops, ((d+L, 0), (d, 0), (d, h*wh), (d+L, h*wh))): l[lm].uv = (q[0]-oo, q[1]+oy+3)
+        d += L
     for f in bm.faces:
         along = abs(f.verts[0].co.x-f.verts[1].co.x) > abs(f.verts[0].co.y-f.verts[1].co.y)
         for l in f.loops: p = l.vert.co; l[uvl].uv = ((p.x if along else p.y)/t, ((p.y if along else p.x)+p.z)/t)
@@ -369,6 +393,9 @@ def inset(outline, d):
     for i in range(n):
         a = Vector(outline[i-1]); b = Vector(outline[(i+1) % n]); t = (b-a).normalized(); out.append((outline[i][0]-t.y*d, outline[i][1]+t.x*d))
     return out
+def weld(obs, name):
+    """Join coplanar inlays (made with flat) into one light map island."""
+    o = join(obs, name); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=2e-5); bm.to_mesh(o.data); bm.free(); return o
 def pivot(ob, p):
     """Put the object's origin at p (for doors, drawers) without moving it."""
     ob.data.transform(Matrix.Translation(-Vector(p))); ob.location = Vector(p); return ob
@@ -434,27 +461,31 @@ def set_layer(active, emit_layers=None):
             b.inputs['Emission Strength'].default_value = m['s0'] if m.get('layer', 'warm') in active else 0
 
 # ------------------------------------------------------------------ lightmap
-def lightmap_unwrap(obs, res=4096, margin_px=3, density=None):
-    """One shared UV1 atlas over all objects. density(ob) -> texel weight (1 = normal, 2 = twice as sharp). ob['lm'] also works."""
-    t = time.time(); bpy.ops.object.select_all(action='DESELECT')
+def lightmap_unwrap(obs, res=4096, margin_px=4, density=None):
+    """One shared UV1 atlas over all objects. Kit shapes already carry a UV1 layout in metres; foreign meshes get smart project.
+    density(ob) -> texel weight (1 = normal, 2 = twice as sharp). K.weight() / ob['lm'] also work."""
+    t = time.time()
     for o in obs:
-        if UV1 not in o.data.uv_layers: o.data.uv_layers.new(name=UV1)
-        o.data.uv_layers.active = o.data.uv_layers[UV1]; o.select_set(True)
-    bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0, area_weight=.6, correct_aspect=False, scale_to_bounds=False)
-    bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
+        if UV1 in o.data.uv_layers: continue
+        bpy.ops.object.select_all(action='DESELECT'); o.data.uv_layers.new(name=UV1); o.data.uv_layers.active = o.data.uv_layers[UV1]; o.select_set(True); bpy.context.view_layer.objects.active = o
+        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
+        me = o.data; a = np.empty(len(me.loops)*2); me.uv_layers[UV1].data.foreach_get('uv', a); uv = a.reshape(-1, 2); A3 = sum(p.area for p in me.polygons); A2 = 0
+        for p in me.polygons: q = uv[p.loop_start:p.loop_start+p.loop_total]; A2 += abs(np.dot(q[:, 0], np.roll(q[:, 1], -1))-np.dot(q[:, 1], np.roll(q[:, 0], -1)))/2
+        me.uv_layers[UV1].data.foreach_set('uv', a*math.sqrt(A3/max(A2, 1e-9)))
+    bpy.ops.object.select_all(action='DESELECT')
     for o in obs:
-        k = density(o) if density else 1.0
-        k *= float(o.get('lm', 1.0)); lay = o.data.uv_layers[UV1]; a = np.empty(len(lay.data)*2); lay.data.foreach_get('uv', a)
-        at = o.data.attributes.get('lm')
-        if at:  # per face weight written before joining
+        k = (density(o) if density else 1.0)*float(o.get('lm', 1.0)); lay = o.data.uv_layers[UV1]; a = np.empty(len(lay.data)*2); lay.data.foreach_get('uv', a); at = o.data.attributes.get('lm')
+        if at:
             fw = np.empty(len(o.data.polygons)); at.data.foreach_get('value', fw); lt = np.empty(len(fw), int); o.data.polygons.foreach_get('loop_total', lt); a *= np.repeat(np.repeat(np.where(fw > 0, fw, 1), lt), 2)
-        lay.data.foreach_set('uv', a*k)
+        lay.data.foreach_set('uv', a*k*.1); o.data.uv_layers.active = lay; o.select_set(True)
+    bpy.context.view_layer.objects.active = obs[0]
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT')
     bpy.ops.uv.pack_islands(udim_source='CLOSEST_UDIM', rotate=True, rotate_method='AXIS_ALIGNED', scale=True, margin_method='FRACTION', margin=margin_px/res, shape_method='AABB')
-    bpy.ops.object.mode_set(mode='OBJECT')
-    for o in obs: o.data.uv_layers.active = o.data.uv_layers[UV0]; o.data.uv_layers[UV0].active_render = True
-    print(f'[kit] unwrap {time.time()-t:.1f}s')
+    bpy.ops.object.mode_set(mode='OBJECT'); lo, hi = 9e9, -9e9; tot = 0
+    for o in obs:
+        lay = o.data.uv_layers[UV1]; a = np.empty(len(lay.data)*2, 'f'); lay.data.foreach_get('uv', a); lo, hi = min(lo, a.min()), max(hi, a.max()); o.data.uv_layers.active = o.data.uv_layers[UV0]; o.data.uv_layers[UV0].active_render = True
+        uv = a.reshape(-1, 2); ls = np.empty(len(o.data.polygons), int); o.data.polygons.foreach_get('loop_start', ls); x, y = uv[:, 0], uv[:, 1]; nx = np.arange(len(x))+1; e = np.append(ls[1:], len(x))-1; nx[e] = ls; tot += np.abs(np.add.reduceat(x*y[nx]-x[nx]*y, ls)).sum()/2
+    print(f'[kit] unwrap {time.time()-t:.1f}s range {lo:.3f}..{hi:.3f} used {tot*100:.0f}%')
 def weight(ob, k):
     """Give this object's faces lightmap weight k; survives join()."""
     a = ob.data.attributes.get('lm') or ob.data.attributes.new('lm', 'FLOAT', 'FACE'); a.data.foreach_set('value', np.full(len(ob.data.polygons), k, 'f')); return ob

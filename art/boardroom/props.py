@@ -44,7 +44,7 @@ class Table:
     def glass(s, x, y, fill=.6, name=None):
         p = s.p(x, y); n = f'gl{p[0]:.2f}{p[1]:.2f}'; H = .118; prof = [(.0005, .010), (.026, .010), (.0285, .014), (.0345, H), (.0353, H+.0008), (.0362, H), (.0305, .006), (.029, .001), (.0005, .0008)]
         s.c.add(K.lathe(n, prof, p, 'glass.clear', 36, caps=False)); hh = .014+(H-.02)*fill; r = .0284+(.0345-.0284)*fill
-        s.c.add(K.lathe(n+'.w', [(.0005, .0115), (.0262, .0115), (.0283, .0145), (r-.0004, hh), (r-.0012, hh-.0006), (.0005, hh-.0006)], p, 'glass.water', 36, caps=False))
+        s.c.add(K.lathe(n+'.w', [(.0005, .0115), (.0262, .0115), (.0283, .0145), (r-.0004, hh), (r-.0012, hh-.0006), (.0005, hh-.0006)], p, 'crystal.water', 36, caps=False)); s.c.add(K.lathe(n+'.r', [(.0344, H-.0006), (.0353, H+.0012), (.0363, H-.0006)], p, 'crystal.edge', 36, caps=False)); s.c.add(K.lathe(n+'.r2', [(.0292, .0010), (.0312, .0050), (.0300, .0100)], p, 'crystal.edge', 36, caps=False)); s.c.add(K.lathe(n+'.r3', [(r-.0006, hh-.0004), (r-.003, hh)], p, 'crystal.edge', 36, caps=False))
         s.add(K.lathe(n+'.c', [(.044, 0), (.046, .001), (.046, .004), (.044, .005), (.0005, .005)], (p[0], p[1], p[2]-.0035), 'leather.tan', 32, caps=False), 1.5)
     def cup(s, x, y, rot=20, m='ceramic.cream', spoon=True, fill=.75):
         p = s.p(x, y); n = f'cup{p[0]:.2f}{p[1]:.2f}'; A = s.add
@@ -57,7 +57,7 @@ class Table:
         q = K.rnd(f'st{seed}'); p = s.p(x, y); a0 = q.uniform(0, 6); n = 44; bm = bmesh.new(); bm.loops.layers.uv.new(K.UV0); V = []
         for i in range(n+1): t = a0+i/n*5.3; w = .0009+.0011*abs(sin(t*1.7+seed)); V.append((bm.verts.new((p[0]+(r-w)*cos(t), p[1]+(r-w)*sin(t), T+.00035)), bm.verts.new((p[0]+(r+w)*cos(t), p[1]+(r+w)*sin(t), T+.00035))))
         for a, b in zip(V, V[1:]): bm.faces.new((a[0], a[1], b[1], b[0]))
-        s.add(K._obj(f'stain{seed}', bm, 'coffee.dry', smooth=False), 1)
+        s.add(K.uv_box(K._obj(f'stain{seed}', bm, 'coffee.dry', smooth=False)), 1)
 def K_flip(o):
     if o.data.polygons[0].normal.z < 0: o.data.flip_normals()
 def croissant(c, name, loc, rot, scale=1, bitten=False):
@@ -77,7 +77,9 @@ def croissant(c, name, loc, rot, scale=1, bitten=False):
         K.place(p, loc, (0, 0, rot)); c.add(p, 1.6)
 def materials():
     M = K.MATS; M.update({'pastry.in': (None, 1, '#EBCF97', .85, 0, 0), 'pastry': (None, 1, '#B9752F', .42, 0, 0), 'jam': (None, 1, '#B8641A', .12, 0, 0), 'pencil': (None, 1, '#C79A34', .4, 0, 0), 'coffee.dry': (None, 1, '#24110A', .3, 0, 0), 'book.green': (None, 1, '#17352B', .6, 0, 0), 'book.red': (None, 1, '#5A2A1E', .6, 0, 0), 'book.blue': (None, 1, '#2A2F3A', .6, 0, 0), 'book.tan': (None, 1, '#6E4527', .6, 0, 0), 'book.sand': (None, 1, '#8A7A56', .6, 0, 0), 'spirit': (None, 1, '#8A4210', .08, 0, 0), 'enamel.shade': (None, 1, '#0F5A3C', .08, 0, 0), 'umbrella': (None, 1, '#15191E', .35, 0, 0)})
-    K.mat('glass.water', color='#F4FAF8', rough=.0); K.mat('glass.green', color='#1F6B4C', rough=.08)
+    crystal('crystal.water', '#CFE0DC', .20); crystal('crystal.edge', '#F2F6F2', .62); crystal('crystal.spirit', '#8A4210', .8); K.mat('glass.green', color='#1F6B4C', rough=.08)
+def crystal(name, col, alpha):
+    m = K.mat(name, color=col, rough=.08); m.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = alpha; m.surface_render_method = 'BLENDED'; return m
 def build(c):
     materials(); tabletop(c); credenza(c); portrait(c); sconces(c); downlights(c); corner(c)
 def tabletop(c):
@@ -98,10 +100,16 @@ def jug(c, p):
     q = (p[0]-.02, p[1], p[2]); j = K.lathe('jug', prof, (0, 0, 0), 'glass.clear', n, caps=False)
     for v in j.data.vertices:
         k = max(0, (v.co.z-.175)/.037); an = math.atan2(v.co.y, v.co.x+1e-9)-(-2.2); an = (an+pi) % (2*pi)-pi; f = math.exp(-(an/.42)**2)*k*k; v.co.x += cos(-2.2)*.026*f; v.co.y += sin(-2.2)*.026*f; v.co.z += .010*f
-    K.place(j, q); c.add(j); c.add(K.lathe('jug.water', [(.0005, .013), (.0515, .013), (.0572, .0165), (.0652, .045), (.0672, .085), (.0612, .118), (.0600, .1172), (.0005, .1172)], q, 'glass.water', n, caps=False))
+    K.place(j, q); c.add(j); c.add(K.lathe('jug.water', [(.0005, .013), (.0515, .013), (.0572, .0165), (.0652, .045), (.0672, .085), (.0612, .118), (.0600, .1172), (.0005, .1172)], q, 'crystal.water', n, caps=False)); rimj(c, q, n)
     u = Vector(q); d = Vector((cos(.94), sin(.94), 0)); z = Vector((0, 0, 1)); c.add(K.tube('jug.h', [u+d*.047+z*.200, u+d*.085+z*.203, u+d*.112+z*.170, u+d*.108+z*.115, u+d*.070+z*.085], .0065, 'glass.clear', 12, smooth_path=8))
     for i, (x, y) in enumerate(((.095, .05), (.085, -.065))): lemon(c, i, (p[0]+x, p[1]+y, p[2]+.004))
+def rimj(c, q, n):
+    a = c.add; o = K.lathe('jug.rim', [(.0498, .2115), (.0512, .2140), (.0528, .2115)], (0, 0, 0), 'crystal.edge', n, caps=False)
+    for v in o.data.vertices:
+        an = math.atan2(v.co.y, v.co.x+1e-9)+2.2; an = (an+pi) % (2*pi)-pi; f = math.exp(-(an/.42)**2); v.co.x += cos(-2.2)*.026*f; v.co.y += sin(-2.2)*.026*f; v.co.z += .010*f
+    a(K.place(o, q)); a(K.lathe('jug.r2', [(.050, .0046), (.0625, .0080), (.0640, .0150)], q, 'crystal.edge', n, caps=False)); a(K.lathe('jug.r3', [(.0612, .1180), (.0575, .1184)], q, 'crystal.edge', n, caps=False))
 def lemon(c, i, p):
+    a = c.add; a(K.lathe(f'cube.r{i}', [(.0347, .0995), (.0357, .1012), (.0367, .0995)], p, 'crystal.edge', 32, caps=False))
     c.add(K.lathe(f'cube{i}', [(.0005, 0), (.030, 0), (.0345, .100), (.0357, .100), (.0368, .099), (.032, .003), (.031, .001)], (p[0], p[1], p[2]), 'glass.clear', 32, caps=False))
 def pastries(c, p):
     a = c.add; a(K.lathe('plate', [(.0005, .004), (.060, .004), (.075, .007), (.112, .017), (.1145, .0185), (.113, .0195), (.075, .0098), (.060, .0072), (.0005, .0070)], p, 'ceramic.cream', 64, caps=False), 1.6); a(K.lathe('plate.g', [(.1125, .0190), (.1148, .0190), (.1140, .0202), (.1115, .0194)], p, 'brass', 64, caps=False))
@@ -139,7 +147,7 @@ def receipts(c, W):
     r = K.rnd('rec')
     for i in range(6): x, y = W.p(.37+r.uniform(-.03, .03), .14+r.uniform(-.035, .035))[:2]; W.add(pic(f'rec{i}', 'pages' if i % 2 else 'agenda', .042, .105, (x, y, T+.0010+i*.0011), (0, 0, r.uniform(0, 70)), 'y', .012), 1.5)
     q = W.p(.37, .14); c.add(K.lathe('spike.b', [(.026, 0), (.026, .004), (.022, .007), (.0005, .008)], q, 'brass', 28, caps=False)); c.add(K.tube('spike', [Vector(q), Vector(q)+Vector((0, 0, .125))], .0016, 'steel', 8))
-CX, CY, CL, CD, CH = X0 = 4.20, 6.95, 2.5, .50, .80
+CX, CY, CL, CD, CH = X0 = 4.20, 7.25, 2.3, .50, .80
 def credenza(c):
     a = c.add; x0 = 4.45-CD; f = x0
     a(K.cut(K.rbox('cr.carc', (CD, CL, .60), (4.45-CD/2, CY, .44), 'walnut', .008, 2, grain='y'), '+x')); a(K.cut(K.rbox('cr.top', (CD+.035, CL+.05, .035), (4.45-CD/2-.012, CY, .7575), 'marble.green', .008, 3, grain='y'), '+x'), 1.5); a(K.cut(K.rbox('cr.line', (CD+.006, CL+.01, .010), (4.45-CD/2, CY, .735), 'brass', .002, 1), '+x'))
@@ -151,7 +159,7 @@ def credenza(c):
         m = 15
         for j in range(m): yy = y-w/2+.028+(w-.056)*j/(m-1); a(K.cut(K.rbox(f'cr.rd{i}{j}', (.020, .0335, .50), (x0-.012, yy, .44), 'walnut', .0098, 3, grain='z'), '+x'))
         s = 1 if i % 2 == 0 else -1; k = y+s*(w/2-.014); a(K.tube(f'cr.hd{i}', [(x0-.022, k, .36), (x0-.040, k, .37), (x0-.040, k, .51), (x0-.022, k, .52)], .0058, 'brass', 10, smooth_path=3))
-    top = .775; plant(c, (4.17, 7.92, top)); award(c, (4.12, 6.98, top)); lamp(c, (4.18, 6.02, top)); books(c, (4.24, 6.33, top)); decanter(c, (4.16, 7.42, top))
+    top = .775; plant(c, (4.17, 8.14, top)); award(c, (4.10, 7.24, top)); lamp(c, (4.18, 6.34, top)); books(c, (4.24, 6.68, top)); decanter(c, (4.16, 7.70, top))
 def plant(c, p):
     """It has been in that corner since the merger."""
     a = c.add; a(K.lathe('pl.pot', [(.060, 0), (.075, .002), (.079, .010), (.098, .085), (.108, .150), (.112, .156), (.112, .176), (.108, .180), (.100, .178), (.097, .150)], p, 'ceramic.green', 44, None, .004, 22, caps=False), 1.4); s = K.lathe('pl.soil', [(.099, .150), (.05, .160), (.0005, .158)], p, 'soil', 28, caps=False); a(K.displace(s, .005, 40)); a(K.lathe('pl.sauc', [(.0005, .002), (.10, .002), (.115, .008), (.117, .014), (.110, .010), (.0005, .006)], p, 'ceramic.green', 40, caps=False))
@@ -174,7 +182,7 @@ def award(c, p):
     for s in (-.019, .019):
         m = bm.verts.new(C+Vector((s, 0, 0)))
         for i in range(10): bm.faces.new((m, rim[i], rim[(i+1) % 10]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); a(K._obj('aw.star', bm, 'brass', smooth=False), 1.5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); a(K.uv_box(K._obj('aw.star', bm, 'brass', smooth=False)), 1.5)
 def lamp(c, p):
     """Banker's lamp, the only warm thing on that side of the room."""
     a = c.add; a(K.lathe('lm.base', [(.0005, .018), (.05, .017), (.085, .012), (.092, .006), (.093, 0)][::-1], p, 'brass', 44, caps=False), 1.2); a(K.lathe('lm.col', [(.022, .014), (.012, .03), (.009, .07), (.013, .10), (.009, .13), (.0085, .30), (.014, .31), (.014, .33), (.006, .34)], p, 'brass', 24, caps=False))
@@ -183,7 +191,7 @@ def lamp(c, p):
     a(K.grid('lm.shade', sh, 10, n, 'enamel.shade'), 1.4); a(K.grid('lm.in', lambda u, v: sh(1-u, v, .004), 10, n, 'enamel.cream'), 1)
     for s in (0, 1): a(K.tube(f'lm.end{s}', [sh(s, v/16, .002) for v in range(17)], .004, 'brass', 8), .7)
     a(K.tube('lm.bulb', [(p[0]+.005, p[1]-.11, p[2]+.315), (p[0]+.005, p[1]+.11, p[2]+.315)], .012, 'emit.bulb', 12)); a(K.tube('lm.chain', [(p[0]-.04, p[1]+.08, p[2]+.31), (p[0]-.041, p[1]+.081, p[2]+.21)], .0014, 'brass', 6)); a(K.lathe('lm.pull', [(.0005, -.008), (.005, -.004), (.005, .004), (.0005, .008)], (p[0]-.041, p[1]+.081, p[2]+.205), 'brass', 12))
-    K.light('lamp', 'AREA', (p[0]-.01, p[1], p[2]+.297), 9, '#FFBE74', 'warm', .30, (p[0]-.06, p[1], p[2]-1), size_y=.05)
+    K.light('lamp', 'AREA', (p[0]-.01, p[1], p[2]+.297), 34, '#FFD9A4', 'warm', .30, (p[0]-.06, p[1], p[2]-1), size_y=.05)
 def books(c, p):
     z = p[2]; r = K.rnd('bk')
     for i, (m, w, h) in enumerate((('book.green', .24, .034), ('book.red', .225, .030), ('book.blue', .21, .036), ('book.tan', .20, .026))):
@@ -191,19 +199,19 @@ def books(c, p):
         o = K.join(o, f'bk{i}'); K.place(o, (p[0], p[1], z), (0, 0, t)); c.add(o, 1.5); z += h+.0004
 def decanter(c, p):
     a = c.add; a(K.rbox('dc.tray', (.20, .30, .008), (p[0], p[1], p[2]+.004), 'brass', .003, 2)); q = (p[0]+.02, p[1]+.03, p[2]+.008); n = 24
-    a(K.lathe('dc.b', [(.0005, .006), (.048, .006), (.052, .012), (.056, .06), (.050, .10), (.020, .135), (.015, .17), (.024, .185), (.026, .185), (.0185, .168), (.0235, .137), (.055, .104), (.061, .06), (.057, .008), (.052, 0), (.0005, 0)], q, 'glass.clear', n, None, .004, 12, caps=False)); a(K.lathe('dc.w', [(.0005, .007), (.046, .007), (.0505, .013), (.0535, .055), (.0005, .055)], q, 'spirit', n, caps=False)); a(K.lathe('dc.s', [(.012, .172), (.013, .19), (.020, .196), (.026, .213), (.018, .232), (.0005, .238)], q, 'glass.clear', 12, caps=False))
+    a(K.lathe('dc.b', [(.0005, .006), (.048, .006), (.052, .012), (.056, .06), (.050, .10), (.020, .135), (.015, .17), (.024, .185), (.026, .185), (.0185, .168), (.0235, .137), (.055, .104), (.061, .06), (.057, .008), (.052, 0), (.0005, 0)], q, 'glass.clear', n, None, .004, 12, caps=False)); a(K.lathe('dc.w', [(.0005, .007), (.046, .007), (.0505, .013), (.0535, .055), (.0005, .055)], q, 'crystal.spirit', n, caps=False)); a(K.lathe('dc.s', [(.012, .172), (.013, .19), (.020, .196), (.026, .213), (.018, .232), (.0005, .238)], q, 'glass.clear', 12, caps=False))
     for i, (x, y) in enumerate(((-.05, -.05), (-.045, .125))): a(K.lathe(f'dc.g{i}', [(.0005, .008), (.028, .008), (.031, .075), (.033, .075), (.031, .002), (.0005, .001)], (p[0]+x, p[1]+y-.03, p[2]+.008), 'glass.clear', 24, None, .002, 10, caps=False))
 def portrait(c):
-    a = c.add; x, y, z = 4.462, 6.98, 1.94; w, h = .86, 1.09; a(pic('por.pic', 'portrait', w, h, (x-.022, y, z), (0, 0, -90)), 2.2)
+    a = c.add; x, y, z = 4.462, 7.36, 1.94; w, h = .86, 1.09; a(pic('por.pic', 'portrait', w, h, (x-.022, y, z), (0, 0, -90)), 2.2)
     def fr(name, w, h, prof, m):  # mitred frame: profile (outwards, off the wall)
         bm = bmesh.new(); uvl = bm.loops.layers.uv.new(K.UV0); t = K.tile(K.mat(m)); rows = []
         for o, d in prof: rows.append([bm.verts.new((x-d, y+sy*(w/2+o), z+sz*(h/2+o))) for sy, sz in ((1, -1), (1, 1), (-1, 1), (-1, -1))])
-        L = [0]
+        L = [0]; lm = bm.loops.layers.uv.new(K.UV1); uvl = bm.loops.layers.uv[K.UV0]
         for q, r in zip(prof, prof[1:]): L.append(L[-1]+math.dist(q, r))
         for i in range(len(rows)-1):
             for k in range(4):
                 j = (k+1) % 4; f = bm.faces.new((rows[i][k], rows[i][j], rows[i+1][j], rows[i+1][k]))
-                for l, vv in zip(f.loops, (L[i], L[i], L[i+1], L[i+1])): l[uvl].uv = (((l.vert.co.z if k % 2 == 0 else l.vert.co.y))/t, vv/t+.13*k)
+                for l, vv in zip(f.loops, (L[i], L[i], L[i+1], L[i+1])): l[uvl].uv = (((l.vert.co.z if k % 2 == 0 else l.vert.co.y))/t, vv/t+.13*k); l[lm].uv = ((l.vert.co.z if k % 2 == 0 else l.vert.co.y)+20*k, vv*K._wide(L[-1])+5*k)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); ob = K._obj(name, bm, m, sharp=30)
         if sum(p.normal.x*p.area for p in ob.data.polygons) > 0: ob.data.flip_normals()
         a(ob, 1.5)
@@ -219,20 +227,20 @@ def portrait(c):
     for s in (-1, 1): a(K.tube(f'pl.arm{s}', [(x-.0, y+s*.10, zt-.02), (x-.10, y+s*.10, zt+.045), (x-.20, y+s*.10, zt+.03)], .007, 'brass', 10, smooth_path=6))
     g = lambda u, v, r=.030: (x-.20+r*cos(pi*v*1.15-.35), y+(u-.5)*2*L, zt+.012+r*sin(pi*v*1.15-.35)); a(K.grid('pl.sh', g, 2, 14, 'brass')); a(K.grid('pl.shi', lambda u, v: g(1-u, v, .028), 2, 14, 'enamel.cream'))
     for s in (0, 1): a(K.lathe(f'pl.cap{s}', [(.031, 0), (.028, .006), (.0005, .009)], (0, 0, 0), 'brass', 20, caps=False)); K.place(c.S[-1], (x-.20, y+(s-.5)*2*L, zt+.012), (90*(1 if s == 0 else -1), 0, 0))
-    a(K.tube('pl.bulb', [(x-.20, y-L*.85, zt+.012), (x-.20, y+L*.85, zt+.012)], .009, 'emit.bulb', 10)); K.light('picture', 'AREA', (x-.200, y, zt+.004), 13, '#FFC583', 'warm', .46, (x-.05, y, z-.25), size_y=.03)
+    a(K.tube('pl.bulb', [(x-.20, y-L*.85, zt+.012), (x-.20, y+L*.85, zt+.012)], .009, 'emit.bulb', 10)); K.light('picture', 'AREA', (x-.200, y, zt+.004), 52, '#FFE2BC', 'warm', .46, (x-.05, y, z-.25), size_y=.03)
 def sconces(c):
     import room
     for i, y in enumerate((2.45, 4.7, 6.95)):
         x = -4.5+.115; z = 1.96; a = c.add; a(K.rbox(f'sc.pl{i}', (.014, .085, .30), (x+.004, y, z), 'brass', .005, 3)); a(K.screws(f'sc.sc{i}', [(x+.011, y, z+s*.128) for s in (-1, 1)], .006, (1, 0, 0)), .5)
         a(K.tube(f'sc.arm{i}', [(x, y, z-.05), (x+.05, y, z-.075), (x+.095, y, z-.045)], .008, 'brass', 10, smooth_path=5)); P = (x+.095, y, z-.05)
         a(K.lathe(f'sc.cup{i}', [(.006, -.02), (.018, -.012), (.03, .0), (.047, .02), (.050, .034), (.046, .034), (.03, .012), (.0005, .006)], P, 'brass', 28, caps=False)); a(K.lathe(f'sc.gl{i}', [(.043, .025), (.047, .06), (.052, .13), (.054, .165), (.0525, .165), (.046, .06), (.040, .03)], P, 'emit.sconce', 48, None, .004, 16, caps=False))
-        K.light(f'sc{i}', 'POINT', (P[0], y, z+.16), 7, '#FFB768', 'warm', .035); K.light(f'scd{i}', 'POINT', (P[0]+.02, y, z-.11), 2.2, '#FFB768', 'warm', .03)
+        K.light(f'sc{i}', 'POINT', (P[0], y, z+.16), 30, '#FFD39C', 'warm', .035); K.light(f'scd{i}', 'POINT', (P[0]+.02, y, z-.11), 9, '#FFD39C', 'warm', .03)
 def downlights(c):
-    for i, (x, y, w) in enumerate(((-3.98, 1.32, 1), (-3.98, 3.57, 1), (-3.98, 5.82, .8), (4.0, 1.5, .8), (4.0, 3.9, .8), (2.96, 8.0, .7))):
+    for i, (x, y, w) in enumerate(((-3.98, 1.32, 1), (-3.98, 3.57, 1), (-3.98, 5.82, .8), (3.98, 1.5, 1), (3.98, 3.75, 1), (3.98, 5.6, .9), (3.62, 8.12, .9))):
         a = c.add; z = 3.10; a(K.lathe(f'dl{i}', [(.052, -.005), (.052, .001), (.046, .012), (.0005, .013)][::-1] if 0 else [(.036, -.004), (.050, -.006), (.054, -.002), (.054, .004)], (x, y, z), 'brass', 28, caps=False)); a(K.lathe(f'dl.e{i}', [(.0005, 0), (.036, 0)], (x, y, z-.0025), 'emit.spot', 20, caps=False))
         n = c.S[-1].data.polygons[0].normal.z
         if n > 0: c.S[-1].data.flip_normals()
-        K.light(f'down{i}', 'SPOT', (x, y, z-.03), 150*w, '#FFC07A', 'warm', .03, (x+(-.12 if x < 0 else .12 if x > 3.5 else 0), y, 0), 62, .85)
+        K.light(f'down{i}', 'SPOT', (x, y, z-.03), 330*w, '#FFDAAA', 'warm', .03, (x+(-.12 if x < 0 else .12 if x > 3.5 else 0), y, 0), 62, .85)
 def corner(c):
     """Front right: umbrella stand with one wet umbrella. Front left: a lonely spare chair is already there."""
     a = c.add; p = (3.98, .48, 0); a(K.lathe('um.st', [(.0005, .01), (.105, .01), (.11, .004), (.118, 0), (.120, .02), (.112, .05), (.118, .30), (.128, .54), (.134, .548), (.131, .555), (.122, .548), (.112, .30), (.106, .05), (.0005, .03)], p, 'brass', 40, None, .003, 20, caps=False))

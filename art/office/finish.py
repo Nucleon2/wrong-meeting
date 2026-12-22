@@ -1,0 +1,70 @@
+# joins, unwraps, lights, renders, bakes and exports. Arguments after "--": stills=lift,axis samples=64  bake=.5 zones=lobby bsamples=128  export  blend
+MODE = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+opt = {a.split('=')[0]: (a.split('=') + [''])[1] for a in MODE} or {'export': ''}
+STATIC = {}
+if 'bake' in opt or 'export' in opt:
+    boxes = [(C.inverted() @ c.location.to_4d()).to_3d().to_tuple() + tuple(abs(v) for v in (c.dimensions.x, c.dimensions.z, c.dimensions.y)) for c in COLS]
+    free = lambda x, z: not any(abs(x - b[0]) < b[3] / 2 + .22 and abs(z - b[2]) < b[5] / 2 + .22 for b in boxes)
+    views = [(x * .8, 1.6, .6 + z * .8) for x in range(-9, 10) for z in range(21) if (abs(x * .8) < 4.8 or .6 + z * .8 < 10.8) and free(x * .8, .6 + z * .8)] + [(0, 1.6, 18.3), (.5, 1.6, 18.0), (-.5, 1.6, 18.0), (.4, 1.6, 17.8), (-.4, 1.6, 17.8)]
+    for o in bpy.data.objects:
+        if o.name.startswith('hotspot.'): n_ = o.matrix_world.to_3x3() @ Vector((0, -1, 0)); p_ = o.matrix_world.translation + n_ * .55; views.append((p_.x, p_.z, -p_.y))
+    views += [p for p, _, _ in CAMS.values()]
+    importance(OBJS, views, COLS)
+for z_, obs in OBJS.items():
+    for o in obs:
+        if 'lm' not in o.data.attributes: K.weight(o, o['pri'])
+    o = K.join(obs, z_ + '.static'); o['zone'] = z_; STATIC[z_] = o
+    print('[office] tris', z_, sum(len(p.vertices) - 2 for p in o.data.polygons), 'verts', len(o.data.vertices), 'mats', len(o.data.materials))
+bpy.context.view_layer.update()
+MOV = {z_: [o for o in moving.ALL if o.get('zone') == z_] for z_ in STATIC}
+if 'nocull' not in opt: cull(list(STATIC.values()), [m for l in MOV.values() for m in l if m.name.startswith('printer')])
+exec(open(os.path.join(HERE, 'light.py')).read())
+if 'blend' in opt: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'office.blend'))
+if 'stills' in opt:
+    names = list(CAMS) if opt['stills'] in ('', 'all') else opt['stills'].split(',')
+    for n_ in names:
+        p_, l_, f_ = CAMS[n_]; cam = K.camera(n_, P3(*p_), P3(*l_), f_)
+        K.render(cam, os.path.join(K.ROOT, 'shots', 'office', f'cy_{n_}.png'), 1600, 900, int(opt.get('samples') or 64))
+def bake_all(layers, res, samples, quality):
+    """Everything with the lift doors open, then the two doors again closed, composited, denoised, encoded."""
+    import numpy as np, time
+    s = bpy.context.scene; c = s.cycles; c.samples = samples; c.use_adaptive_sampling = False; c.use_denoising = False; c.max_bounces = c.diffuse_bounces = 6; c.sample_clamp_indirect = 5; c.caustics_reflective = c.caustics_refractive = False
+    s.render.bake.margin_type = 'EXTEND'; K._bake_mats(True); out = {}; doors = [o for o in ALL if o.name.startswith('lift.door')]
+    def one(obs, layer):
+        im = bpy.data.images.new('b_' + layer, res, res, float_buffer=True, alpha=False); im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(np.full(res * res * 4, -1, 'f')); im.update()
+        for m in {m for o in obs for m in o.data.materials if m}:
+            n = m.node_tree.nodes.get('BAKE') or m.node_tree.nodes.new('ShaderNodeTexImage'); n.name = 'BAKE'; n.image = im; m.node_tree.nodes.active = n
+            for x in m.node_tree.nodes: x.select = x is n
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in obs: o.select_set(True); o.data.uv_layers.active = o.data.uv_layers[K.UV1]
+        bpy.context.view_layer.objects.active = obs[0]
+        bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, use_clear=False, margin=5, uv_layer=K.UV1)
+        a = np.empty(res * res * 4, 'f'); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(res, res, 4)[..., :3].copy()
+    try:
+        for layer in layers:
+            t = time.time(); K.set_layer(layer); doors_open(True); a = one(ALL, layer); doors_open(False); b = one(doors, layer); hit = b.min(-1) >= 0; a[hit] = b[hit]
+            bg = a.min(-1) < 0; med = np.median(a[~bg], 0); a[bg] = med; print(f'[office] bake {layer} {time.time() - t:.1f}s used {1 - bg.mean():.2f} mean {a[~bg].mean():.3f} p50 {np.percentile(a[~bg], 50):.3f} p99 {np.percentile(a[~bg], 99):.2f}')
+            d = K.denoise(a); d[bg] = 0; p = os.path.join(OUT, layer + '.npy'); np.save(p, d.astype('float16')); out[layer] = f'office_{layer}.webp'
+            K.encode_webp(p, os.path.join(K.WORLD, out[layer]), quality); print('[office]', out[layer], round(os.path.getsize(os.path.join(K.WORLD, out[layer])) / 1e6, 2), 'MB')
+    finally:
+        K._bake_mats(False); K.set_layer({'warm', 'cool'})
+        for m in bpy.data.materials:
+            if m.use_nodes and m.node_tree.nodes.get('BAKE'): m.node_tree.nodes.remove(m.node_tree.nodes['BAKE'])
+        for o in ALL: o.data.uv_layers.active = o.data.uv_layers[K.UV0]
+    return out
+# one light atlas for the whole file, so a renderer only needs one pair of maps
+RES = 4096; ALL = list(STATIC.values()) + [m for l in MOV.values() for m in l]
+if 'bake' in opt or 'export' in opt: K.lightmap_unwrap(ALL, res=RES, margin_px=2)
+if 'bake' in opt:
+    f_ = float(opt['bake'] or 1); doors_open(True)
+    fs = bake_all(tuple((opt.get('layers') or 'warm,cool').split(',')), int(RES * f_), int(opt.get('bsamples') or 128), int(opt.get('q') or 86))
+    for z_ in STATIC: K.update_manifest(z_, {'glb': 'office.glb', 'range': K.RANGE, 'gamma': K.GAMMA, **fs})
+    doors_open(False)
+if 'export' in opt:
+    parts = []; names = {}; empties = [o for o in bpy.data.objects if o.type == 'EMPTY']
+    for z_, o in STATIC.items():
+        ps = K.by_material(o, z_); names[z_] = [p.name for p in ps] + [m.name for m in MOV[z_]]; parts += ps
+    movs = [m for z_ in MOV for m in MOV[z_]]; cm_ = bpy.data.materials.get('collider') or bpy.data.materials.new('collider')
+    for c_ in COLS: c_.data.materials.clear(); c_.data.materials.append(cm_); c_['collider'] = 1
+    K.export_glb(os.path.join(K.WORLD, 'office.glb'), parts + movs + GLASS + MIRRORS + COLS + empties)
+    for z_ in STATIC: K.update_manifest(z_, {'glb': 'office.glb', 'meshes': names[z_]})

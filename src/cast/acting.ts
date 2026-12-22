@@ -9,7 +9,7 @@ interface FaceSet { up: number; dn: number; bi: number; bo: number; asym?: numbe
 
 export interface Style {
   /** table edge distance and height from the hip point, metres */
-  edge: number; table: number; hs: number; energy: number; still: number; hands: [string, string]; lean: number; face: Partial<FaceSet>; talkHands: number; mouthScale: number; blink: number;
+  edge: number; table: number; hs: number; energy: number; still: number; hands: [string, string]; lean: number; face: Partial<FaceSet>; talkHands: number; mouthScale: number; blink: number; head: number;
 }
 
 const flat: V3 = [0.12, 0.14, 0.2];
@@ -56,10 +56,10 @@ const moods: Record<Mood, FaceSet> = {
 };
 
 export const styles: Record<ExecId, Style> = {
-  marjorie: { edge: 0.45, table: 0.275, hs: 0.92, energy: 0.55, still: 0.35, hands: ['clasp', 'clasp'], lean: 3, face: {}, talkHands: 0.35, mouthScale: 0.85, blink: 1.5, },
-  dale: { edge: 0.41, table: 0.275, hs: 1.36, energy: 1.3, still: 1.15, hands: ['flat', 'fist'], lean: 5, face: {}, talkHands: 1.2, mouthScale: 1.05, blink: 0.9 },
-  anika: { edge: 0.41, table: 0.275, hs: 0.86, energy: 0.95, still: 0.7, hands: ['fold', 'fold'], lean: 2, face: {}, talkHands: 0.9, mouthScale: 1, blink: 1 },
-  colin: { edge: 0.41, table: 0.275, hs: 0.95, energy: 0.65, still: 0.9, hands: ['edge', 'calc'], lean: 5, face: {}, talkHands: 0.5, mouthScale: 0.9, blink: 0.75 },
+  marjorie: { edge: 0.45, table: 0.275, hs: 0.92, energy: 0.55, still: 0.35, hands: ['clasp', 'clasp'], lean: 3, face: {}, talkHands: 0.35, mouthScale: 0.85, blink: 1.5, head: 1.13 },
+  dale: { edge: 0.41, table: 0.275, hs: 1.36, energy: 1.3, still: 1.15, hands: ['flat', 'fist'], lean: 5, face: {}, talkHands: 1.2, mouthScale: 1.05, blink: 0.9, head: 1.06 },
+  anika: { edge: 0.41, table: 0.275, hs: 0.86, energy: 0.95, still: 0.7, hands: ['fold', 'fold'], lean: 2, face: {}, talkHands: 0.9, mouthScale: 1, blink: 1, head: 1.12 },
+  colin: { edge: 0.41, table: 0.275, hs: 0.95, energy: 0.65, still: 0.9, hands: ['edge', 'calc'], lean: 5, face: {}, talkHands: 0.5, mouthScale: 0.9, blink: 0.75, head: 1.1 },
 };
 /** how each of them carries the same mood */
 const accents: Record<ExecId, Partial<Record<Mood, Partial<FaceSet>>>> = {
@@ -166,10 +166,13 @@ export class Actor {
     const sp = this.world.speaker;
     if (this.sideLook && t > this.sideLook.until) this.sideLook = null;
     if (t > this.nextSide) {
-      this.nextSide = t + 3 + this.rnd() * 5;
+      this.nextSide = t + 5 + this.rnd() * 7;
       if (this.target === 'player' && !this.talk && this.mood !== 'suspicious' && this.mood !== 'shocked') {
-        if (sp && sp !== this.id && this.rnd() < 0.75) this.sideLook = { look: sp, until: t + 1.6 + this.rnd() * 2.4 };
-        else if (this.rnd() < 0.35) this.sideLook = { look: this.rnd() < 0.6 ? 'notes' : 'slide', until: t + 0.8 + this.rnd() * 1.2 };
+        // being stared at is the point: eyes leave the player only for a moment
+        const r = this.rnd();
+        if (sp && sp !== this.id) { if (r < 0.3) this.sideLook = { look: sp, until: t + 0.7 + this.rnd() * 0.7 }; }
+        else if (r < 0.14) this.sideLook = { look: this.world.neighbour(this.id), until: t + 0.8 + this.rnd() * 0.5 };
+        else if (r < 0.26) this.sideLook = { look: 'notes', until: t + 0.8 + this.rnd() * 0.8 };
       }
     }
     if (this.sideLook) look = this.sideLook.look;

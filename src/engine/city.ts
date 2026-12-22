@@ -35,7 +35,7 @@ export class City {
         float cloud=noise(uv)*.55+noise(uv*2.1)*.27+noise(uv*4.3)*.12+noise(uv*8.9)*.06;
         float band=smoothstep(.01,.13,d.y)*(1.-smoothstep(.19,.66,d.y));
         vec3 col=mix(horizon,skyTop,smoothstep(-.06,.54,d.y+.13*cloud));
-        col=mix(col,haze,smoothstep(.1,-.08,d.y)*.85);
+        col=mix(col,haze,(1.-smoothstep(-.08,.1,d.y))*.85);
         col+=band*(cloud-.4)*(.085+.25*daylight)*vec3(.63,.84,1.);
         col+=vec3(1.,.65,.29)*daylight*pow(max(0.,dot(d,normalize(vec3(.25,.095,-1.)))),92.)*2.;
         col+=flash*(.2+cloud*1.2)*vec3(.64,.78,1.);
@@ -137,11 +137,11 @@ export class City {
             if(abs(position.y)<.5)p=p.zyx;
             color=s>0.?vec3(2.9,2.2,1.3):vec3(2.,.23,.085);
           `:`
-            color=vec3(3.,.09,.025)*smoothstep(.55,.91,sin(time*3.2+p.x+p.z));
+            color=vec3(1.45,.054,.017)*smoothstep(.55,.91,sin(time*3.2+p.x+p.z));
           `}
           vec4 view=viewMatrix*vec4(p,1.);
           gl_Position=projectionMatrix*view;
-          gl_PointSize=clamp(${cars?'320.':'910.'}/-view.z,2.,12.);
+          gl_PointSize=clamp(${cars?'320.':'610.'}/-view.z,2.,8.);
         }`,
         fragmentShader:`varying vec3 color;
         void main(){vec2 xy=gl_PointCoord-.5;gl_FragColor=vec4(color,exp(-dot(xy,xy)*21.));}`
@@ -198,7 +198,7 @@ export class City {
       void main(){
         vec3 ray=worldP-cameraPosition;
         vec4 clip=cityProject*vec4(ray,0.);
-        vec2 uv=(clip.xy/clip.w)*.5+.5;
+        vec2 uv=(clip.xy/max(.001,clip.w))*.5+.5;
         vec2 glass=vec2(worldP.x< -7.7?worldP.z:worldP.x,worldP.y);
         vec4 water=vec4(0.);
         if(rain>.01){

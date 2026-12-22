@@ -23,7 +23,7 @@ def floor(c):
     z = .012; seq = [(0, .16, 'carpet.green'), (.16, .20, 'carpet.cream'), (.20, .27, 'carpet.dark'), (.27, .285, 'carpet.cream'), (.285, None, 'carpet.dark')]
     K.mat('carpet.dark', like='carpet.green') if 'carpet.dark' not in K.MATS else None
     K.MATS.setdefault('carpet.dark', K.MATS['carpet.green'])
-    for a, b, m in seq: add(K.flat(f'carpet.{a}', [ro(a), ro(b)] if b else [ro(a)], z, m))
+    add(K.weld([K.flat(f'carpet.{a}', [ro(a), ro(b)] if b else [ro(a)], z, m) for a, b, m in seq], 'carpet'), .9)
     edge = K.ring_wall('carpet.edge', ro(0), 0, z, 'carpet.green'); add(edge)
     add(K.tube('carpet.trim', [(x, y, .004) for x, y in K.rrect(0, cy, W+.012, D+.012, .06, 5)], .006, 'brass', 6, cyclic=True))
 def pilaster(c, name, x, y, face, h=2.92, w=.26, d=.09):
@@ -36,7 +36,7 @@ def pilaster(c, name, x, y, face, h=2.92, w=.26, d=.09):
     for z in (.272, h-.212): add(K.cut(K.rbox(f'{name}.br{z}', (d+.026, w+.03, .012), (x+face*(d+.026)/2, y, z), 'brass', .003, 2), back))
 def left(c):
     add = c.add; x = -X
-    add(K.cut(K.rbox('left.back', (.04, Y, H+.1), (x-.02, Y/2, H/2), 'walnut.dark', 0, grain='z'), '-x-z+z+y-y'))
+    add(K.cut(K.rbox('left.back', (.04, Y, H+.1), (x-.02, Y/2, H/2), 'walnut.dark', 0, grain='z'), '-x-z+z+y-y'), .05)
     ys = [.2, 2.45, 4.7, 6.95, 8.82]
     for i, y in enumerate(ys): pilaster(c, f'pl{i}', x, y, 1)
     for i in range(4):
@@ -63,7 +63,7 @@ def pad(name, x, y, z, w, h, depth=.042, m='leather.green'):
     return K.grid(name, lambda u, v: f(g(u), g(v)), 18, 18, m, tile_uv=(w/.55, h/.55))
 def right(c):
     add = c.add; x = X
-    add(K.cut(K.rbox('right.back', (.04, Y, H+.1), (x+.02, Y/2, H/2), 'black.rubber', 0), '+x-z+z+y-y'))
+    add(K.cut(K.rbox('right.back', (.04, Y, H+.1), (x+.02, Y/2, H/2), 'black.rubber', 0), '+x-z+z+y-y'), .05)
     cols, rows = 6, 3; w = Y/cols; hs = [1.05, 1.0, .93]; z = 0
     for k in range(rows):
         for j in range(cols):
@@ -142,7 +142,7 @@ def metres(q):
     for l in q.data.loops: v = q.data.vertices[l.vertex_index].co; q.data.uv_layers[K.UV0].data[l.index].uv = (v.x, v.z)
 def ceiling(c):
     add = c.add; zb, zs = 3.0, 3.26; xs = [-4.42, -1.5, 1.5, 4.42]; ys = [.12, 2.32, 4.6, 6.88, 8.86]
-    add(K.cut(K.rbox('ceil.slab', (9.1, 9.1, .04), (0, 4.5, zs+.02), 'plaster.cream', 0), '+z+x-x+y-y'))
+    add(K.cut(K.rbox('ceil.slab', (9.1, 9.1, .04), (0, 4.5, zs+.02), 'plaster.cream', 0), '+z+x-x+y-y'), .5)
     for i, x in enumerate(xs): add(K.cut(K.rbox(f'ceil.bx{i}', (.2, 9, zs-zb), (x, 4.5, (zs+zb)/2), 'walnut', .012, 2, grain='y'), '+z'))
     for j, y in enumerate(ys):
         for i in range(3): add(K.cut(K.rbox(f'ceil.by{j}{i}', (xs[i+1]-xs[i]-.19, .18, zs-zb-.02), ((xs[i]+xs[i+1])/2, y, (zs+zb)/2+.01), 'walnut', .012, 2, grain='x'), '+z+x-x'))
@@ -156,10 +156,10 @@ def ceiling(c):
             mid = i == 1; pw, pd = w-.52, d-.52
             add(K.slab(f'ceil.pan{i}{j}', K.rrect(cx, cy, pw, pd, .05, 4), 3.10, 3.135, 'walnut' if mid else 'plaster.cream', .008, 2, grain='x'), 1)
             add(K.ledge(f'ceil.panb{i}{j}', K.rrect(cx, cy, pw-.12, pd-.12, .03, 4), K.rrect(cx, cy, pw-.136, pd-.136, .03, 4), 3.0965, 3.101, 'brass'))
-            if mid:
-                add(K.cove(f'cove{i}{j}', cx, cy, pw-.14, pd-.14, 3.15, 'emit.cove'))
+            if True:
+                add(K.cove(f'cove{i}{j}', cx, cy, pw-.14, pd-.14, 3.15, 'emit.cove', .02 if mid else .008))
 def colliders(c):
     k = K.collider
     k('left', (-X-.1, Y/2, 1.6), (.4, Y, 3.2)); k('right', (X+.1, Y/2, 1.6), (.4, Y, 3.2)); k('window', (0, Y-.12, 1.6), (9, .5, 3.2))
     k('front.L', (-2.72, 0, 1.6), (3.5, .16, 3.2)); k('front.R', (2.72, 0, 1.6), (3.5, .16, 3.2))
-    k('table', (0, 4.6, .4), (1.75, 5.05, .8)); k('screen', (-2.95, 7.95, 1), (3.3, .5, 2), (0, 0, 22)); k('credenza', (4.2, 6.95, .5), (.56, 2.5, 1))
+    k('table', (0, 4.6, .4), (1.75, 5.05, .8)); k('screen', (-2.95, 7.95, 1), (3.3, .5, 2), (0, 0, 22)); k('credenza', (4.2, 7.25, .5), (.56, 2.4, 1))

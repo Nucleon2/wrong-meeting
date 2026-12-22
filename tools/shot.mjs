@@ -12,7 +12,7 @@ const exe = process.env.CHROMIUM ?? path.join(os.homedir(), '.cache/ms-playwrigh
 let browser;
 export async function shot({ url, out, w = 1600, h = 900, wait = 2500, js }) {
   const u = new URL(url);
-  if (!['127.0.0.1', 'localhost'].includes(u.hostname)) throw new Error('local pages only');
+  if (!['127.0.0.1', 'localhost', 'wrong-meeting.vercel.app'].includes(u.hostname)) throw new Error('local pages only');
   const file = path.resolve(root, out);
   if (!file.startsWith(root + path.sep) || !file.endsWith('.png')) throw new Error('out must be a .png inside the repo');
   if (browser && !browser.isConnected()) browser = undefined;
